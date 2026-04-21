@@ -13,7 +13,7 @@ import {
   TOTAL_STEPS,
   type ApplyForm,
 } from "@/lib/apply/schema";
-import { addCreator } from "@/lib/firestore/creators";
+import { addCreator, upsertCreator } from "@/lib/firestore/creators";
 import { uploadImage } from "@/lib/firebase/storage";
 import { buildInitials } from "@/types/user";
 import {
@@ -32,10 +32,23 @@ import { StepLinks } from "./step-links";
 import { StepSamples } from "./step-samples";
 import { StepReview } from "./step-review";
 
-export function ApplyWizard() {
+interface ApplyWizardProps {
+  initialForm?: ApplyForm;
+  editCreatorId?: string;
+  onClose?: () => void;
+  onSuccess?: () => void;
+}
+
+export function ApplyWizard({
+  initialForm,
+  editCreatorId,
+  onClose,
+  onSuccess,
+}: ApplyWizardProps = {}) {
   const router = useRouter();
   const user = useCurrentUser();
-  const [form, setForm] = useState<ApplyForm>(emptyForm);
+  const editMode = !!editCreatorId;
+  const [form, setForm] = useState<ApplyForm>(initialForm ?? emptyForm);
   const [step, setStep] = useState(0);
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
@@ -125,7 +138,7 @@ export function ApplyWizard() {
         email: form.email.trim(),
         phone: form.phone.trim(),
         whatsapp: form.whatsapp.trim(),
-        status: "pending",
+        status: editMode ? "pending" : "pending",
         portfolio,
         behance: form.behance.trim(),
         instagram: form.instagram.trim(),
@@ -139,8 +152,13 @@ export function ApplyWizard() {
         reapplyAfter: "",
       };
 
-      await addCreator(creatorData);
+      if (editMode && editCreatorId) {
+        await upsertCreator(editCreatorId, creatorData);
+      } else {
+        await addCreator(creatorData);
+      }
       setSubmitted(true);
+      onSuccess?.();
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Submission failed";
       toast.error(`Submission failed: ${msg}`);
@@ -149,7 +167,15 @@ export function ApplyWizard() {
     }
   }
 
-  if (submitted) return <SuccessScreen form={form} router={router} />;
+  if (submitted)
+    return (
+      <SuccessScreen
+        form={form}
+        router={router}
+        editMode={editMode}
+        onClose={onClose}
+      />
+    );
 
   return (
     <div className="min-h-screen bg-kelele-gray-light flex flex-col">
@@ -157,7 +183,7 @@ export function ApplyWizard() {
         <div className="mx-auto max-w-[720px] flex items-center gap-3 px-6 h-14">
           <button
             type="button"
-            onClick={() => router.push("/login")}
+            onClick={() => (onClose ? onClose() : router.push("/login"))}
             className="p-2 -ml-2 rounded-md text-kelele-gray-mid hover:bg-kelele-gray-light"
             aria-label="Close"
           >
@@ -171,7 +197,7 @@ export function ApplyWizard() {
             className="h-10 w-auto object-contain"
           />
           <span className="text-[13px] text-kelele-gray-mid">
-            Creator Application
+            {editMode ? "Edit Profile" : "Creator Application"}
           </span>
         </div>
         <StepIndicator current={step} onJump={(i) => i < step && setStep(i)} />
@@ -213,7 +239,7 @@ export function ApplyWizard() {
               className="px-6 py-2.5 rounded-[10px] bg-kelele-green text-white text-sm font-semibold hover:opacity-90 disabled:opacity-60 flex items-center gap-2"
             >
               {submitting && <Loader2 size={16} className="animate-spin" />}
-              Submit Application
+              {editMode ? "Save Changes" : "Submit Application"}
             </button>
           ) : (
             <button
@@ -290,9 +316,13 @@ function StepIndicator({
 function SuccessScreen({
   form,
   router,
+  editMode,
+  onClose,
 }: {
   form: ApplyForm;
   router: ReturnType<typeof useRouter>;
+  editMode: boolean;
+  onClose?: () => void;
 }) {
   const firstName = form.name.trim().split(" ")[0] || "there";
   return (
@@ -302,29 +332,41 @@ function SuccessScreen({
           <CheckCircle2 size={52} className="text-kelele-green" />
         </div>
         <h1 className="mt-7 font-heading font-bold text-2xl text-kelele-dark">
-          Application Submitted!
+          {editMode ? "Changes Saved" : "Application Submitted!"}
         </h1>
         <p className="mt-3 text-center text-sm text-kelele-gray-mid leading-relaxed">
-          Thanks, {firstName}! Your application is now pending review. Our team
-          will check your portfolio and get back to you at{" "}
-          <span className="text-kelele-dark font-medium">
-            {form.email.trim()}
-          </span>
-          .
+          {editMode ? (
+            <>
+              Thanks, {firstName}! Your profile has been updated. If you made
+              major changes, our team may re-review before your profile goes
+              public.
+            </>
+          ) : (
+            <>
+              Thanks, {firstName}! Your application is now pending review. Our
+              team will check your portfolio and get back to you at{" "}
+              <span className="text-kelele-dark font-medium">
+                {form.email.trim()}
+              </span>
+              .
+            </>
+          )}
         </p>
-        <div className="mt-4 flex items-start gap-2.5 px-3.5 py-3 rounded-[10px] bg-kelele-pink-glow">
-          <Info size={18} className="text-kelele-pink shrink-0 mt-0.5" />
-          <span className="text-[13px] text-kelele-pink-dark leading-relaxed">
-            Your profile will appear in the directory once verified by our
-            team.
-          </span>
-        </div>
+        {!editMode && (
+          <div className="mt-4 flex items-start gap-2.5 px-3.5 py-3 rounded-[10px] bg-kelele-pink-glow">
+            <Info size={18} className="text-kelele-pink shrink-0 mt-0.5" />
+            <span className="text-[13px] text-kelele-pink-dark leading-relaxed">
+              Your profile will appear in the directory once verified by our
+              team.
+            </span>
+          </div>
+        )}
         <button
           type="button"
-          onClick={() => router.push("/login")}
+          onClick={() => (onClose ? onClose() : router.push("/login"))}
           className="mt-8 w-full py-3.5 rounded-[10px] bg-kelele-pink text-white font-semibold text-sm hover:bg-kelele-pink-dark"
         >
-          Back to Home
+          {editMode ? "Close" : "Back to Home"}
         </button>
       </div>
     </div>

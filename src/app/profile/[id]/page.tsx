@@ -10,6 +10,8 @@ import {
   Music,
 } from "lucide-react";
 import { TopNav } from "@/components/app-shell/top-nav";
+import { BookmarkButton } from "@/components/bookmark-button";
+import { OwnerActions } from "@/components/profile/owner-actions";
 import { fetchCreatorServer } from "@/lib/firestore/creators-server";
 import {
   DEFAULT_COVER_GRADIENTS,
@@ -55,9 +57,12 @@ export default async function ProfilePage(props: {
 }) {
   const { id } = await props.params;
   const creator = await fetchCreatorServer(id);
-  if (!creator || !creator.isPublic) notFound();
+  if (!creator) notFound();
 
   const level = experienceToLevel(creator.mainSkill.yearsOfExperience);
+  const pending =
+    !creator.isPublic ||
+    (creator.status !== "verified" && creator.status !== "verifiedEmerging");
 
   return (
     <div className="min-h-screen flex flex-col">
@@ -65,6 +70,13 @@ export default async function ProfilePage(props: {
 
       <main className="flex-1">
         <div className="mx-auto max-w-[1000px] px-6 py-10">
+          {pending && (
+            <div className="mb-6 px-4 py-3 rounded-[10px] bg-kelele-orange-glow border border-kelele-orange/30 text-[13px] text-kelele-orange">
+              This profile is {statusLabel(creator.status).toLowerCase()} — only
+              you and reviewers can see it until it&apos;s published.
+            </div>
+          )}
+
           <section className="flex items-start gap-6">
             <div className="w-32 h-32 shrink-0 rounded-full overflow-hidden bg-kelele-gray-light ring-4 ring-white shadow-[0_4px_16px_rgba(0,0,0,0.08)]">
               {creator.profilePhotoUrl ? (
@@ -131,6 +143,11 @@ export default async function ProfilePage(props: {
                   {creator.bio}
                 </p>
               )}
+
+              <div className="mt-5 flex items-center gap-2">
+                <OwnerActions creator={creator} />
+                <BookmarkButton creatorId={creator.id} />
+              </div>
             </div>
           </section>
 

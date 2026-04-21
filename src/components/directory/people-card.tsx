@@ -3,6 +3,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { MapPin } from "lucide-react";
+import { BookmarkButton } from "@/components/bookmark-button";
 import type { Creator, PortfolioItem } from "@/types/creator";
 import { DEFAULT_COVER_GRADIENTS, gradientCss } from "@/lib/constants";
 
@@ -10,9 +11,16 @@ export function PeopleCard({ creator }: { creator: Creator }) {
   return (
     <Link
       href={`/profile/${creator.id}`}
-      className="group block bg-white rounded-xl border border-kelele-gray-border overflow-hidden transition-all duration-200 hover:border-kelele-pink-light hover:shadow-[0_8px_24px_-8px_rgba(0,0,0,0.08)]"
+      className="group block bg-white rounded-xl border border-kelele-gray-border overflow-hidden transition-all duration-200 hover:border-kelele-pink-light hover:shadow-[0_8px_24px_-8px_rgba(0,0,0,0.08)] relative"
       style={{ aspectRatio: "0.82" }}
     >
+      <div className="absolute top-2 right-2 z-10">
+        <BookmarkButton
+          creatorId={creator.id}
+          size="sm"
+          onClickStopPropagation
+        />
+      </div>
       <div className="flex flex-col h-full">
         <div className="flex-1 flex flex-col gap-0.5">
           <div className="flex-[3] min-h-0">
