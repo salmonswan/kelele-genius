@@ -1,0 +1,13 @@
+node_modules
+.next
+.git
+.env.local
+.env*.local
+*.log
+.DS_Store
+coverage
+README.md
+AGENTS.md
+CLAUDE.md
+.vscode
+.idea

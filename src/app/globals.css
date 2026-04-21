@@ -1,26 +1,91 @@
 @import "tailwindcss";
-
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-body);
+  --font-heading: var(--font-headline);
+
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+
+  /* Kelele palette */
+  --color-kelele-pink: #ff1a66;
+  --color-kelele-pink-dark: #c40041;
+  --color-kelele-pink-light: #ff4d8a;
+  --color-kelele-pink-glow: #fff0f5;
+  --color-kelele-yellow: #f4ff7a;
+  --color-kelele-dark: #0c0c20;
+  --color-kelele-dark-soft: #1a1a35;
+  --color-kelele-white: #ffffff;
+  --color-kelele-gray-light: #f6f6f9;
+  --color-kelele-gray-border: #e8e8ee;
+  --color-kelele-gray-mid: #888899;
+  --color-kelele-green: #22c55e;
+  --color-kelele-green-glow: #ecfdf5;
+  --color-kelele-orange: #f59e0b;
+  --color-kelele-orange-glow: #fffbeb;
+  --color-kelele-red: #ef4444;
+  --color-kelele-red-glow: #fef2f2;
+  --color-kelele-purple: #6366f1;
+
+  --radius-sm: 0.375rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.625rem;
+  --radius-xl: 0.875rem;
+  --radius-2xl: 1.5rem;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+:root {
+  --background: #ffffff;
+  --foreground: #0c0c20;
+  --card: #ffffff;
+  --card-foreground: #0c0c20;
+  --popover: #ffffff;
+  --popover-foreground: #0c0c20;
+  --primary: #ff1a66;
+  --primary-foreground: #ffffff;
+  --secondary: #f6f6f9;
+  --secondary-foreground: #0c0c20;
+  --muted: #f6f6f9;
+  --muted-foreground: #888899;
+  --accent: #fff0f5;
+  --accent-foreground: #c40041;
+  --destructive: #ef4444;
+  --border: #e8e8ee;
+  --input: #e8e8ee;
+  --ring: #ff1a66;
+  --radius: 0.625rem;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
   }
-}
-
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  html {
+    font-family: var(--font-body), system-ui, sans-serif;
+  }
+  body {
+    @apply bg-background text-foreground antialiased;
+  }
+  h1, h2, h3, h4, h5, h6 {
+    font-family: var(--font-headline), system-ui, sans-serif;
+    letter-spacing: -0.01em;
+  }
 }
