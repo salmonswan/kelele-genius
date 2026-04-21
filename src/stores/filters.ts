@@ -1,0 +1,49 @@
+"use client";
+
+import { create } from "zustand";
+import type { PriceRange } from "@/types/creator";
+
+export type DirectoryView = "projects" | "people";
+
+interface FilterState {
+  search: string;
+  skill: string | null;
+  location: string | null;
+  level: number | null;
+  price: PriceRange | null;
+  view: DirectoryView;
+  shuffleSeed: number;
+  showGuide: boolean;
+
+  setSearch: (v: string) => void;
+  setSkill: (v: string | null) => void;
+  setLocation: (v: string | null) => void;
+  setLevel: (v: number | null) => void;
+  setPrice: (v: PriceRange | null) => void;
+  setView: (v: DirectoryView) => void;
+  shuffle: () => void;
+  hideGuide: () => void;
+  clearFilters: () => void;
+}
+
+export const useFilterStore = create<FilterState>((set) => ({
+  search: "",
+  skill: null,
+  location: null,
+  level: null,
+  price: null,
+  view: "people",
+  shuffleSeed: 0,
+  showGuide: true,
+
+  setSearch: (v) => set({ search: v }),
+  setSkill: (v) => set({ skill: v }),
+  setLocation: (v) => set({ location: v }),
+  setLevel: (v) => set({ level: v }),
+  setPrice: (v) => set({ price: v }),
+  setView: (v) => set({ view: v }),
+  shuffle: () => set({ shuffleSeed: Date.now() }),
+  hideGuide: () => set({ showGuide: false }),
+  clearFilters: () =>
+    set({ skill: null, location: null, level: null, price: null }),
+}));

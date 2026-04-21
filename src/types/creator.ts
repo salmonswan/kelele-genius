@@ -1,0 +1,337 @@
+export type CreatorStatus =
+  | "verified"
+  | "verifiedEmerging"
+  | "pending"
+  | "notYet"
+  | "rejected";
+
+export type PriceRange = "budget" | "mid" | "premium";
+
+export type CompanyRole = "founder" | "coFounder" | "employee" | "none";
+
+export type Specialty =
+  | "contentCreation"
+  | "filmTv"
+  | "musicIndustry"
+  | "advertising"
+  | "fashion"
+  | "art"
+  | "gaming"
+  | "comic"
+  | "editorial"
+  | "architecture"
+  | "documentary"
+  | "educational"
+  | "mediaForKids";
+
+export interface SkillEntry {
+  discipline: string;
+  specification?: string | null;
+  yearsOfExperience: number;
+}
+
+export interface ExternalLink {
+  label: string;
+  url: string;
+}
+
+export interface PortfolioItem {
+  id: string;
+  title: string;
+  skill: string;
+  url: string;
+  coverImageUrl: string;
+  videoUrl?: string | null;
+  coverColors: string[];
+}
+
+export interface Creator {
+  id: string;
+  userId?: string | null;
+  name: string;
+  initials: string;
+  companyName: string;
+  profilePhotoUrl: string;
+
+  artistName?: string | null;
+  companyRole: CompanyRole;
+  mainSkill: SkillEntry;
+  sideSkills: SkillEntry[];
+  specialties: Specialty[];
+  software: string[];
+  services: string;
+  externalLinks: ExternalLink[];
+  featuredVideoUrls: string[];
+  clients: string[];
+
+  // deprecated, kept for Firestore backward-compat only
+  primarySkill: string;
+  skills: string[];
+  level: number;
+
+  priceRange: PriceRange;
+  bio: string;
+  location: string;
+  featured: boolean;
+  isPublic: boolean;
+  email: string;
+  phone: string;
+  whatsapp: string;
+  status: CreatorStatus;
+  portfolio: PortfolioItem[];
+  behance: string;
+  instagram: string;
+  youtube: string;
+  linkedin: string;
+  website: string;
+  portfolioOther: string;
+  reviewNotes: string;
+  reviewedBy: string;
+  reviewedAt: string;
+  reapplyAfter: string;
+}
+
+export function experienceToLevel(years: number): number {
+  if (years <= 2) return 1;
+  if (years <= 5) return 2;
+  return 3;
+}
+
+function levelToYears(level: number): number {
+  switch (level) {
+    case 1:
+      return 2;
+    case 2:
+      return 4;
+    case 3:
+      return 8;
+    default:
+      return 3;
+  }
+}
+
+export function levelLabel(level: number): string {
+  if (level === 3) return "Expert";
+  if (level === 2) return "Skilled";
+  return "Emerging";
+}
+
+export function priceLabel(p: PriceRange): string {
+  if (p === "premium") return "Premium";
+  if (p === "mid") return "Mid-range";
+  return "Budget";
+}
+
+export function statusLabel(s: CreatorStatus): string {
+  switch (s) {
+    case "verified":
+      return "Verified";
+    case "verifiedEmerging":
+      return "Emerging";
+    case "pending":
+      return "Pending";
+    case "notYet":
+      return "Not Yet";
+    case "rejected":
+      return "Rejected";
+  }
+}
+
+function str(v: unknown, def = ""): string {
+  return typeof v === "string" ? v : def;
+}
+function num(v: unknown, def = 0): number {
+  return typeof v === "number" ? v : def;
+}
+function bool(v: unknown, def = false): boolean {
+  return typeof v === "boolean" ? v : def;
+}
+function arr<T>(v: unknown): T[] {
+  return Array.isArray(v) ? (v as T[]) : [];
+}
+
+function skillEntryFromMap(m: unknown): SkillEntry {
+  const x = (m && typeof m === "object" ? m : {}) as Record<string, unknown>;
+  return {
+    discipline: str(x.discipline),
+    specification:
+      typeof x.specification === "string" ? x.specification : null,
+    yearsOfExperience: num(x.yearsOfExperience, 1),
+  };
+}
+function externalLinkFromMap(m: unknown): ExternalLink {
+  const x = (m && typeof m === "object" ? m : {}) as Record<string, unknown>;
+  return { label: str(x.label), url: str(x.url) };
+}
+function portfolioItemFromMap(m: unknown): PortfolioItem {
+  const x = (m && typeof m === "object" ? m : {}) as Record<string, unknown>;
+  return {
+    id: str(x.id),
+    title: str(x.title),
+    skill: str(x.skill),
+    url: str(x.url),
+    coverImageUrl: str(x.coverImageUrl),
+    videoUrl: typeof x.videoUrl === "string" ? x.videoUrl : null,
+    coverColors: arr<string>(x.coverColors).filter(
+      (s) => typeof s === "string",
+    ),
+  };
+}
+
+const STATUSES: CreatorStatus[] = [
+  "verified",
+  "verifiedEmerging",
+  "pending",
+  "notYet",
+  "rejected",
+];
+const PRICE_RANGES: PriceRange[] = ["budget", "mid", "premium"];
+const COMPANY_ROLES: CompanyRole[] = [
+  "founder",
+  "coFounder",
+  "employee",
+  "none",
+];
+const SPECIALTIES: Specialty[] = [
+  "contentCreation",
+  "filmTv",
+  "musicIndustry",
+  "advertising",
+  "fashion",
+  "art",
+  "gaming",
+  "comic",
+  "editorial",
+  "architecture",
+  "documentary",
+  "educational",
+  "mediaForKids",
+];
+
+export function creatorFromFirestore(
+  id: string,
+  data: Record<string, unknown>,
+): Creator {
+  const primarySkillOld = str(data.primarySkill);
+  const skillsOld = arr<unknown>(data.skills).filter(
+    (s): s is string => typeof s === "string",
+  );
+  const levelOld = num(data.level, 1);
+
+  const mainSkill = data.mainSkill
+    ? skillEntryFromMap(data.mainSkill)
+    : {
+        discipline: primarySkillOld,
+        specification: null,
+        yearsOfExperience: levelToYears(levelOld),
+      };
+
+  const status = STATUSES.includes(data.status as CreatorStatus)
+    ? (data.status as CreatorStatus)
+    : "pending";
+  const priceRange = PRICE_RANGES.includes(data.priceRange as PriceRange)
+    ? (data.priceRange as PriceRange)
+    : "mid";
+  const companyRole = COMPANY_ROLES.includes(data.companyRole as CompanyRole)
+    ? (data.companyRole as CompanyRole)
+    : "none";
+
+  return {
+    id,
+    userId: typeof data.userId === "string" ? data.userId : null,
+    name: str(data.name),
+    initials: str(data.initials),
+    companyName: str(data.companyName),
+    profilePhotoUrl: str(data.profilePhotoUrl),
+
+    artistName: typeof data.artistName === "string" ? data.artistName : null,
+    companyRole,
+    mainSkill,
+    sideSkills: arr<unknown>(data.sideSkills).map(skillEntryFromMap),
+    specialties: arr<unknown>(data.specialties)
+      .filter((s): s is string => typeof s === "string")
+      .filter((s): s is Specialty => SPECIALTIES.includes(s as Specialty)),
+    software: arr<unknown>(data.software).filter(
+      (s): s is string => typeof s === "string",
+    ),
+    services: str(data.services),
+    externalLinks: arr<unknown>(data.externalLinks).map(externalLinkFromMap),
+    featuredVideoUrls: arr<unknown>(data.featuredVideoUrls).filter(
+      (s): s is string => typeof s === "string",
+    ),
+    clients: arr<unknown>(data.clients).filter(
+      (s): s is string => typeof s === "string",
+    ),
+
+    primarySkill: primarySkillOld,
+    skills: skillsOld,
+    level: levelOld,
+
+    priceRange,
+    bio: str(data.bio),
+    location: str(data.location),
+    featured: bool(data.featured),
+    isPublic: bool(data.isPublic, true),
+    email: str(data.email),
+    phone: str(data.phone),
+    whatsapp: str(data.whatsapp),
+    status,
+    portfolio: arr<unknown>(data.portfolio).map(portfolioItemFromMap),
+    behance: str(data.behance),
+    instagram: str(data.instagram),
+    youtube: str(data.youtube),
+    linkedin: str(data.linkedin),
+    website: str(data.website),
+    portfolioOther: str(data.portfolioOther),
+    reviewNotes: str(data.reviewNotes),
+    reviewedBy: str(data.reviewedBy),
+    reviewedAt: str(data.reviewedAt),
+    reapplyAfter: str(data.reapplyAfter),
+  };
+}
+
+export function creatorToFirestore(c: Omit<Creator, "id">) {
+  return {
+    userId: c.userId ?? null,
+    name: c.name,
+    initials: c.initials,
+    companyName: c.companyName,
+    profilePhotoUrl: c.profilePhotoUrl,
+
+    artistName: c.artistName ?? null,
+    companyRole: c.companyRole,
+    mainSkill: c.mainSkill,
+    sideSkills: c.sideSkills,
+    specialties: c.specialties,
+    software: c.software,
+    services: c.services,
+    externalLinks: c.externalLinks,
+    featuredVideoUrls: c.featuredVideoUrls,
+    clients: c.clients,
+
+    primarySkill: c.mainSkill.discipline,
+    skills: [c.mainSkill.discipline, ...c.sideSkills.map((s) => s.discipline)],
+    level: experienceToLevel(c.mainSkill.yearsOfExperience),
+
+    priceRange: c.priceRange,
+    bio: c.bio,
+    location: c.location,
+    featured: c.featured,
+    isPublic: c.isPublic,
+    email: c.email,
+    phone: c.phone,
+    whatsapp: c.whatsapp,
+    status: c.status,
+    portfolio: c.portfolio,
+    behance: c.behance,
+    instagram: c.instagram,
+    youtube: c.youtube,
+    linkedin: c.linkedin,
+    website: c.website,
+    portfolioOther: c.portfolioOther,
+    reviewNotes: c.reviewNotes,
+    reviewedBy: c.reviewedBy,
+    reviewedAt: c.reviewedAt,
+    reapplyAfter: c.reapplyAfter,
+  };
+}

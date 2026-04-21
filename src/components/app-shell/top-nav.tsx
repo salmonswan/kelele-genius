@@ -1,0 +1,141 @@
+"use client";
+
+import Link from "next/link";
+import Image from "next/image";
+import { useRouter, usePathname } from "next/navigation";
+import { signOut } from "firebase/auth";
+import { LogOut, Shield, UserRound } from "lucide-react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { auth } from "@/lib/firebase/client";
+import { useAuthStore, useCurrentUser } from "@/stores/auth";
+
+export function TopNav() {
+  const user = useCurrentUser();
+  const pathname = usePathname();
+  const router = useRouter();
+  const setGuest = useAuthStore((s) => s.setGuest);
+
+  async function handleLogout() {
+    if (user?.isGuest) {
+      setGuest(false);
+    } else {
+      await signOut(auth);
+      await fetch("/api/auth/logout", { method: "POST" });
+    }
+    router.replace("/login");
+    router.refresh();
+  }
+
+  return (
+    <header className="sticky top-0 z-40 bg-white border-b border-kelele-gray-border">
+      <div className="mx-auto max-w-[1200px] flex items-center gap-6 px-6 h-16">
+        <Link href="/" className="flex items-center shrink-0">
+          <Image
+            src="/brand/k-empower-pos.png"
+            alt="Kelele"
+            width={120}
+            height={40}
+            className="h-10 w-auto object-contain"
+            priority
+          />
+        </Link>
+
+        <nav className="hidden md:flex items-center gap-1">
+          <NavLink href="/" active={pathname === "/"}>
+            Directory
+          </NavLink>
+          {user && !user.isGuest && (
+            <NavLink
+              href="/dashboard"
+              active={pathname?.startsWith("/dashboard") ?? false}
+            >
+              Dashboard
+            </NavLink>
+          )}
+          {user?.role === "admin" && (
+            <NavLink
+              href="/admin"
+              active={pathname?.startsWith("/admin") ?? false}
+            >
+              Admin
+            </NavLink>
+          )}
+        </nav>
+
+        <div className="flex-1" />
+
+        {user ? (
+          <DropdownMenu>
+            <DropdownMenuTrigger className="flex items-center gap-2 px-2 py-1.5 rounded-full hover:bg-kelele-gray-light transition-colors">
+              <div className="w-9 h-9 rounded-full bg-kelele-pink text-white flex items-center justify-center font-semibold text-sm">
+                {user.initials || "?"}
+              </div>
+              <span className="hidden sm:inline text-sm font-medium text-kelele-dark">
+                {user.isGuest ? "Guest" : user.name}
+              </span>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-52">
+              {!user.isGuest && (
+                <>
+                  <DropdownMenuItem onClick={() => router.push(`/profile/${user.uid}`)}>
+                    <UserRound size={16} />
+                    <span>My profile</span>
+                  </DropdownMenuItem>
+                  {user.role === "admin" && (
+                    <DropdownMenuItem onClick={() => router.push("/admin")}>
+                      <Shield size={16} />
+                      <span>Admin</span>
+                    </DropdownMenuItem>
+                  )}
+                  <DropdownMenuSeparator />
+                </>
+              )}
+              <DropdownMenuItem onClick={handleLogout}>
+                <LogOut size={16} />
+                <span>
+                  {user.isGuest ? "Exit guest mode" : "Sign out"}
+                </span>
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        ) : (
+          <Link
+            href="/login"
+            className="px-4 py-2 rounded-[10px] bg-kelele-pink text-white font-semibold text-sm hover:bg-kelele-pink-dark transition-colors"
+          >
+            Sign in
+          </Link>
+        )}
+      </div>
+    </header>
+  );
+}
+
+function NavLink({
+  href,
+  active,
+  children,
+}: {
+  href: string;
+  active: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <Link
+      href={href}
+      className={
+        active
+          ? "px-3 py-1.5 rounded-md text-sm font-semibold text-kelele-pink bg-kelele-pink-glow"
+          : "px-3 py-1.5 rounded-md text-sm font-medium text-kelele-dark hover:bg-kelele-gray-light transition-colors"
+      }
+    >
+      {children}
+    </Link>
+  );
+}
