@@ -1,0 +1,211 @@
+"use client";
+
+import { Minus, Plus } from "lucide-react";
+
+export function FormCard({
+  title,
+  subtitle,
+  children,
+}: {
+  title: string;
+  subtitle?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="bg-white rounded-2xl border border-kelele-gray-border p-6 md:p-8">
+      <h2 className="font-heading font-bold text-xl text-kelele-dark">
+        {title}
+      </h2>
+      {subtitle && (
+        <p className="mt-1.5 text-sm text-kelele-gray-mid leading-relaxed">
+          {subtitle}
+        </p>
+      )}
+      <div className="mt-6 flex flex-col gap-4">{children}</div>
+    </div>
+  );
+}
+
+export function FieldLabel({
+  children,
+  required,
+}: {
+  children: React.ReactNode;
+  required?: boolean;
+}) {
+  return (
+    <label className="text-[13px] font-semibold text-kelele-gray-mid">
+      {children}
+      {required && <span className="text-kelele-pink"> *</span>}
+    </label>
+  );
+}
+
+export function TextField({
+  label,
+  required,
+  value,
+  onChange,
+  placeholder,
+  type = "text",
+  multiline,
+  rows = 4,
+}: {
+  label: string;
+  required?: boolean;
+  value: string;
+  onChange: (v: string) => void;
+  placeholder?: string;
+  type?: string;
+  multiline?: boolean;
+  rows?: number;
+}) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <FieldLabel required={required}>{label}</FieldLabel>
+      {multiline ? (
+        <textarea
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          placeholder={placeholder}
+          rows={rows}
+          className="px-4 py-3 rounded-[10px] bg-kelele-gray-light border border-kelele-gray-border text-sm placeholder:text-kelele-gray-mid focus:outline-none focus:border-kelele-pink focus:border-[1.5px] resize-vertical"
+        />
+      ) : (
+        <input
+          type={type}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          placeholder={placeholder}
+          className="px-4 py-3 rounded-[10px] bg-kelele-gray-light border border-kelele-gray-border text-sm placeholder:text-kelele-gray-mid focus:outline-none focus:border-kelele-pink focus:border-[1.5px]"
+        />
+      )}
+    </div>
+  );
+}
+
+export function ChipToggle({
+  active,
+  onClick,
+  children,
+  tone = "dark",
+}: {
+  active: boolean;
+  onClick: () => void;
+  children: React.ReactNode;
+  tone?: "dark" | "pink";
+}) {
+  const activeBg =
+    tone === "pink" ? "bg-kelele-pink border-kelele-pink" : "bg-kelele-dark border-kelele-dark";
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={
+        "px-3.5 py-2 rounded-full border text-[13px] font-medium transition-colors " +
+        (active
+          ? `${activeBg} text-white`
+          : "bg-white border-kelele-gray-border text-kelele-dark hover:bg-kelele-gray-light")
+      }
+    >
+      {children}
+    </button>
+  );
+}
+
+export function SpecChip({
+  active,
+  onClick,
+  children,
+}: {
+  active: boolean;
+  onClick: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={
+        "px-3.5 py-2 rounded-full border text-[13px] font-medium transition-colors " +
+        (active
+          ? "bg-kelele-pink-glow border-kelele-pink text-kelele-pink"
+          : "bg-white border-kelele-gray-border text-kelele-dark hover:bg-kelele-gray-light")
+      }
+    >
+      {children}
+    </button>
+  );
+}
+
+export function YearStepper({
+  value,
+  onChange,
+  min = 1,
+  max = 40,
+}: {
+  value: number;
+  onChange: (v: number) => void;
+  min?: number;
+  max?: number;
+}) {
+  return (
+    <div className="inline-flex items-center gap-2 rounded-full border border-kelele-gray-border bg-white">
+      <button
+        type="button"
+        onClick={() => onChange(Math.max(min, value - 1))}
+        className="w-9 h-9 flex items-center justify-center text-kelele-dark hover:bg-kelele-gray-light rounded-l-full"
+        aria-label="Decrease"
+      >
+        <Minus size={16} />
+      </button>
+      <span className="min-w-[2.5rem] text-center text-sm font-semibold">
+        {value}
+        <span className="text-kelele-gray-mid font-normal text-[12px]"> yr</span>
+      </span>
+      <button
+        type="button"
+        onClick={() => onChange(Math.min(max, value + 1))}
+        className="w-9 h-9 flex items-center justify-center text-kelele-dark hover:bg-kelele-gray-light rounded-r-full"
+        aria-label="Increase"
+      >
+        <Plus size={16} />
+      </button>
+    </div>
+  );
+}
+
+export function OptionCard({
+  active,
+  onClick,
+  title,
+  description,
+}: {
+  active: boolean;
+  onClick: () => void;
+  title: string;
+  description: string;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={
+        "text-center p-3.5 rounded-xl transition-colors " +
+        (active
+          ? "bg-kelele-pink-glow border-[1.5px] border-kelele-pink"
+          : "bg-white border border-kelele-gray-border hover:border-kelele-gray-mid")
+      }
+    >
+      <div
+        className={
+          "text-sm font-semibold " +
+          (active ? "text-kelele-pink" : "text-kelele-dark")
+        }
+      >
+        {title}
+      </div>
+      <div className="text-[13px] text-kelele-gray-mid">{description}</div>
+    </button>
+  );
+}
