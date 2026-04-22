@@ -13,6 +13,7 @@ import { TopNav } from "@/components/app-shell/top-nav";
 import { BookmarkButton } from "@/components/bookmark-button";
 import { OwnerActions } from "@/components/profile/owner-actions";
 import { fetchCreatorServer } from "@/lib/firestore/creators-server";
+import { resolveAssetUrl } from "@/lib/assets";
 import {
   DEFAULT_COVER_GRADIENTS,
   gradientCss,
@@ -345,15 +346,15 @@ function toInstagramUrl(handle: string) {
 }
 
 function ProfileImage({ url, alt }: { url: string; alt: string }) {
-  const isRemote = /^https?:\/\//.test(url);
-  if (!isRemote) {
+  const resolved = resolveAssetUrl(url);
+  if (!resolved) {
     return (
       <div className="w-full h-full bg-kelele-gray-light flex items-center justify-center" />
     );
   }
   return (
     <Image
-      src={url}
+      src={resolved}
       alt={alt}
       width={128}
       height={128}
@@ -383,9 +384,9 @@ function PortfolioCard({
         className="aspect-[4/3] relative"
         style={{ background: gradient }}
       >
-        {item.coverImageUrl && /^https?:\/\//.test(item.coverImageUrl) && (
+        {resolveAssetUrl(item.coverImageUrl) && (
           <Image
-            src={item.coverImageUrl}
+            src={resolveAssetUrl(item.coverImageUrl)}
             alt={item.title}
             fill
             sizes="(max-width:640px) 100vw, 300px"

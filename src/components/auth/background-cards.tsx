@@ -1,47 +1,97 @@
 "use client";
 
 import { useMemo } from "react";
-
-const GRADIENTS = [
-  "linear-gradient(135deg, #667eea 0%, #764ba2 100%)",
-  "linear-gradient(135deg, #f093fb 0%, #f5576c 100%)",
-  "linear-gradient(135deg, #4facfe 0%, #00f2fe 100%)",
-  "linear-gradient(135deg, #fa709a 0%, #fee140 100%)",
-  "linear-gradient(135deg, #30cfd0 0%, #330867 100%)",
-  "linear-gradient(135deg, #a8edea 0%, #fed6e3 100%)",
-  "linear-gradient(135deg, #ff9a9e 0%, #fecfef 100%)",
-  "linear-gradient(135deg, #ffecd2 0%, #fcb69f 100%)",
-];
+import { useCreators } from "@/hooks/use-creators";
+import { DEFAULT_COVER_GRADIENTS, gradientCss } from "@/lib/constants";
+import { resolveAssetUrl } from "@/lib/assets";
+import type { Creator } from "@/types/creator";
 
 interface Card {
-  a: string;
-  b: string;
-  c: string;
+  creatorId: string;
+  covers: { imageUrl: string; gradient: string }[];
 }
 
-function buildCards(count: number): Card[] {
-  const cards: Card[] = [];
-  for (let i = 0; i < count; i++) {
-    cards.push({
-      a: GRADIENTS[i % GRADIENTS.length],
-      b: GRADIENTS[(i + 1) % GRADIENTS.length],
-      c: GRADIENTS[(i + 2) % GRADIENTS.length],
-    });
+function shuffleSeed<T>(list: T[], seed: number): T[] {
+  const copy = [...list];
+  let s = seed;
+  for (let i = copy.length - 1; i > 0; i--) {
+    s = (s * 1103515245 + 12345) & 0x7fffffff;
+    const j = s % (i + 1);
+    [copy[i], copy[j]] = [copy[j], copy[i]];
   }
-  return cards;
+  return copy;
+}
+
+function buildCard(c: Creator): Card {
+  const covers: { imageUrl: string; gradient: string }[] = [];
+  for (let i = 0; i < 3; i++) {
+    const p = c.portfolio[i];
+    if (p) {
+      covers.push({
+        imageUrl: resolveAssetUrl(p.coverImageUrl),
+        gradient:
+          p.coverColors.length > 0
+            ? gradientCss(p.coverColors)
+            : gradientCss(DEFAULT_COVER_GRADIENTS[i % 3]),
+      });
+    } else {
+      covers.push({
+        imageUrl: "",
+        gradient: gradientCss(DEFAULT_COVER_GRADIENTS[i % 3]),
+      });
+    }
+  }
+  return { creatorId: c.id, covers };
+}
+
+const FALLBACK_GRADIENTS = [
+  ["#667eea", "#764ba2"],
+  ["#f093fb", "#f5576c"],
+  ["#4facfe", "#00f2fe"],
+  ["#fa709a", "#fee140"],
+  ["#30cfd0", "#330867"],
+  ["#a8edea", "#fed6e3"],
+  ["#ff9a9e", "#fecfef"],
+  ["#ffecd2", "#fcb69f"],
+];
+
+function buildFallbackCard(i: number): Card {
+  const gA = gradientCss(FALLBACK_GRADIENTS[i % FALLBACK_GRADIENTS.length]);
+  const gB = gradientCss(FALLBACK_GRADIENTS[(i + 1) % FALLBACK_GRADIENTS.length]);
+  const gC = gradientCss(FALLBACK_GRADIENTS[(i + 2) % FALLBACK_GRADIENTS.length]);
+  return {
+    creatorId: `fallback-${i}`,
+    covers: [
+      { imageUrl: "", gradient: gA },
+      { imageUrl: "", gradient: gB },
+      { imageUrl: "", gradient: gC },
+    ],
+  };
 }
 
 export function BackgroundCards() {
+  const { creators } = useCreators();
+
   const columns = useMemo(() => {
-    const cols = 6;
-    const perCol = 8;
-    return Array.from({ length: cols }, (_, i) =>
-      buildCards(perCol).map((c, j) => ({
-        ...c,
-        key: `${i}-${j}`,
-      })),
-    );
-  }, []);
+    const COLS = 6;
+    const MIN_PER_COL = 4;
+
+    let cards: Card[] =
+      creators.length > 0
+        ? shuffleSeed(creators, 42).map(buildCard)
+        : Array.from({ length: 24 }, (_, i) => buildFallbackCard(i));
+
+    // Distribute across columns
+    const cols: Card[][] = Array.from({ length: COLS }, () => []);
+    cards.forEach((c, i) => cols[i % COLS].push(c));
+
+    // Repeat each column so it's long enough for seamless scroll
+    return cols.map((col) => {
+      const padded = [...col];
+      while (padded.length < MIN_PER_COL) padded.push(...col);
+      return padded;
+    });
+  }, [creators]);
 
   return (
     <div className="absolute inset-0 flex overflow-hidden">
@@ -55,7 +105,7 @@ export function BackgroundCards() {
           }}
         >
           {[...cards, ...cards].map((card, i) => (
-            <CardTile key={`${card.key}-${i}`} card={card} />
+            <CardTile key={`${card.creatorId}-${colIdx}-${i}`} card={card} />
           ))}
         </div>
       ))}
@@ -73,14 +123,39 @@ export function BackgroundCards() {
   );
 }
 
+function CoverTile({ cover }: { cover: { imageUrl: string; gradient: string } }) {
+  return (
+    <div
+      className="relative w-full h-full"
+      style={{ background: cover.gradient }}
+    >
+      {cover.imageUrl && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={cover.imageUrl}
+          alt=""
+          className="w-full h-full object-cover"
+          loading="lazy"
+        />
+      )}
+    </div>
+  );
+}
+
 function CardTile({ card }: { card: Card }) {
   return (
     <div className="h-[280px] m-1 rounded-xl overflow-hidden shadow-sm bg-white">
       <div className="h-full flex flex-col gap-0.5">
-        <div className="flex-[3]" style={{ background: card.a }} />
+        <div className="flex-[3] overflow-hidden">
+          <CoverTile cover={card.covers[0]} />
+        </div>
         <div className="flex-[2] flex gap-0.5">
-          <div className="flex-1" style={{ background: card.b }} />
-          <div className="flex-1" style={{ background: card.c }} />
+          <div className="flex-1 overflow-hidden">
+            <CoverTile cover={card.covers[1]} />
+          </div>
+          <div className="flex-1 overflow-hidden">
+            <CoverTile cover={card.covers[2]} />
+          </div>
         </div>
       </div>
     </div>

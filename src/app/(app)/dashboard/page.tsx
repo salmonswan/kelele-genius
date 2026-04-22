@@ -13,6 +13,7 @@ import {
   levelLabel,
   priceLabel,
 } from "@/types/creator";
+import { resolveAssetUrl } from "@/lib/assets";
 
 export default function DashboardPage() {
   const user = useCurrentUser();
@@ -178,8 +179,8 @@ function CreativeDashboardBody({ uid }: { uid: string }) {
                       p.coverColors.length > 0
                         ? `linear-gradient(135deg, ${p.coverColors.join(", ")})`
                         : "linear-gradient(135deg, #667eea, #764ba2)",
-                    backgroundImage: p.coverImageUrl
-                      ? `url(${p.coverImageUrl})`
+                    backgroundImage: resolveAssetUrl(p.coverImageUrl)
+                      ? `url(${resolveAssetUrl(p.coverImageUrl)})`
                       : undefined,
                     backgroundSize: "cover",
                     backgroundPosition: "center",

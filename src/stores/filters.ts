@@ -34,7 +34,7 @@ export const useFilterStore = create<FilterState>((set) => ({
   price: null,
   view: "people",
   shuffleSeed: 0,
-  showGuide: true,
+  showGuide: false,
 
   setSearch: (v) => set({ search: v }),
   setSkill: (v) => set({ skill: v }),

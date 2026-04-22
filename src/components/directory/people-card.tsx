@@ -6,6 +6,7 @@ import { MapPin } from "lucide-react";
 import { BookmarkButton } from "@/components/bookmark-button";
 import type { Creator, PortfolioItem } from "@/types/creator";
 import { DEFAULT_COVER_GRADIENTS, gradientCss } from "@/lib/constants";
+import { resolveAssetUrl } from "@/lib/assets";
 
 export function PeopleCard({ creator }: { creator: Creator }) {
   return (
@@ -101,11 +102,11 @@ function CoverTile({
 }
 
 function CoverImage({ url }: { url: string }) {
-  const isRemote = /^https?:\/\//.test(url);
-  if (!isRemote) return null;
+  const resolved = resolveAssetUrl(url);
+  if (!resolved) return null;
   return (
     <Image
-      src={url}
+      src={resolved}
       alt=""
       fill
       sizes="(max-width:640px) 50vw, 300px"
@@ -116,15 +117,15 @@ function CoverImage({ url }: { url: string }) {
 }
 
 function ProfileImage({ url }: { url: string }) {
-  const isRemote = /^https?:\/\//.test(url);
-  if (!isRemote) {
+  const resolved = resolveAssetUrl(url);
+  if (!resolved) {
     return (
       <div className="w-full h-full bg-kelele-gray-light flex items-center justify-center" />
     );
   }
   return (
     <Image
-      src={url}
+      src={resolved}
       alt=""
       width={48}
       height={48}

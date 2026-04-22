@@ -37,11 +37,12 @@ export function Directory() {
   const qc = useQueryClient();
 
   useEffect(() => {
-    if (showGuide) {
-      setGuideOpen(true);
-      hideGuide();
-    }
-  }, [showGuide, hideGuide]);
+    if (typeof window === "undefined") return;
+    if (localStorage.getItem("kelele.guide.shown") === "1") return;
+    setGuideOpen(true);
+    localStorage.setItem("kelele.guide.shown", "1");
+    hideGuide();
+  }, [hideGuide]);
 
   const hasActiveFilters =
     !!skill || !!location || level !== null || !!price;
