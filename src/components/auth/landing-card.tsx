@@ -31,7 +31,7 @@ export function LandingCard({ onFinderClick, onCreatorClick }: Props) {
           alt="Kelele"
           width={420}
           height={200}
-          className="h-[200px] w-auto object-contain"
+          className="h-[120px] w-auto object-contain"
           priority
         />
 
@@ -61,7 +61,7 @@ export function LandingCard({ onFinderClick, onCreatorClick }: Props) {
         </button>
 
         <div className="mt-7 flex items-center justify-center gap-8">
-          <Stat value="50+" label="CREATORS" />
+          <Stat value="60+" label="CREATORS" />
           <Stat value="8" label="DISCIPLINES" />
           <Stat value="100%" label="VETTED" />
         </div>

@@ -10,10 +10,12 @@ const TARGETS = {
   flutter: {
     base: "https://genius.kelelecollective.org",
     dir: join(ROOT, "reference", "flutter"),
+    isFlutter: true,
   },
   next: {
     base: "http://localhost:3001",
     dir: join(ROOT, "reference", "next"),
+    isFlutter: false,
   },
 };
 
@@ -25,93 +27,120 @@ async function sleep(ms) {
 
 async function shot(page, dir, name) {
   const path = join(dir, `${name}.png`);
-  await page.screenshot({ path, fullPage: true });
+  // Viewport-only so dimensions match across runs (required for pixel diff)
+  await page.screenshot({ path, fullPage: false });
   console.log(`  → ${name}.png`);
 }
 
+// Flutter web with CanvasKit doesn't expose DOM buttons by default.
+// Pressing Tab triggers Flutter to build the semantics tree as real DOM nodes.
+async function activateFlutterSemantics(page) {
+  await page.keyboard.press("Tab");
+  try {
+    await page.waitForSelector("flt-semantics, [role='button']", {
+      state: "attached",
+      timeout: 3000,
+    });
+  } catch {
+    // Fall back: coordinate clicks will be used by callers
+  }
+}
+
+// Click a button by visible text. Works on Next (real DOM) directly.
+// On Flutter, requires semantics to be active.
+async function clickByText(page, text, opts = {}) {
+  const re = new RegExp(text, "i");
+  const candidates = [
+    page.getByRole("button", { name: re }),
+    page.locator(`text=${text}`),
+    page.locator(`[aria-label*='${text}' i]`),
+  ];
+  for (const loc of candidates) {
+    const count = await loc.count().catch(() => 0);
+    if (count > 0) {
+      const clicked = await loc
+        .first()
+        .click({ timeout: 4000 })
+        .then(() => true)
+        .catch(() => false);
+      if (clicked) return true;
+    }
+  }
+  if (opts.optional) return false;
+  console.warn(`    ! could not click "${text}"`);
+  return false;
+}
+
 async function capture(site, label) {
-  const { base, dir } = TARGETS[site];
+  const { base, dir, isFlutter } = TARGETS[site];
   await mkdir(dir, { recursive: true });
   const browser = await chromium.launch();
-  const ctx = await browser.newContext({ viewport: VIEWPORT });
-  const page = await ctx.newPage();
-
-  // Disable animations where possible
-  await page.addInitScript(() => {
-    window.matchMedia = (q) => ({
-      matches: q.includes("reduce"),
-      media: q,
-      addListener: () => {},
-      removeListener: () => {},
-      addEventListener: () => {},
-      removeEventListener: () => {},
-      dispatchEvent: () => true,
-      onchange: null,
-    });
+  const ctx = await browser.newContext({
+    viewport: VIEWPORT,
+    reducedMotion: "reduce",
   });
+  const page = await ctx.newPage();
 
   console.log(`\n=== ${label} (${base}) ===`);
 
-  // 1. Login landing (wait longer for Firestore data to load)
+  // 1. Login landing
   try {
     await page.goto(`${base}/login`, { waitUntil: "load", timeout: 30000 });
-    await sleep(5000);
+    await sleep(isFlutter ? 6000 : 3500);
+    if (isFlutter) await activateFlutterSemantics(page);
     await shot(page, dir, "01-login-landing");
   } catch (e) {
     console.error("  ! /login failed:", e.message);
   }
 
-  // 2. Click "Explore Ugandan Talent" to reach finder auth
+  // 2. Finder view
   try {
-    const btn = page.getByRole("button", { name: /Explore Ugandan Talent/i });
-    if (await btn.count()) {
-      await btn.first().click();
-      await sleep(600);
+    if (isFlutter) await activateFlutterSemantics(page);
+    const ok = await clickByText(page, "Explore Ugandan Talent");
+    if (ok) {
+      await sleep(800);
       await shot(page, dir, "02-login-finder");
     }
   } catch (e) {
     console.error("  ! finder view failed:", e.message);
   }
 
-  // 3. Toggle to signup
+  // 3. Signup toggle
   try {
-    const signup = page.getByRole("button", { name: /^Sign up$/i });
-    if (await signup.count()) {
-      await signup.first().click();
-      await sleep(400);
+    const ok = await clickByText(page, "Sign up", { optional: true });
+    if (ok) {
+      await sleep(500);
       await shot(page, dir, "03-login-signup");
     }
   } catch (e) {
     console.error("  ! signup toggle failed:", e.message);
   }
 
-  // 4. Back to landing, click "Creators this way"
+  // 4. Creator view
   try {
     await page.goto(`${base}/login`, { waitUntil: "load" });
-    await sleep(1200);
-    const creators = page.getByRole("button", { name: /Creators this way/i });
-    if (await creators.count()) {
-      await creators.first().click();
-      await sleep(600);
+    await sleep(isFlutter ? 4000 : 1500);
+    if (isFlutter) await activateFlutterSemantics(page);
+    const ok = await clickByText(page, "Creators this way");
+    if (ok) {
+      await sleep(800);
       await shot(page, dir, "04-login-creator");
     }
   } catch (e) {
     console.error("  ! creator view failed:", e.message);
   }
 
-  // 5. Browse as Guest → directory
+  // 5. Directory (browse as guest)
   try {
     await page.goto(`${base}/login`, { waitUntil: "load" });
-    await sleep(1200);
-    const explore = page.getByRole("button", { name: /Explore Ugandan Talent/i });
-    if (await explore.count()) {
-      await explore.first().click();
-      await sleep(400);
-    }
-    const guest = page.getByRole("button", { name: /Browse as Guest/i });
-    if (await guest.count()) {
-      await guest.first().click();
-      await sleep(2000);
+    await sleep(isFlutter ? 4000 : 1500);
+    if (isFlutter) await activateFlutterSemantics(page);
+    await clickByText(page, "Explore Ugandan Talent", { optional: true });
+    await sleep(500);
+    if (isFlutter) await activateFlutterSemantics(page);
+    const ok = await clickByText(page, "Browse as Guest");
+    if (ok) {
+      await sleep(2500);
       await shot(page, dir, "05-directory");
     }
   } catch (e) {
@@ -121,7 +150,7 @@ async function capture(site, label) {
   // 6. /apply
   try {
     await page.goto(`${base}/apply`, { waitUntil: "load" });
-    await sleep(1500);
+    await sleep(isFlutter ? 4000 : 2000);
     await shot(page, dir, "06-apply-step0");
   } catch (e) {
     console.error("  ! apply failed:", e.message);
