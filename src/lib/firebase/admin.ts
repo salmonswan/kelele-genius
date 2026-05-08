@@ -15,9 +15,21 @@ function loadServiceAccount() {
   return JSON.parse(raw);
 }
 
-const adminApp: App = getApps().length
-  ? getApps()[0]!
-  : initializeApp({ credential: cert(loadServiceAccount()) });
+let cached: { app: App; auth: Auth; db: Firestore } | null = null;
 
-export const adminAuth: Auth = getAuth(adminApp);
-export const adminDb: Firestore = getFirestore(adminApp);
+function getAdmin() {
+  if (cached) return cached;
+  const app: App = getApps().length
+    ? getApps()[0]!
+    : initializeApp({ credential: cert(loadServiceAccount()) });
+  cached = { app, auth: getAuth(app), db: getFirestore(app) };
+  return cached;
+}
+
+export const adminAuth: Auth = new Proxy({} as Auth, {
+  get: (_t, prop) => Reflect.get(getAdmin().auth, prop),
+});
+
+export const adminDb: Firestore = new Proxy({} as Firestore, {
+  get: (_t, prop) => Reflect.get(getAdmin().db, prop),
+});
