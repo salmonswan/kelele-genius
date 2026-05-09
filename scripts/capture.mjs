@@ -182,6 +182,53 @@ async function capturePublic(site, page, dir, isFlutter, base) {
   }
 }
 
+// Capture the profile-as-modal overlay. Both apps render profile as an
+// overlay on top of the directory; navigating directly to the URL on
+// Flutter shows the directory + onboarding modal blocking the profile.
+// To get a meaningful capture, land on /, dismiss the onboarding modal,
+// then click into the target creator's card so the profile overlay
+// renders on top of the directory.
+async function captureProfileOverlay(page, base, isFlutter, uid, dir, name) {
+  await page.goto(`${base}/`, { waitUntil: "load", timeout: 30000 });
+  await sleep(isFlutter ? 5000 : 2500);
+
+  // Dismiss the first-visit onboarding modal if present.
+  if (isFlutter) {
+    await activateFlutterSemantics(page);
+    await clickByText(page, "Skip", { optional: true });
+    await sleep(500);
+  } else {
+    // Next: the modal renders a Skip button or X close.
+    const skip = page.getByRole("button", { name: /^skip$/i });
+    if (await skip.count().catch(() => 0)) {
+      await skip.first().click({ timeout: 3000 }).catch(() => {});
+      await sleep(400);
+    }
+  }
+
+  // Click into the target creator's card. On Next, the card is an <a>
+  // with href /profile/<uid>. On Flutter, semantics are unreliable —
+  // best-effort by tab-walking is too flaky, so for Flutter we fall
+  // back to direct navigation.
+  if (isFlutter) {
+    await page.goto(`${base}/profile/${uid}`, { waitUntil: "load" });
+    await sleep(5000);
+    await activateFlutterSemantics(page);
+  } else {
+    const link = page.locator(`a[href="/profile/${uid}"]`).first();
+    if (await link.count().catch(() => 0)) {
+      await link.click({ timeout: 5000 });
+      await sleep(2500);
+    } else {
+      // Card not visible (creator filtered out / not loaded). Fall back.
+      await page.goto(`${base}/profile/${uid}`, { waitUntil: "load" });
+      await sleep(2500);
+    }
+  }
+
+  await shot(page, dir, name);
+}
+
 async function captureAuthed(site, browser, dir, base, isFlutter, testUsers) {
   // Each role gets a fresh context — clean cookies/storage between roles.
   const roleScreens = [
@@ -197,11 +244,13 @@ async function captureAuthed(site, browser, dir, base, isFlutter, testUsers) {
       shots: [
         { name: "08-home-creative", path: "/" },
         { name: "11-dashboard-creative", path: "/dashboard", nextOnly: true },
-        // Note: profile/<uid> on Next maps to creators/<uid>; on Flutter
-        // also creators/<uid>. Same id since we used the user uid as creator id.
+        // Profile is shown as a modal overlay on top of the directory on
+        // both apps (Flutter uses opaque:false; Next uses intercepting
+        // routes). Capture by navigating to / and clicking into the
+        // profile card so the overlay triggers.
         {
           name: "13-profile-creative",
-          path: `/profile/${testUsers.creative.uid}`,
+          clickIntoProfile: testUsers.creative.uid,
         },
       ],
     },
@@ -235,13 +284,24 @@ async function captureAuthed(site, browser, dir, base, isFlutter, testUsers) {
           continue;
         }
         try {
-          await page.goto(`${base}${s.path}`, {
-            waitUntil: "load",
-            timeout: 30000,
-          });
-          await sleep(isFlutter ? 5000 : 2500);
-          if (isFlutter) await activateFlutterSemantics(page);
-          await shot(page, dir, s.name);
+          if (s.clickIntoProfile) {
+            await captureProfileOverlay(
+              page,
+              base,
+              isFlutter,
+              s.clickIntoProfile,
+              dir,
+              s.name,
+            );
+          } else {
+            await page.goto(`${base}${s.path}`, {
+              waitUntil: "load",
+              timeout: 30000,
+            });
+            await sleep(isFlutter ? 5000 : 2500);
+            if (isFlutter) await activateFlutterSemantics(page);
+            await shot(page, dir, s.name);
+          }
         } catch (e) {
           console.error(`  ! ${s.name} failed:`, e.message);
         }
