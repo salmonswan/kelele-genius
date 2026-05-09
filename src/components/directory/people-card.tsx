@@ -15,7 +15,7 @@ export function PeopleCard({ creator }: { creator: Creator }) {
       className="group block bg-white rounded-xl border border-kelele-gray-border overflow-hidden transition-all duration-200 hover:border-kelele-pink-light hover:shadow-[0_8px_24px_-8px_rgba(0,0,0,0.08)] relative"
       style={{ aspectRatio: "0.82" }}
     >
-      <div className="absolute top-2 right-2 z-10">
+      <div className="absolute top-2 right-2 z-10 opacity-0 group-hover:opacity-100 transition-opacity">
         <BookmarkButton
           creatorId={creator.id}
           size="sm"
@@ -23,11 +23,11 @@ export function PeopleCard({ creator }: { creator: Creator }) {
         />
       </div>
       <div className="flex flex-col h-full">
-        <div className="flex-1 flex flex-col">
+        <div className="flex-1 flex flex-col gap-[2px]">
           <div className="flex-[3] min-h-0">
             <CoverTile item={creator.portfolio[0]} fallbackIdx={0} />
           </div>
-          <div className="flex-[2] min-h-0 flex">
+          <div className="flex-[2] min-h-0 flex gap-[2px]">
             <div className="flex-1">
               <CoverTile item={creator.portfolio[1]} fallbackIdx={1} />
             </div>

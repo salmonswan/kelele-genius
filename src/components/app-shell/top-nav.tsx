@@ -131,8 +131,8 @@ function NavLink({
       href={href}
       className={
         active
-          ? "px-3 py-1.5 rounded-md text-sm font-semibold text-kelele-pink bg-kelele-pink-glow"
-          : "px-3 py-1.5 rounded-md text-sm font-medium text-kelele-dark hover:bg-kelele-gray-light transition-colors"
+          ? "px-4 py-2 rounded-lg text-sm font-semibold text-kelele-dark bg-kelele-gray-light"
+          : "px-4 py-2 rounded-lg text-sm font-medium text-kelele-gray-mid hover:bg-kelele-gray-light/60 transition-colors"
       }
     >
       {children}
