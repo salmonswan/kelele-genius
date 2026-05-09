@@ -1,7 +1,14 @@
 import { chromium } from "playwright";
-import { mkdir } from "node:fs/promises";
+import { mkdir, readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
+import {
+  mintAuthForUid,
+  getUserRecord,
+  setNextSession,
+  injectFirebaseAuth,
+  FIREBASE_API_KEY,
+} from "./auth-helper.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(__dirname, "..");
@@ -13,7 +20,7 @@ const TARGETS = {
     isFlutter: true,
   },
   next: {
-    base: "http://localhost:3001",
+    base: process.env.NEXT_BASE ?? "https://kelele.zen314.com",
     dir: join(ROOT, "reference", "next"),
     isFlutter: false,
   },
@@ -21,19 +28,21 @@ const TARGETS = {
 
 const VIEWPORT = { width: 1280, height: 800 };
 
+async function loadTestUsers() {
+  const path = join(__dirname, ".test-users.json");
+  return JSON.parse(await readFile(path, "utf-8"));
+}
+
 async function sleep(ms) {
   return new Promise((r) => setTimeout(r, ms));
 }
 
 async function shot(page, dir, name) {
   const path = join(dir, `${name}.png`);
-  // Viewport-only so dimensions match across runs (required for pixel diff)
   await page.screenshot({ path, fullPage: false });
   console.log(`  → ${name}.png`);
 }
 
-// Flutter web with CanvasKit doesn't expose DOM buttons by default.
-// Pressing Tab triggers Flutter to build the semantics tree as real DOM nodes.
 async function activateFlutterSemantics(page) {
   await page.keyboard.press("Tab");
   try {
@@ -41,13 +50,9 @@ async function activateFlutterSemantics(page) {
       state: "attached",
       timeout: 3000,
     });
-  } catch {
-    // Fall back: coordinate clicks will be used by callers
-  }
+  } catch {}
 }
 
-// Click a button by visible text. Works on Next (real DOM) directly.
-// On Flutter, requires semantics to be active.
 async function clickByText(page, text, opts = {}) {
   const re = new RegExp(text, "i");
   const candidates = [
@@ -71,18 +76,42 @@ async function clickByText(page, text, opts = {}) {
   return false;
 }
 
-async function capture(site, label) {
-  const { base, dir, isFlutter } = TARGETS[site];
-  await mkdir(dir, { recursive: true });
-  const browser = await chromium.launch();
-  const ctx = await browser.newContext({
-    viewport: VIEWPORT,
-    reducedMotion: "reduce",
+// Authenticate the page for a given role. After this returns, navigations
+// within the same context will be authed.
+async function authenticate(page, site, role, testUsers) {
+  const userInfo = testUsers[role];
+  if (!userInfo) throw new Error(`No test user for role "${role}"`);
+  const auth = await mintAuthForUid(userInfo.uid);
+  const userRecord = await getUserRecord(userInfo.uid);
+  const { base, isFlutter } = TARGETS[site];
+
+  // Land on origin so IndexedDB / cookies are same-origin.
+  await page.goto(`${base}/login`, { waitUntil: "load", timeout: 30000 });
+  await sleep(isFlutter ? 4000 : 1500);
+
+  // Both Flutter web and Next render auth state from the JS SDK's IndexedDB.
+  await injectFirebaseAuth(page, {
+    uid: userInfo.uid,
+    email: userInfo.email,
+    displayName: userRecord.displayName ?? userInfo.email,
+    idToken: auth.idToken,
+    refreshToken: auth.refreshToken,
+    expiresIn: auth.expiresIn,
+    apiKey: FIREBASE_API_KEY,
   });
-  const page = await ctx.newPage();
 
-  console.log(`\n=== ${label} (${base}) ===`);
+  // Next also gates some server endpoints by session cookie; harmless on
+  // Flutter (different origin) so we only call this on the Next side.
+  if (!isFlutter) {
+    try {
+      await setNextSession(page, auth.idToken, base);
+    } catch (e) {
+      console.warn("    ! setNextSession failed (non-fatal):", e.message);
+    }
+  }
+}
 
+async function capturePublic(site, page, dir, isFlutter, base) {
   // 1. Login landing
   try {
     await page.goto(`${base}/login`, { waitUntil: "load", timeout: 30000 });
@@ -96,8 +125,7 @@ async function capture(site, label) {
   // 2. Finder view
   try {
     if (isFlutter) await activateFlutterSemantics(page);
-    const ok = await clickByText(page, "Explore Ugandan Talent");
-    if (ok) {
+    if (await clickByText(page, "Explore Ugandan Talent")) {
       await sleep(800);
       await shot(page, dir, "02-login-finder");
     }
@@ -107,8 +135,7 @@ async function capture(site, label) {
 
   // 3. Signup toggle
   try {
-    const ok = await clickByText(page, "Sign up", { optional: true });
-    if (ok) {
+    if (await clickByText(page, "Sign up", { optional: true })) {
       await sleep(500);
       await shot(page, dir, "03-login-signup");
     }
@@ -121,8 +148,7 @@ async function capture(site, label) {
     await page.goto(`${base}/login`, { waitUntil: "load" });
     await sleep(isFlutter ? 4000 : 1500);
     if (isFlutter) await activateFlutterSemantics(page);
-    const ok = await clickByText(page, "Creators this way");
-    if (ok) {
+    if (await clickByText(page, "Creators this way")) {
       await sleep(800);
       await shot(page, dir, "04-login-creator");
     }
@@ -138,8 +164,7 @@ async function capture(site, label) {
     await clickByText(page, "Explore Ugandan Talent", { optional: true });
     await sleep(500);
     if (isFlutter) await activateFlutterSemantics(page);
-    const ok = await clickByText(page, "Browse as Guest");
-    if (ok) {
+    if (await clickByText(page, "Browse as Guest")) {
       await sleep(2500);
       await shot(page, dir, "05-directory");
     }
@@ -147,7 +172,7 @@ async function capture(site, label) {
     console.error("  ! directory failed:", e.message);
   }
 
-  // 6. /apply
+  // 6. /apply (Next only — Flutter falls back to login)
   try {
     await page.goto(`${base}/apply`, { waitUntil: "load" });
     await sleep(isFlutter ? 4000 : 2000);
@@ -155,17 +180,111 @@ async function capture(site, label) {
   } catch (e) {
     console.error("  ! apply failed:", e.message);
   }
+}
+
+async function captureAuthed(site, browser, dir, base, isFlutter, testUsers) {
+  // Each role gets a fresh context — clean cookies/storage between roles.
+  const roleScreens = [
+    {
+      role: "finder",
+      shots: [
+        { name: "07-home-finder", path: "/" },
+        { name: "10-dashboard-finder", path: "/dashboard", nextOnly: true },
+      ],
+    },
+    {
+      role: "creative",
+      shots: [
+        { name: "08-home-creative", path: "/" },
+        { name: "11-dashboard-creative", path: "/dashboard", nextOnly: true },
+        // Note: profile/<uid> on Next maps to creators/<uid>; on Flutter
+        // also creators/<uid>. Same id since we used the user uid as creator id.
+        {
+          name: "13-profile-creative",
+          path: `/profile/${testUsers.creative.uid}`,
+        },
+      ],
+    },
+    {
+      role: "admin",
+      shots: [
+        { name: "09-home-admin", path: "/" },
+        { name: "12-admin-page", path: "/admin", nextOnly: true },
+      ],
+    },
+  ];
+
+  for (const group of roleScreens) {
+    if (!testUsers[group.role]) {
+      console.log(`  · skipping ${group.role} (no test user)`);
+      continue;
+    }
+    const ctx = await browser.newContext({
+      viewport: VIEWPORT,
+      reducedMotion: "reduce",
+    });
+    const page = await ctx.newPage();
+    try {
+      console.log(`  · authenticating as ${group.role}…`);
+      await authenticate(page, site, group.role, testUsers);
+
+      for (const s of group.shots) {
+        if (s.nextOnly && isFlutter) {
+          // Skip — Flutter doesn't have this route. The diff script will
+          // report missing-flutter for these.
+          continue;
+        }
+        try {
+          await page.goto(`${base}${s.path}`, {
+            waitUntil: "load",
+            timeout: 30000,
+          });
+          await sleep(isFlutter ? 5000 : 2500);
+          if (isFlutter) await activateFlutterSemantics(page);
+          await shot(page, dir, s.name);
+        } catch (e) {
+          console.error(`  ! ${s.name} failed:`, e.message);
+        }
+      }
+    } finally {
+      await ctx.close();
+    }
+  }
+}
+
+async function capture(site, label, testUsers) {
+  const { base, dir, isFlutter } = TARGETS[site];
+  await mkdir(dir, { recursive: true });
+  const browser = await chromium.launch();
+
+  console.log(`\n=== ${label} (${base}) ===`);
+
+  const ctx = await browser.newContext({
+    viewport: VIEWPORT,
+    reducedMotion: "reduce",
+  });
+  const page = await ctx.newPage();
+
+  try {
+    await capturePublic(site, page, dir, isFlutter, base);
+  } finally {
+    await ctx.close();
+  }
+
+  await captureAuthed(site, browser, dir, base, isFlutter, testUsers);
 
   await browser.close();
 }
 
 const target = process.argv[2];
+const testUsers = await loadTestUsers();
+
 if (target === "flutter") {
-  await capture("flutter", "FLUTTER");
+  await capture("flutter", "FLUTTER", testUsers);
 } else if (target === "next") {
-  await capture("next", "NEXT");
+  await capture("next", "NEXT", testUsers);
 } else {
-  await capture("flutter", "FLUTTER");
-  await capture("next", "NEXT");
+  await capture("flutter", "FLUTTER", testUsers);
+  await capture("next", "NEXT", testUsers);
 }
 console.log("\n✓ Done");
