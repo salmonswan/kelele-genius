@@ -6,7 +6,12 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "audit:seed": "node --env-file=.env.local scripts/seed-test-users.mjs",
+    "audit:capture": "node --env-file=.env.local scripts/capture.mjs",
+    "audit:diff": "node scripts/diff.mjs",
+    "audit:view": "node scripts/build-viewer.mjs",
+    "audit": "npm run audit:capture && npm run audit:diff && npm run audit:view"
   },
   "dependencies": {
     "@base-ui/react": "^1.4.1",

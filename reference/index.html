@@ -1,0 +1,326 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Kelele — Flutter vs Next visual audit</title>
+<style>
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+    background: #f5f5f7;
+    color: #1a1a2e;
+  }
+  header.page {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    background: white;
+    border-bottom: 1px solid #e5e5e9;
+    padding: 16px 32px;
+  }
+  header.page h1 {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 700;
+  }
+  header.page p { margin: 4px 0 0; font-size: 13px; color: #6b6b75; }
+  .summary { padding: 16px 32px; font-size: 13px; color: #1a1a2e; }
+  .summary strong { font-weight: 600; }
+  main { padding: 8px 32px 64px; }
+  .row {
+    margin-bottom: 32px;
+    background: white;
+    border: 1px solid #e5e5e9;
+    border-radius: 12px;
+    overflow: hidden;
+  }
+  .row > header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 16px;
+    border-bottom: 1px solid #e5e5e9;
+  }
+  .row h2 { margin: 0; font-size: 14px; font-family: ui-monospace, monospace; }
+  .meta { display: flex; gap: 8px; align-items: center; }
+  .score { font-weight: 600; font-size: 14px; }
+  .badge {
+    display: inline-block;
+    padding: 2px 10px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+    color: white;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+  .badge.skipped { background: #9ca3af; }
+  .px { font-size: 12px; color: #6b6b75; font-family: ui-monospace, monospace; }
+  .cols {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 1px;
+    background: #e5e5e9;
+  }
+  figure { margin: 0; background: white; padding: 8px; }
+  figcaption {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: #6b6b75;
+    margin-bottom: 6px;
+    font-weight: 600;
+  }
+  figure img {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: 4px;
+    background: #f5f5f7;
+  }
+  .missing {
+    display: grid;
+    place-items: center;
+    aspect-ratio: 1280 / 800;
+    background: #f5f5f7;
+    color: #9ca3af;
+    border-radius: 4px;
+    font-size: 13px;
+  }
+  nav.toc {
+    padding: 0 32px 16px;
+    font-size: 13px;
+  }
+  nav.toc a {
+    display: inline-block;
+    margin-right: 12px;
+    padding: 2px 8px;
+    border-radius: 4px;
+    color: #1a1a2e;
+    text-decoration: none;
+    background: white;
+    border: 1px solid #e5e5e9;
+  }
+  nav.toc a:hover { background: #fff5f8; border-color: #f7a8c2; }
+</style>
+</head>
+<body>
+<header class="page">
+  <h1>Kelele · Flutter vs Next visual audit</h1>
+  <p><strong>6</strong> diffable · <strong>57.0%</strong> avg pixel-match · 7 skipped (Flutter route missing or capture failed)</p>
+</header>
+<nav class="toc"><a href="#01-login-landing">01-login-landing</a><a href="#02-login-finder">02-login-finder</a><a href="#03-login-signup">03-login-signup</a><a href="#04-login-creator">04-login-creator</a><a href="#05-directory">05-directory</a><a href="#06-apply-step0">06-apply-step0</a><a href="#07-home-finder">07-home-finder</a><a href="#08-home-creative">08-home-creative</a><a href="#09-home-admin">09-home-admin</a><a href="#10-dashboard-finder">10-dashboard-finder</a><a href="#11-dashboard-creative">11-dashboard-creative</a><a href="#12-admin-page">12-admin-page</a><a href="#13-profile-creative">13-profile-creative</a></nav>
+<main>
+
+        <section class="row" id="01-login-landing">
+          <header>
+            <h2>01-login-landing</h2>
+            <div class="meta">
+              <span class="score">47.1%</span>
+              <span class="badge" style="background:#dc2626">major-diff</span>
+              <span class="px">541,825 px diff</span>
+            </div>
+          </header>
+          <div class="cols">
+            <figure><figcaption>Flutter</figcaption><img src="flutter/01-login-landing.png" alt="flutter 01-login-landing" loading="lazy"></figure>
+            <figure><figcaption>Next</figcaption><img src="next/01-login-landing.png" alt="next 01-login-landing" loading="lazy"></figure>
+            <figure><figcaption>Diff</figcaption><img src="diff/01-login-landing.png" alt="diff 01-login-landing" loading="lazy"></figure>
+          </div>
+        </section>
+
+        <section class="row" id="02-login-finder">
+          <header>
+            <h2>02-login-finder</h2>
+            <div class="meta">
+              <span class="score">missing-flutter</span>
+              <span class="badge skipped">missing-flutter</span>
+              
+            </div>
+          </header>
+          <div class="cols">
+            <figure><figcaption>Flutter</figcaption><div class="missing">no flutter capture</div></figure>
+            <figure><figcaption>Next</figcaption><img src="next/02-login-finder.png" alt="next 02-login-finder" loading="lazy"></figure>
+            <figure><figcaption>Diff</figcaption><div class="missing">n/a</div></figure>
+          </div>
+        </section>
+
+        <section class="row" id="03-login-signup">
+          <header>
+            <h2>03-login-signup</h2>
+            <div class="meta">
+              <span class="score">missing-flutter</span>
+              <span class="badge skipped">missing-flutter</span>
+              
+            </div>
+          </header>
+          <div class="cols">
+            <figure><figcaption>Flutter</figcaption><div class="missing">no flutter capture</div></figure>
+            <figure><figcaption>Next</figcaption><img src="next/03-login-signup.png" alt="next 03-login-signup" loading="lazy"></figure>
+            <figure><figcaption>Diff</figcaption><div class="missing">n/a</div></figure>
+          </div>
+        </section>
+
+        <section class="row" id="04-login-creator">
+          <header>
+            <h2>04-login-creator</h2>
+            <div class="meta">
+              <span class="score">missing-flutter</span>
+              <span class="badge skipped">missing-flutter</span>
+              
+            </div>
+          </header>
+          <div class="cols">
+            <figure><figcaption>Flutter</figcaption><div class="missing">no flutter capture</div></figure>
+            <figure><figcaption>Next</figcaption><img src="next/04-login-creator.png" alt="next 04-login-creator" loading="lazy"></figure>
+            <figure><figcaption>Diff</figcaption><div class="missing">n/a</div></figure>
+          </div>
+        </section>
+
+        <section class="row" id="05-directory">
+          <header>
+            <h2>05-directory</h2>
+            <div class="meta">
+              <span class="score">missing-flutter</span>
+              <span class="badge skipped">missing-flutter</span>
+              
+            </div>
+          </header>
+          <div class="cols">
+            <figure><figcaption>Flutter</figcaption><div class="missing">no flutter capture</div></figure>
+            <figure><figcaption>Next</figcaption><img src="next/05-directory.png" alt="next 05-directory" loading="lazy"></figure>
+            <figure><figcaption>Diff</figcaption><div class="missing">n/a</div></figure>
+          </div>
+        </section>
+
+        <section class="row" id="06-apply-step0">
+          <header>
+            <h2>06-apply-step0</h2>
+            <div class="meta">
+              <span class="score">7.1%</span>
+              <span class="badge" style="background:#dc2626">major-diff</span>
+              <span class="px">951,661 px diff</span>
+            </div>
+          </header>
+          <div class="cols">
+            <figure><figcaption>Flutter</figcaption><img src="flutter/06-apply-step0.png" alt="flutter 06-apply-step0" loading="lazy"></figure>
+            <figure><figcaption>Next</figcaption><img src="next/06-apply-step0.png" alt="next 06-apply-step0" loading="lazy"></figure>
+            <figure><figcaption>Diff</figcaption><img src="diff/06-apply-step0.png" alt="diff 06-apply-step0" loading="lazy"></figure>
+          </div>
+        </section>
+
+        <section class="row" id="07-home-finder">
+          <header>
+            <h2>07-home-finder</h2>
+            <div class="meta">
+              <span class="score">84.9%</span>
+              <span class="badge" style="background:#ca8a04">minor-diff</span>
+              <span class="px">154,778 px diff</span>
+            </div>
+          </header>
+          <div class="cols">
+            <figure><figcaption>Flutter</figcaption><img src="flutter/07-home-finder.png" alt="flutter 07-home-finder" loading="lazy"></figure>
+            <figure><figcaption>Next</figcaption><img src="next/07-home-finder.png" alt="next 07-home-finder" loading="lazy"></figure>
+            <figure><figcaption>Diff</figcaption><img src="diff/07-home-finder.png" alt="diff 07-home-finder" loading="lazy"></figure>
+          </div>
+        </section>
+
+        <section class="row" id="08-home-creative">
+          <header>
+            <h2>08-home-creative</h2>
+            <div class="meta">
+              <span class="score">84.9%</span>
+              <span class="badge" style="background:#ca8a04">minor-diff</span>
+              <span class="px">154,463 px diff</span>
+            </div>
+          </header>
+          <div class="cols">
+            <figure><figcaption>Flutter</figcaption><img src="flutter/08-home-creative.png" alt="flutter 08-home-creative" loading="lazy"></figure>
+            <figure><figcaption>Next</figcaption><img src="next/08-home-creative.png" alt="next 08-home-creative" loading="lazy"></figure>
+            <figure><figcaption>Diff</figcaption><img src="diff/08-home-creative.png" alt="diff 08-home-creative" loading="lazy"></figure>
+          </div>
+        </section>
+
+        <section class="row" id="09-home-admin">
+          <header>
+            <h2>09-home-admin</h2>
+            <div class="meta">
+              <span class="score">84.9%</span>
+              <span class="badge" style="background:#ca8a04">minor-diff</span>
+              <span class="px">154,409 px diff</span>
+            </div>
+          </header>
+          <div class="cols">
+            <figure><figcaption>Flutter</figcaption><img src="flutter/09-home-admin.png" alt="flutter 09-home-admin" loading="lazy"></figure>
+            <figure><figcaption>Next</figcaption><img src="next/09-home-admin.png" alt="next 09-home-admin" loading="lazy"></figure>
+            <figure><figcaption>Diff</figcaption><img src="diff/09-home-admin.png" alt="diff 09-home-admin" loading="lazy"></figure>
+          </div>
+        </section>
+
+        <section class="row" id="10-dashboard-finder">
+          <header>
+            <h2>10-dashboard-finder</h2>
+            <div class="meta">
+              <span class="score">missing-flutter</span>
+              <span class="badge skipped">missing-flutter</span>
+              
+            </div>
+          </header>
+          <div class="cols">
+            <figure><figcaption>Flutter</figcaption><div class="missing">no flutter capture</div></figure>
+            <figure><figcaption>Next</figcaption><img src="next/10-dashboard-finder.png" alt="next 10-dashboard-finder" loading="lazy"></figure>
+            <figure><figcaption>Diff</figcaption><div class="missing">n/a</div></figure>
+          </div>
+        </section>
+
+        <section class="row" id="11-dashboard-creative">
+          <header>
+            <h2>11-dashboard-creative</h2>
+            <div class="meta">
+              <span class="score">missing-flutter</span>
+              <span class="badge skipped">missing-flutter</span>
+              
+            </div>
+          </header>
+          <div class="cols">
+            <figure><figcaption>Flutter</figcaption><div class="missing">no flutter capture</div></figure>
+            <figure><figcaption>Next</figcaption><img src="next/11-dashboard-creative.png" alt="next 11-dashboard-creative" loading="lazy"></figure>
+            <figure><figcaption>Diff</figcaption><div class="missing">n/a</div></figure>
+          </div>
+        </section>
+
+        <section class="row" id="12-admin-page">
+          <header>
+            <h2>12-admin-page</h2>
+            <div class="meta">
+              <span class="score">missing-flutter</span>
+              <span class="badge skipped">missing-flutter</span>
+              
+            </div>
+          </header>
+          <div class="cols">
+            <figure><figcaption>Flutter</figcaption><div class="missing">no flutter capture</div></figure>
+            <figure><figcaption>Next</figcaption><img src="next/12-admin-page.png" alt="next 12-admin-page" loading="lazy"></figure>
+            <figure><figcaption>Diff</figcaption><div class="missing">n/a</div></figure>
+          </div>
+        </section>
+
+        <section class="row" id="13-profile-creative">
+          <header>
+            <h2>13-profile-creative</h2>
+            <div class="meta">
+              <span class="score">33.4%</span>
+              <span class="badge" style="background:#dc2626">major-diff</span>
+              <span class="px">682,096 px diff</span>
+            </div>
+          </header>
+          <div class="cols">
+            <figure><figcaption>Flutter</figcaption><img src="flutter/13-profile-creative.png" alt="flutter 13-profile-creative" loading="lazy"></figure>
+            <figure><figcaption>Next</figcaption><img src="next/13-profile-creative.png" alt="next 13-profile-creative" loading="lazy"></figure>
+            <figure><figcaption>Diff</figcaption><img src="diff/13-profile-creative.png" alt="diff 13-profile-creative" loading="lazy"></figure>
+          </div>
+        </section>
+</main>
+</body>
+</html>
