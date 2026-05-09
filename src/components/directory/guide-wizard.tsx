@@ -74,7 +74,7 @@ export function GuideWizard({
     <Dialog open={open} onOpenChange={(v) => !v && close(false)}>
       <DialogContent
         showCloseButton={false}
-        className="w-[460px] max-w-full p-0 rounded-2xl overflow-hidden border-0"
+        className="w-[460px] max-w-full sm:max-w-[460px] gap-0 p-0 rounded-2xl overflow-hidden border-0"
       >
         <div className="px-7 pt-6 pb-0 flex items-start">
           <div className="flex-1">

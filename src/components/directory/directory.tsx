@@ -53,7 +53,11 @@ export function Directory() {
 
   return (
     <>
-      <div className="sticky top-16 z-30 bg-white border-b border-kelele-gray-border">
+      <div
+        className="fixed inset-0 -z-10 pointer-events-none opacity-[0.35] bg-[url('/images/noise-light3.png')] bg-cover bg-center"
+        aria-hidden
+      />
+      <div className="sticky top-[60px] z-30 bg-white border-b border-kelele-gray-border">
         <div className="mx-auto max-w-[1200px] px-6 pt-3.5 pb-2.5 flex items-center gap-3">
           <div className="flex-1 flex items-center px-3.5 rounded-[10px] bg-kelele-gray-light border border-kelele-gray-border">
             <Search size={20} className="text-kelele-gray-mid shrink-0" />

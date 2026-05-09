@@ -23,11 +23,11 @@ export function PeopleCard({ creator }: { creator: Creator }) {
         />
       </div>
       <div className="flex flex-col h-full">
-        <div className="flex-1 flex flex-col gap-0.5">
+        <div className="flex-1 flex flex-col">
           <div className="flex-[3] min-h-0">
             <CoverTile item={creator.portfolio[0]} fallbackIdx={0} />
           </div>
-          <div className="flex-[2] min-h-0 flex gap-0.5">
+          <div className="flex-[2] min-h-0 flex">
             <div className="flex-1">
               <CoverTile item={creator.portfolio[1]} fallbackIdx={1} />
             </div>

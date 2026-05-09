@@ -34,19 +34,19 @@ export function TopNav() {
 
   return (
     <header className="sticky top-0 z-40 bg-white border-b border-kelele-gray-border">
-      <div className="mx-auto max-w-[1200px] flex items-center gap-6 px-6 h-16">
+      <div className="mx-auto max-w-[1200px] flex items-center px-4 h-[60px]">
         <Link href="/" className="flex items-center shrink-0">
           <Image
-            src="/brand/k-empower-pos.png"
+            src="/brand/kelelelogo25-black-web.png"
             alt="Kelele"
-            width={120}
-            height={40}
-            className="h-10 w-auto object-contain"
+            width={144}
+            height={48}
+            className="h-12 w-auto object-contain"
             priority
           />
         </Link>
 
-        <nav className="hidden md:flex items-center gap-1">
+        <nav className="hidden md:flex flex-1 items-center justify-center gap-1">
           <NavLink href="/" active={pathname === "/"}>
             Directory
           </NavLink>
@@ -68,7 +68,7 @@ export function TopNav() {
           )}
         </nav>
 
-        <div className="flex-1" />
+        <div className="md:hidden flex-1" />
 
         {user ? (
           <DropdownMenu>
