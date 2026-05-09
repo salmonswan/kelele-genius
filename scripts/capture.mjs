@@ -53,6 +53,31 @@ async function activateFlutterSemantics(page) {
   } catch {}
 }
 
+// Best-effort dismissal of Flutter's first-visit guide modal.
+// Flutter's showDialog has barrierDismissible: true — pressing Escape
+// closes the dialog. The fallback outside-click is risky when other
+// route-pushed overlays (profile) share the same dismiss pattern.
+async function dismissFlutterGuideModal(page, { allowOutsideClick = true } = {}) {
+  try {
+    await page.keyboard.press("Escape");
+    await sleep(500);
+    if (allowOutsideClick) {
+      await page.mouse.click(20, 20);
+      await sleep(500);
+    }
+  } catch {}
+}
+
+// Same on Next: the GuideWizard auto-opens on first visit. Dismiss it
+// before capture so the underlying screen is visible.
+async function dismissNextGuideModal(page) {
+  try {
+    // Radix Dialog uses Escape key for close.
+    await page.keyboard.press("Escape");
+    await sleep(300);
+  } catch {}
+}
+
 async function clickByText(page, text, opts = {}) {
   const re = new RegExp(text, "i");
   const candidates = [
@@ -192,19 +217,8 @@ async function captureProfileOverlay(page, base, isFlutter, uid, dir, name) {
   await page.goto(`${base}/`, { waitUntil: "load", timeout: 30000 });
   await sleep(isFlutter ? 5000 : 2500);
 
-  // Dismiss the first-visit onboarding modal if present.
-  if (isFlutter) {
-    await activateFlutterSemantics(page);
-    await clickByText(page, "Skip", { optional: true });
-    await sleep(500);
-  } else {
-    // Next: the modal renders a Skip button or X close.
-    const skip = page.getByRole("button", { name: /^skip$/i });
-    if (await skip.count().catch(() => 0)) {
-      await skip.first().click({ timeout: 3000 }).catch(() => {});
-      await sleep(400);
-    }
-  }
+  if (isFlutter) await dismissFlutterGuideModal(page);
+  else await dismissNextGuideModal(page);
 
   // Click into the target creator's card. On Next, the card is an <a>
   // with href /profile/<uid>. On Flutter, semantics are unreliable —
@@ -214,6 +228,9 @@ async function captureProfileOverlay(page, base, isFlutter, uid, dir, name) {
     await page.goto(`${base}/profile/${uid}`, { waitUntil: "load" });
     await sleep(5000);
     await activateFlutterSemantics(page);
+    // Note: we do not dismiss the guide modal here — both Escape and
+    // outside-click also pop the profile overlay route. Capture lands
+    // with modal-on-modal; pixel-diff will be lower as a result.
   } else {
     const link = page.locator(`a[href="/profile/${uid}"]`).first();
     if (await link.count().catch(() => 0)) {
@@ -300,6 +317,14 @@ async function captureAuthed(site, browser, dir, base, isFlutter, testUsers) {
             });
             await sleep(isFlutter ? 5000 : 2500);
             if (isFlutter) await activateFlutterSemantics(page);
+            // Home shots show the first-visit guide modal on both apps.
+            // Dismiss it so we compare the underlying directory layout
+            // rather than overlapping modal pixels.
+            if (s.path === "/") {
+              if (isFlutter) await dismissFlutterGuideModal(page);
+              else await dismissNextGuideModal(page);
+              await sleep(500);
+            }
             await shot(page, dir, s.name);
           }
         } catch (e) {
