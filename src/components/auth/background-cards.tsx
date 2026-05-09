@@ -8,6 +8,11 @@ import type { Creator } from "@/types/creator";
 
 interface Card {
   creatorId: string;
+  name: string;
+  initials: string;
+  skill: string;
+  location: string;
+  profilePhotoUrl: string;
   covers: { imageUrl: string; gradient: string }[];
 }
 
@@ -41,7 +46,15 @@ function buildCard(c: Creator): Card {
       });
     }
   }
-  return { creatorId: c.id, covers };
+  return {
+    creatorId: c.id,
+    name: c.name,
+    initials: c.initials,
+    skill: c.mainSkill.discipline,
+    location: c.location,
+    profilePhotoUrl: resolveAssetUrl(c.profilePhotoUrl),
+    covers,
+  };
 }
 
 const FALLBACK_GRADIENTS = [
@@ -61,6 +74,11 @@ function buildFallbackCard(i: number): Card {
   const gC = gradientCss(FALLBACK_GRADIENTS[(i + 2) % FALLBACK_GRADIENTS.length]);
   return {
     creatorId: `fallback-${i}`,
+    name: "",
+    initials: "",
+    skill: "",
+    location: "",
+    profilePhotoUrl: "",
     covers: [
       { imageUrl: "", gradient: gA },
       { imageUrl: "", gradient: gB },
@@ -144,18 +162,53 @@ function CoverTile({ cover }: { cover: { imageUrl: string; gradient: string } })
 
 function CardTile({ card }: { card: Card }) {
   return (
-    <div className="h-[280px] m-1 rounded-xl overflow-hidden shadow-sm bg-white">
-      <div className="h-full flex flex-col gap-0.5">
-        <div className="flex-[3] overflow-hidden">
-          <CoverTile cover={card.covers[0]} />
+    <div className="h-[280px] m-1 rounded-xl overflow-hidden shadow-sm bg-white relative">
+      <div className="h-full flex flex-col">
+        <div className="flex-1 flex flex-col gap-[2px]">
+          <div className="flex-[3] overflow-hidden">
+            <CoverTile cover={card.covers[0]} />
+          </div>
+          <div className="flex-[2] flex gap-[2px]">
+            <div className="flex-1 overflow-hidden">
+              <CoverTile cover={card.covers[1]} />
+            </div>
+            <div className="flex-1 overflow-hidden">
+              <CoverTile cover={card.covers[2]} />
+            </div>
+          </div>
         </div>
-        <div className="flex-[2] flex gap-0.5">
-          <div className="flex-1 overflow-hidden">
-            <CoverTile cover={card.covers[1]} />
-          </div>
-          <div className="flex-1 overflow-hidden">
-            <CoverTile cover={card.covers[2]} />
-          </div>
+
+        <div className="relative px-2 pt-[22px] pb-2">
+          {card.name && (
+            <div className="absolute left-1/2 -translate-x-1/2 -top-[18px] w-9 h-9 rounded-full bg-kelele-gray-light ring-2 ring-white shadow-[0_2px_4px_rgba(0,0,0,0.12)] overflow-hidden">
+              {card.profilePhotoUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={card.profilePhotoUrl}
+                  alt=""
+                  className="w-full h-full object-cover"
+                  loading="lazy"
+                />
+              ) : (
+                <div className="w-full h-full flex items-center justify-center text-[10px] font-semibold text-kelele-gray-mid">
+                  {card.initials}
+                </div>
+              )}
+            </div>
+          )}
+          {card.name && (
+            <div className="text-center">
+              <div className="font-heading font-semibold text-[12px] text-kelele-dark truncate">
+                {card.name}
+              </div>
+              <div className="mt-px text-[10px] text-kelele-pink font-medium truncate">
+                {card.skill}
+                {card.location && (
+                  <span className="text-kelele-gray-mid"> · {card.location}</span>
+                )}
+              </div>
+            </div>
+          )}
         </div>
       </div>
     </div>
