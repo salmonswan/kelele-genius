@@ -17,7 +17,7 @@ const dmSans = DM_Sans({
 
 export const metadata: Metadata = {
   title: "Kelele Collective",
-  description: "Uganda's vetted creative directory.",
+  description: "Uganda's vetted creative gallery.",
 };
 
 export default function RootLayout({

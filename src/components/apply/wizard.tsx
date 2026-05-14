@@ -356,7 +356,7 @@ function SuccessScreen({
           <div className="mt-4 flex items-start gap-2.5 px-3.5 py-3 rounded-[10px] bg-kelele-pink-glow">
             <Info size={18} className="text-kelele-pink shrink-0 mt-0.5" />
             <span className="text-[13px] text-kelele-pink-dark leading-relaxed">
-              Your profile will appear in the directory once verified by our
+              Your profile will appear in the gallery once verified by our
               team.
             </span>
           </div>

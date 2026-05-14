@@ -48,7 +48,7 @@ export function TopNav() {
 
         <nav className="hidden md:flex flex-1 items-center justify-center gap-1">
           <NavLink href="/" active={pathname === "/"}>
-            Directory
+            Gallery
           </NavLink>
           {user && !user.isGuest && (
             <NavLink

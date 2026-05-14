@@ -85,7 +85,7 @@ function CreativeDashboardBody({ uid }: { uid: string }) {
           You don&apos;t have a creator profile yet
         </h2>
         <p className="mt-1.5 text-sm text-kelele-gray-mid max-w-md mx-auto">
-          Apply to join the directory. We&apos;ll review your application and
+          Apply to join the gallery. We&apos;ll review your application and
           get in touch once your profile is ready to go live.
         </p>
         <Link
@@ -227,7 +227,7 @@ function FinderDashboardBody({ bookmarks }: { bookmarks: string[] }) {
           className="inline-flex items-center gap-1.5 px-4 py-2 rounded-[10px] border border-kelele-gray-border text-sm font-semibold hover:bg-kelele-gray-light"
         >
           <Compass size={14} />
-          Browse directory
+          Browse gallery
         </Link>
       </div>
 
@@ -244,7 +244,7 @@ function FinderDashboardBody({ bookmarks }: { bookmarks: string[] }) {
           </p>
           {!isLoading && (
             <p className="mt-1 text-[13px] text-kelele-gray-mid">
-              Bookmark creators from the directory to see them here.
+              Bookmark creators from the gallery to see them here.
             </p>
           )}
         </div>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
   Compass,
   Filter as FilterIcon,
@@ -23,7 +23,6 @@ export function Directory() {
   const location = useFilterStore((s) => s.location);
   const level = useFilterStore((s) => s.level);
   const price = useFilterStore((s) => s.price);
-  const showGuide = useFilterStore((s) => s.showGuide);
   const setSearch = useFilterStore((s) => s.setSearch);
   const setSkill = useFilterStore((s) => s.setSkill);
   const setLocation = useFilterStore((s) => s.setLocation);
@@ -31,15 +30,9 @@ export function Directory() {
   const setPrice = useFilterStore((s) => s.setPrice);
   const clearFilters = useFilterStore((s) => s.clearFilters);
   const shuffle = useFilterStore((s) => s.shuffle);
-  const hideGuide = useFilterStore((s) => s.hideGuide);
 
   const { creators, isLoading } = useFilteredCreators();
   const qc = useQueryClient();
-
-  useEffect(() => {
-    setGuideOpen(true);
-    hideGuide();
-  }, [hideGuide]);
 
   const hasActiveFilters =
     !!skill || !!location || level !== null || !!price;
