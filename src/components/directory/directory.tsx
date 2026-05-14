@@ -37,10 +37,7 @@ export function Directory() {
   const qc = useQueryClient();
 
   useEffect(() => {
-    if (typeof window === "undefined") return;
-    if (localStorage.getItem("kelele.guide.shown") === "1") return;
     setGuideOpen(true);
-    localStorage.setItem("kelele.guide.shown", "1");
     hideGuide();
   }, [hideGuide]);
 

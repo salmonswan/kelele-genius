@@ -1,4 +1,5 @@
 import { TopNav } from "@/components/app-shell/top-nav";
+import { AuthGate } from "@/components/auth/auth-gate";
 
 export default function AppShellLayout({
   children,
@@ -8,10 +9,12 @@ export default function AppShellLayout({
   modal: React.ReactNode;
 }) {
   return (
-    <div className="min-h-screen flex flex-col">
-      <TopNav />
-      <main className="flex-1">{children}</main>
-      {modal}
-    </div>
+    <AuthGate>
+      <div className="min-h-screen flex flex-col">
+        <TopNav />
+        <main className="flex-1">{children}</main>
+        {modal}
+      </div>
+    </AuthGate>
   );
 }
