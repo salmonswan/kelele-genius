@@ -38,7 +38,7 @@ export function FilterDropdown({
     <DropdownMenu>
       <DropdownMenuTrigger
         className="inline-flex items-center gap-1.5 px-4 h-9 rounded-full bg-kelele-pink-glow text-kelele-pink text-sm font-semibold hover:bg-kelele-pink/10 transition-colors"
-        aria-label={label}
+        aria-label={value ? `${label}: ${display}` : label}
       >
         <span>{display}</span>
         <ChevronDown size={14} />
@@ -56,7 +56,7 @@ export function FilterDropdown({
             {options.map((o) => (
               <DropdownMenuItem
                 key={o.value}
-                onClick={() => onChange(o.value === value ? null : o.value)}
+                onClick={() => onChange(o.value)}
                 className={
                   o.value === value
                     ? "bg-kelele-pink-glow text-kelele-pink font-semibold"
