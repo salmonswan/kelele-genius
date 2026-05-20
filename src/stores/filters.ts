@@ -7,6 +7,7 @@ export type DirectoryView = "projects" | "people";
 
 interface FilterState {
   search: string;
+  discipline: string | null;
   skill: string | null;
   location: string | null;
   level: number | null;
@@ -16,6 +17,7 @@ interface FilterState {
   showGuide: boolean;
 
   setSearch: (v: string) => void;
+  setDiscipline: (v: string | null) => void;
   setSkill: (v: string | null) => void;
   setLocation: (v: string | null) => void;
   setLevel: (v: number | null) => void;
@@ -28,6 +30,7 @@ interface FilterState {
 
 export const useFilterStore = create<FilterState>((set) => ({
   search: "",
+  discipline: null,
   skill: null,
   location: null,
   level: null,
@@ -37,6 +40,7 @@ export const useFilterStore = create<FilterState>((set) => ({
   showGuide: false,
 
   setSearch: (v) => set({ search: v }),
+  setDiscipline: (v) => set({ discipline: v }),
   setSkill: (v) => set({ skill: v }),
   setLocation: (v) => set({ location: v }),
   setLevel: (v) => set({ level: v }),
@@ -45,5 +49,5 @@ export const useFilterStore = create<FilterState>((set) => ({
   shuffle: () => set({ shuffleSeed: Date.now() }),
   hideGuide: () => set({ showGuide: false }),
   clearFilters: () =>
-    set({ skill: null, location: null, level: null, price: null }),
+    set({ discipline: null, skill: null, location: null, level: null, price: null }),
 }));
