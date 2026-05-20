@@ -152,3 +152,28 @@ export function useLocations(): string[] {
     return [...set].sort();
   }, [creators]);
 }
+
+export function useDisciplines(): string[] {
+  const { creators } = useVerifiedCreators();
+  return useMemo(() => {
+    const set = new Set<string>();
+    creators.forEach((c) => {
+      if (c.mainSkill.discipline) set.add(c.mainSkill.discipline);
+    });
+    return [...set].sort();
+  }, [creators]);
+}
+
+export function useSpecifications(discipline: string | null): string[] {
+  const { creators } = useVerifiedCreators();
+  return useMemo(() => {
+    const set = new Set<string>();
+    creators.forEach((c) => {
+      const matches = !discipline || c.mainSkill.discipline === discipline;
+      if (matches && c.mainSkill.specification) {
+        set.add(c.mainSkill.specification);
+      }
+    });
+    return [...set].sort();
+  }, [creators, discipline]);
+}
