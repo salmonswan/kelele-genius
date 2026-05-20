@@ -49,6 +49,7 @@ export function useFilteredCreators() {
   const { creators, isLoading } = useVerifiedCreators();
   const search = useFilterStore((s) => s.search);
   const skill = useFilterStore((s) => s.skill);
+  const discipline = useFilterStore((s) => s.discipline);
   const location = useFilterStore((s) => s.location);
   const level = useFilterStore((s) => s.level);
   const price = useFilterStore((s) => s.price);
@@ -62,6 +63,8 @@ export function useFilteredCreators() {
         c.name.toLowerCase().includes(q) ||
         c.mainSkill.discipline.toLowerCase().includes(q) ||
         c.bio.toLowerCase().includes(q);
+      const matchDiscipline =
+        !discipline || c.mainSkill.discipline === discipline;
       const matchSkill =
         !skill ||
         c.mainSkill.discipline === skill ||
@@ -73,6 +76,7 @@ export function useFilteredCreators() {
       const matchPrice = !price || c.priceRange === price;
       return (
         matchQuery &&
+        matchDiscipline &&
         matchSkill &&
         matchLocation &&
         matchLevel &&
@@ -80,7 +84,7 @@ export function useFilteredCreators() {
       );
     });
     return shuffled(list, seed);
-  }, [creators, search, skill, location, level, price, seed]);
+  }, [creators, search, discipline, skill, location, level, price, seed]);
 
   return { creators: filtered, isLoading };
 }
@@ -94,6 +98,7 @@ export function useFilteredProjects() {
   const { creators, isLoading } = useVerifiedCreators();
   const search = useFilterStore((s) => s.search);
   const skill = useFilterStore((s) => s.skill);
+  const discipline = useFilterStore((s) => s.discipline);
   const location = useFilterStore((s) => s.location);
   const level = useFilterStore((s) => s.level);
   const price = useFilterStore((s) => s.price);
@@ -109,6 +114,8 @@ export function useFilteredProjects() {
           p.title.toLowerCase().includes(q) ||
           c.name.toLowerCase().includes(q) ||
           p.skill.toLowerCase().includes(q);
+        const matchDiscipline =
+          !discipline || c.mainSkill.discipline === discipline;
         const matchSkill =
           !skill ||
           p.skill === skill ||
@@ -121,6 +128,7 @@ export function useFilteredProjects() {
         const matchPrice = !price || c.priceRange === price;
         if (
           matchQuery &&
+          matchDiscipline &&
           matchSkill &&
           matchLocation &&
           matchLevel &&
@@ -131,7 +139,7 @@ export function useFilteredProjects() {
       }
     }
     return shuffled(list, seed);
-  }, [creators, search, skill, location, level, price, seed]);
+  }, [creators, search, discipline, skill, location, level, price, seed]);
 
   return { entries, isLoading };
 }
