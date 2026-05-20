@@ -46,7 +46,9 @@ export function TopNav() {
           />
         </Link>
 
-        <nav className="hidden md:flex flex-1 items-center justify-center gap-1">
+        <div className="flex-1" />
+
+        <nav className="hidden md:flex items-center gap-1 mr-3">
           <NavLink href="/" active={pathname === "/"}>
             Gallery
           </NavLink>
@@ -73,8 +75,6 @@ export function TopNav() {
             </NavLink>
           )}
         </nav>
-
-        <div className="md:hidden flex-1" />
 
         {user ? (
           <DropdownMenu>
