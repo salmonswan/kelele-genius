@@ -10,12 +10,12 @@ export function ActiveFilter({
   onRemove: () => void;
 }) {
   return (
-    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-kelele-pink-glow text-sm font-medium text-kelele-pink">
+    <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-white border border-kelele-pink/40 text-sm font-medium text-kelele-pink">
       {label}
       <button
         type="button"
         onClick={onRemove}
-        className="hover:bg-white/40 rounded-full p-0.5"
+        className="hover:bg-kelele-pink-glow rounded-full p-0.5"
         aria-label={`Remove ${label}`}
       >
         <X size={12} />
