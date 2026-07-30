@@ -1,0 +1,15 @@
+services:
+  web:
+    build: .
+    image: kelele-web-next:latest
+    container_name: kelele-web-next
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8032:3000"
+    env_file:
+      - .env.production
+    environment:
+      - NODE_ENV=production
+      - FIREBASE_SERVICE_ACCOUNT_PATH=/secrets/kelele-genius-sa.json
+    volumes:
+      - /root/kelele_web_next_secrets/kelele-genius-sa.json:/secrets/kelele-genius-sa.json:ro

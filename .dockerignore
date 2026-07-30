@@ -3,6 +3,9 @@ node_modules
 .git
 .env.local
 .env*.local
+*-sa.json
+*-key.json
+secrets
 *.log
 .DS_Store
 coverage
