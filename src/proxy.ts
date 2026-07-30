@@ -1,5 +1,9 @@
 import { NextResponse, type NextRequest } from "next/server";
 
+// Next 16 "proxy" convention (the renamed middleware). Owns the coming-soon
+// gate plus session-cookie route redirects. The /coming-soon landing + waitlist
+// form live at app/coming-soon. The comingSoonMode flag is build-time (inlined),
+// matching the Flutter comingSoonMode const — toggling it requires a rebuild.
 const SESSION_COOKIE = "__kelele_session";
 const AUTH_ROUTES = ["/login", "/signup"];
 const PROTECTED_ROUTES = ["/admin", "/dashboard"];
@@ -28,5 +32,7 @@ export function proxy(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!api|_next/static|_next/image|favicon.ico|images|brand).*)"],
+  matcher: [
+    "/((?!api|_next/static|_next/image|favicon.ico|images|brand|profiles|portfolio).*)",
+  ],
 };
