@@ -7,12 +7,15 @@ import {
   Check,
   ChevronDown,
   ChevronUp,
+  Copy,
   ExternalLink,
   Eye,
   EyeOff,
   Loader2,
+  Mail,
   PauseCircle,
   TrendingUp,
+  X,
   XCircle,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -46,6 +49,38 @@ const VETTING_STAGES = [
   "Network Connection — Known in the community (bonus signal)",
 ];
 
+interface NotYetFeedback {
+  name: string;
+  email: string;
+  notes: string;
+}
+
+function addDaysIso(days: number): string {
+  const d = new Date();
+  d.setDate(d.getDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+// Verbatim "Not Yet" feedback copy ported from the Flutter admin — keep wording exact.
+function notYetTemplate(
+  name: string,
+  notes: string,
+  withSubject: boolean,
+): string {
+  const feedback = notes.trim() ? notes.trim() : "[Add specific feedback here]";
+  const body =
+    `Hi ${name},\n\n` +
+    `Thanks for applying to be listed on Kelele Collective — we're glad you want to be part of this.\n\n` +
+    `After reviewing your profile, we're not able to verify you just yet. Here's why:\n\n` +
+    `${feedback}\n\n` +
+    `This isn't a "no" — it's a "not yet." You're welcome to reapply in 3-6 months with updated work. In the meantime, keep creating.\n\n` +
+    `If you'd like feedback or mentorship, join us at our next Multimedia Meetup — details at kelelecollective.org.\n\n` +
+    `Best,\nTobi / Kelele Collective`;
+  return withSubject
+    ? `Subject: Your Kelele Collective Application\n\n${body}`
+    : body;
+}
+
 export default function AdminPage() {
   const user = useCurrentUser();
   const loading = useAuthStore((s) => s.loading);
@@ -71,6 +106,9 @@ function AdminBody({ reviewerName }: { reviewerName: string }) {
   const { creators, isLoading } = useCreators();
   const [filter, setFilter] = useState<Filter>("all");
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [notYetFeedback, setNotYetFeedback] = useState<NotYetFeedback | null>(
+    null,
+  );
 
   const counts = useMemo(() => {
     const c = {
@@ -184,12 +222,20 @@ function AdminBody({ reviewerName }: { reviewerName: string }) {
                   creator={c}
                   reviewerName={reviewerName}
                   onDone={() => setExpandedId(null)}
+                  onNotYet={setNotYetFeedback}
                 />
               )}
             </div>
           ))
         )}
       </div>
+
+      {notYetFeedback && (
+        <NotYetTemplate
+          feedback={notYetFeedback}
+          onClose={() => setNotYetFeedback(null)}
+        />
+      )}
     </div>
   );
 }
@@ -262,10 +308,12 @@ function ReviewPanel({
   creator,
   reviewerName,
   onDone,
+  onNotYet,
 }: {
   creator: Creator;
   reviewerName: string;
   onDone: () => void;
+  onNotYet: (feedback: NotYetFeedback) => void;
 }) {
   const [notes, setNotes] = useState(creator.reviewNotes);
   const [checks, setChecks] = useState<Set<number>>(new Set());
@@ -275,15 +323,26 @@ function ReviewPanel({
     setSaving(status);
     try {
       const now = new Date().toISOString().slice(0, 10);
+      const trimmedNotes = notes.trim();
       const patch: Record<string, unknown> = {
         status,
-        reviewNotes: notes.trim(),
+        reviewNotes: trimmedNotes,
         reviewedBy: reviewerName,
         reviewedAt: now,
       };
       if (opts.publish !== undefined) patch.isPublic = opts.publish;
+      // Soft reject → reapply in 30 days; hard reject → 90 days.
+      if (status === "notYet") patch.reapplyAfter = addDaysIso(30);
+      if (status === "rejected") patch.reapplyAfter = addDaysIso(90);
       await updateCreator(creator.id, patch);
       toast.success(`Marked ${creator.name} as ${status}`);
+      if (status === "notYet") {
+        onNotYet({
+          name: creator.name,
+          email: creator.email,
+          notes: trimmedNotes,
+        });
+      }
       onDone();
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Update failed";
@@ -325,6 +384,11 @@ function ReviewPanel({
             {creator.phone && <> · {creator.phone}</>}
             {creator.companyName && <> · {creator.companyName}</>}
           </div>
+          {creator.reapplyAfter && (
+            <div className="mt-1 text-[13px] font-semibold text-kelele-orange">
+              Reapply after: {creator.reapplyAfter}
+            </div>
+          )}
 
           <p className="mt-4 text-[14px] leading-relaxed text-kelele-dark/85">
             {creator.bio || (
@@ -515,6 +579,66 @@ function LinkPill({ href, label }: { href: string; label: string }) {
       {label}
       <ExternalLink size={11} />
     </a>
+  );
+}
+
+function NotYetTemplate({
+  feedback,
+  onClose,
+}: {
+  feedback: NotYetFeedback;
+  onClose: () => void;
+}) {
+  const full = notYetTemplate(feedback.name, feedback.notes, true);
+  const bodyOnly = notYetTemplate(feedback.name, feedback.notes, false);
+  const mailto = `mailto:${feedback.email}?subject=${encodeURIComponent(
+    "Your Kelele Collective Application",
+  )}&body=${encodeURIComponent(bodyOnly)}`;
+
+  async function copyTemplate() {
+    try {
+      await navigator.clipboard.writeText(full);
+      toast.success("Template copied to clipboard");
+    } catch {
+      toast.error("Could not copy — select the text and copy manually");
+    }
+  }
+
+  return (
+    <div className="mt-5 rounded-xl border border-kelele-orange/30 bg-kelele-orange-glow p-5">
+      <div className="flex items-center gap-2">
+        <Mail size={18} className="text-kelele-orange" />
+        <h3 className="font-heading font-bold text-base text-kelele-orange">
+          &ldquo;Not Yet&rdquo; feedback ready
+        </h3>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Dismiss feedback template"
+          className="ml-auto text-kelele-gray-mid hover:text-kelele-dark"
+        >
+          <X size={18} />
+        </button>
+      </div>
+      <div className="mt-3 w-full rounded-lg bg-white p-4 text-[13px] leading-relaxed text-kelele-dark whitespace-pre-wrap select-text">
+        {full}
+      </div>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <button
+          type="button"
+          onClick={copyTemplate}
+          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-[10px] border border-kelele-gray-border bg-white text-sm font-semibold hover:bg-kelele-gray-light"
+        >
+          <Copy size={15} /> Copy template
+        </button>
+        <a
+          href={mailto}
+          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-[10px] border border-kelele-gray-border bg-white text-sm font-semibold hover:bg-kelele-gray-light"
+        >
+          <Mail size={15} /> Open in email
+        </a>
+      </div>
+    </div>
   );
 }
 
