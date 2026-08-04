@@ -1,0 +1,7 @@
+{
+  "projects": {
+    "default": "kelele-genius",
+    "prod": "kelele-genius",
+    "staging": "kelele-genius-staging"
+  }
+}

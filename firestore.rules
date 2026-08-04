@@ -1,0 +1,73 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+
+    // ── users/{uid} ────────────────────────────────────────────
+    // Owner reads/writes own profile. Admins read/write any.
+    // Users cannot self-promote to admin.
+    match /users/{uid} {
+      allow read: if isSignedIn() && (request.auth.uid == uid || isAdmin());
+
+      allow create: if isSignedIn()
+        && request.auth.uid == uid
+        && request.resource.data.role in ['finder', 'creative'];
+
+      allow update: if isAdmin()
+        || (isSignedIn()
+            && request.auth.uid == uid
+            && request.resource.data.role == resource.data.role);
+
+      allow delete: if isAdmin();
+    }
+
+    // ── creators/{id} ──────────────────────────────────────────
+    // Public directory — anyone can read (supports guest mode).
+    // Owner (matched by userId field) can create/update own profile.
+    // Only admins can verify, publish, or change status.
+    match /creators/{id} {
+      allow read: if true;
+
+      allow create: if isAdmin()
+        || (isSignedIn() && request.resource.data.userId == request.auth.uid);
+
+      allow update: if isAdmin()
+        || (isSignedIn()
+            && resource.data.userId == request.auth.uid
+            && request.resource.data.userId == resource.data.userId
+            && !('isVerified' in request.resource.data.diff(resource.data).affectedKeys())
+            && !('isPublic' in request.resource.data.diff(resource.data).affectedKeys())
+            && !('status' in request.resource.data.diff(resource.data).affectedKeys()));
+
+      allow delete: if isAdmin();
+    }
+
+    // ── waitlist/{email} ───────────────────────────────────────
+    // Public create for pre-launch signup form. Admin reads/manages.
+    match /waitlist/{email} {
+      allow create: if request.resource.data.keys().hasOnly(
+          ['name', 'email', 'skills', 'summary', 'createdAt'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() < 200
+        && request.resource.data.email is string
+        && request.resource.data.email.size() < 200
+        && request.resource.data.skills is string
+        && request.resource.data.skills.size() < 500
+        && request.resource.data.summary is string
+        && request.resource.data.summary.size() < 2000;
+
+      allow read, update, delete: if isAdmin();
+    }
+  }
+}

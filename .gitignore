@@ -43,3 +43,6 @@ next-env.d.ts
 
 # capture artifacts
 /scripts/.test-users.json
+
+# agent worktrees
+.claude/

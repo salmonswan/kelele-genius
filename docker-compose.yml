@@ -1,15 +1,46 @@
+# One compose file serves production and staging. The environment is decided
+# entirely by the .env file sitting next to this one:
+#   /root/kelele_web_next          -> production  (port 8032)
+#   /root/kelele_web_next_staging  -> staging     (port 8035)
+# Compose auto-loads .env, so a bare `docker compose up -d` in either directory
+# is correct. COMPOSE_PROJECT_NAME is set explicitly in each .env rather than
+# derived from the directory name: the running production project is called
+# kelele-web-next, which is NOT what the current compose version derives from
+# /root/kelele_web_next, and the mismatch would make compose build a second
+# project alongside the live one instead of managing it.
 services:
   web:
-    build: .
-    image: kelele-web-next:latest
-    container_name: kelele-web-next
+    build:
+      context: .
+      args:
+        NEXT_PUBLIC_FIREBASE_API_KEY: ${NEXT_PUBLIC_FIREBASE_API_KEY:?set in .env}
+        NEXT_PUBLIC_FIREBASE_APP_ID: ${NEXT_PUBLIC_FIREBASE_APP_ID:?set in .env}
+        NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID: ${NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID:?set in .env}
+        NEXT_PUBLIC_FIREBASE_PROJECT_ID: ${NEXT_PUBLIC_FIREBASE_PROJECT_ID:?set in .env}
+        NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: ${NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN:?set in .env}
+        NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET: ${NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET:?set in .env}
+        NEXT_PUBLIC_COMING_SOON: ${NEXT_PUBLIC_COMING_SOON:-false}
+    image: ${IMAGE_NAME:?set in .env}
+    container_name: ${CONTAINER_NAME:?set in .env}
     restart: unless-stopped
     ports:
-      - "127.0.0.1:8032:3000"
+      - "127.0.0.1:${APP_PORT:?set in .env}:3000"
     env_file:
-      - .env.production
+      - .env
     environment:
       - NODE_ENV=production
-      - FIREBASE_SERVICE_ACCOUNT_PATH=/secrets/kelele-genius-sa.json
+      - FIREBASE_SERVICE_ACCOUNT_PATH=/secrets/sa.json
     volumes:
-      - /root/kelele_web_next_secrets/kelele-genius-sa.json:/secrets/kelele-genius-sa.json:ro
+      - ${FIREBASE_SA_HOST_PATH:?set in .env}:/secrets/sa.json:ro
+
+# The shared host has exhausted Docker's default address pools: 172.17 through
+# 172.31 are allocated as /16s and 192.168.0.0/16 is fully sliced into /20s, so
+# the daemon cannot auto-allocate another network. Each environment therefore
+# names its own subnet explicitly and never asks the allocator for one.
+# Production keeps the 192.168.144.0/20 it already runs on; staging uses 10.x,
+# which is entirely unused on this host.
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: ${DOCKER_SUBNET:?set in .env}
