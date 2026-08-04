@@ -33,6 +33,18 @@ services:
     volumes:
       - ${FIREBASE_SA_HOST_PATH:?set in .env}:/secrets/sa.json:ro
 
+    # `docker compose up -d` returns when the container STARTS, not when Next.js
+    # is serving. Without this, a deploy's health check races the app's startup
+    # and reads a 502 from nginx while the upstream is still booting. Paired
+    # with `--wait` in the deploy workflows, this makes the deploy itself block
+    # until the app actually answers.
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://127.0.0.1:3000/"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 15s
+
 # The shared host has exhausted Docker's default address pools: 172.17 through
 # 172.31 are allocated as /16s and 192.168.0.0/16 is fully sliced into /20s, so
 # the daemon cannot auto-allocate another network. Each environment therefore

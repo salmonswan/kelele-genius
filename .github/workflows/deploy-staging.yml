@@ -37,14 +37,22 @@ jobs:
       - name: Build and restart
         run: |
           ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes root@${{ secrets.DEPLOY_HOST }} \
-            'cd /root/kelele_web_next_staging && docker compose up -d --build'
+            'cd /root/kelele_web_next_staging && docker compose up -d --build --wait'
 
+      # Retry rather than sample once. Even with --wait, the app can need another
+      # moment before it answers, and a single sample turns that into a false
+      # failure that looks like a broken deploy.
       - name: Verify container responds
         run: |
-          code=$(ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes root@${{ secrets.DEPLOY_HOST }} \
-            'curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:8035/')
-          echo "container returned $code"
-          test "$code" = "200"
+          for i in $(seq 1 20); do
+            code=$(ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes root@${{ secrets.DEPLOY_HOST }} \
+              'curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:8035/' || echo 000)
+            echo "attempt $i: $code"
+            if [ "$code" = "200" ]; then exit 0; fi
+            sleep 5
+          done
+          echo "staging container did not return 200 within 100 seconds"
+          exit 1
 
       # 401 proves nginx, TLS and the auth wall are all alive, without putting
       # the staging password into GitHub secrets.

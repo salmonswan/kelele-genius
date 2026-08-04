@@ -37,13 +37,21 @@ jobs:
       - name: Build and restart
         run: |
           ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes root@${{ secrets.DEPLOY_HOST }} \
-            'cd /root/kelele_web_next && docker compose up -d --build'
+            'cd /root/kelele_web_next && docker compose up -d --build --wait'
 
+      # Retry rather than sample once. Even with --wait, nginx can briefly serve
+      # 502 while it re-establishes the upstream after the container is
+      # recreated, and a single sample turns that into a false failure.
       - name: Verify production responds
         run: |
-          code=$(curl -s -o /dev/null -w "%{http_code}" https://genius.kelelecollective.org/)
-          echo "production returned $code"
-          test "$code" = "200"
+          for i in $(seq 1 20); do
+            code=$(curl -s -o /dev/null -w "%{http_code}" https://genius.kelelecollective.org/ || echo 000)
+            echo "attempt $i: $code"
+            if [ "$code" = "200" ]; then exit 0; fi
+            sleep 5
+          done
+          echo "production did not return 200 within 100 seconds"
+          exit 1
 
       # Production must never be built against the staging Firebase project.
       # A wrong build arg here would point live users at staging data, and the
