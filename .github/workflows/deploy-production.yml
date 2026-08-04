@@ -1,0 +1,56 @@
+name: Deploy production
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure SSH
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{ secrets.DEPLOY_SSH_KEY }}" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -H "${{ secrets.DEPLOY_HOST }}" >> ~/.ssh/known_hosts
+
+      # --exclude='.env' is load bearing. Without it, --delete removes the
+      # server's environment file and the next build has no Firebase config,
+      # no port, no container name and no service account path.
+      - name: Sync source to server
+        run: |
+          rsync -az --delete \
+            -e "ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes" \
+            --exclude='.env' --exclude='.env.*' \
+            --exclude='node_modules' --exclude='.next' --exclude='.git' \
+            --exclude='tsconfig.tsbuildinfo' \
+            ./ root@${{ secrets.DEPLOY_HOST }}:/root/kelele_web_next/
+
+      - name: Build and restart
+        run: |
+          ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes root@${{ secrets.DEPLOY_HOST }} \
+            'cd /root/kelele_web_next && docker compose up -d --build'
+
+      - name: Verify production responds
+        run: |
+          code=$(curl -s -o /dev/null -w "%{http_code}" https://genius.kelelecollective.org/)
+          echo "production returned $code"
+          test "$code" = "200"
+
+      # Production must never be built against the staging Firebase project.
+      # A wrong build arg here would point live users at staging data, and the
+      # inlined project id in the built assets is the only place it shows.
+      - name: Verify production bundle is not wired to staging Firebase
+        run: |
+          found=$(ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes root@${{ secrets.DEPLOY_HOST }} \
+            'docker exec kelele-web-next sh -c "grep -rhoE \"kelele-genius[a-z-]*\" .next/static 2>/dev/null | sort -u"')
+          echo "bundle references: $found"
+          test "$found" = "kelele-genius"
