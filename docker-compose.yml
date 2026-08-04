@@ -2,8 +2,12 @@
 # entirely by the .env file sitting next to this one:
 #   /root/kelele_web_next          -> production  (port 8032)
 #   /root/kelele_web_next_staging  -> staging     (port 8035)
-# Compose auto-loads .env for substitution and derives the project name from
-# the directory, so a bare `docker compose up -d` in either directory is correct.
+# Compose auto-loads .env, so a bare `docker compose up -d` in either directory
+# is correct. COMPOSE_PROJECT_NAME is set explicitly in each .env rather than
+# derived from the directory name: the running production project is called
+# kelele-web-next, which is NOT what the current compose version derives from
+# /root/kelele_web_next, and the mismatch would make compose build a second
+# project alongside the live one instead of managing it.
 services:
   web:
     build:
@@ -28,3 +32,15 @@ services:
       - FIREBASE_SERVICE_ACCOUNT_PATH=/secrets/sa.json
     volumes:
       - ${FIREBASE_SA_HOST_PATH:?set in .env}:/secrets/sa.json:ro
+
+# The shared host has exhausted Docker's default address pools: 172.17 through
+# 172.31 are allocated as /16s and 192.168.0.0/16 is fully sliced into /20s, so
+# the daemon cannot auto-allocate another network. Each environment therefore
+# names its own subnet explicitly and never asks the allocator for one.
+# Production keeps the 192.168.144.0/20 it already runs on; staging uses 10.x,
+# which is entirely unused on this host.
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: ${DOCKER_SUBNET:?set in .env}
