@@ -173,14 +173,15 @@ stops touching production data.
 
 ## Prerequisites
 
-These need the user and block implementation:
-
-1. Porkbun API key and secret, held by Solomon, to create the
-   `genius-staging.fikia.app` A record pointing at `62.169.31.146`.
+1. ~~Porkbun DNS record.~~ Done 2026-08-04: `genius-staging.fikia.app` A record
+   to `62.169.31.146`, TTL 600, Porkbun record id 571133989. Verified
+   resolving.
 2. Firebase project `kelele-genius-staging` created, and its service account
    JSON downloaded. Needs the user's Google account. Can be driven through the
-   Firebase CLI once authenticated.
-3. A username and password for the staging basic auth wall.
+   Firebase CLI once authenticated. Blocks everything downstream of the
+   container starting.
+3. A username and password for the staging basic auth wall. Blocks the nginx
+   vhost.
 
 ## Verification
 
