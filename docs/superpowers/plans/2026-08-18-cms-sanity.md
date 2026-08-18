@@ -60,8 +60,9 @@ Order matters inside this task. The server `.env` files are updated BEFORE the c
 - Modify: `package.json` (dependencies, `test` script)
 - Create: `vitest.config.ts`
 - Create: `sanity.cli.ts`
+- Create: `src/sanity/require-env.ts`
+- Create: `src/sanity/require-env.test.ts`
 - Create: `src/sanity/env.ts`
-- Create: `src/sanity/env.test.ts`
 - Modify: `next.config.ts` (add `cdn.sanity.io` to `images.remotePatterns`)
 - Modify: `Dockerfile` (two new ARGs, mirrored to ENV, added to the empty-value guard)
 - Modify: `docker-compose.yml` (two new `build.args`)
@@ -70,7 +71,8 @@ Order matters inside this task. The server `.env` files are updated BEFORE the c
 - Modify (on the server, not in git): `/root/kelele_web_next/.env` and `/root/kelele_web_next_staging/.env`
 
 **Interfaces:**
-- Produces: `src/sanity/env.ts` exporting `projectId: string`, `dataset: string`, `apiVersion: string`, `getReadToken(): string`, and `required(name: string, value: string | undefined): string`. Every later task imports from here and never reads `process.env` for Sanity values directly.
+- Produces: `src/sanity/require-env.ts` exporting `required(name: string, value: string | undefined): string`. It lives in its own module because `src/sanity/env.ts` throws at import time when the variables are absent, and a unit test that imports `env.ts` would trip that throw before reaching the assertion.
+- Produces: `src/sanity/env.ts` exporting `projectId: string`, `dataset: string`, `apiVersion: string`, `getReadToken(): string`. Every later task imports from here and never reads `process.env` for Sanity values directly.
 - Produces: `npm test` running vitest, used by Tasks 3 and 5.
 
 - [ ] **Step 1: Collect the prerequisites from the user**
@@ -80,11 +82,11 @@ Ask for the Sanity project ID, the Viewer token, and the webhook secret. Do not 
 - [ ] **Step 2: Install the dependencies**
 
 ```bash
-npm install next-sanity@^13.3.3 sanity@^6.9.2 @sanity/image-url@^2.1.1 @portabletext/react@^7.0.1 styled-components@^6.5.3
+npm install next-sanity@^13.3.3 sanity@^6.9.2 @sanity/image-url@^2.1.1 @portabletext/react@^7.0.1 styled-components@^6.5.3 server-only
 npm install -D vitest@^4.1.11
 ```
 
-`styled-components` is a required peer of `sanity`. `@portabletext/react` is already a transitive dependency of `next-sanity`; declaring it directly is honest, since our components import from it. `sanity` and `styled-components` are runtime dependencies, not dev dependencies, because the studio route is part of the production build.
+`styled-components` is a required peer of `sanity`. `@portabletext/react` is already a transitive dependency of `next-sanity`; declaring it directly is honest, since our components import from it. `sanity` and `styled-components` are runtime dependencies, not dev dependencies, because the studio route is part of the production build. `server-only` is not bundled with Next and is not currently installed; Task 3's fetch wrapper imports it so that accidentally pulling a module holding an API token into a client component fails the build instead of shipping.
 
 - [ ] **Step 3: Add the test script**
 
@@ -121,11 +123,13 @@ export default defineConfig({
 
 - [ ] **Step 5: Write the failing test for the environment guard**
 
-Create `src/sanity/env.test.ts`:
+The guard lives in its own module rather than in `env.ts`. `env.ts` calls it at module scope, so it throws on import whenever the variables are absent, and vitest does not run with this app's `.env.local` loaded. A test importing `env.ts` would die at the import line, before any assertion.
+
+Create `src/sanity/require-env.test.ts`:
 
 ```ts
 import { describe, expect, it } from "vitest";
-import { required } from "./env";
+import { required } from "./require-env";
 
 describe("required", () => {
   it("returns the value when it is set", () => {
@@ -149,15 +153,13 @@ describe("required", () => {
 - [ ] **Step 6: Run the test to verify it fails**
 
 Run: `npm test`
-Expected: FAIL, cannot resolve `./env`.
+Expected: FAIL, cannot resolve `./require-env`.
 
-- [ ] **Step 7: Create the environment module**
+- [ ] **Step 7: Create the environment modules**
 
-Create `src/sanity/env.ts`:
+Create `src/sanity/require-env.ts`:
 
 ```ts
-// NEXT_PUBLIC_* values are inlined by Next at build time, which only works for
-// literal property accesses. Never assemble one of these names from a variable.
 export function required(name: string, value: string | undefined): string {
   if (!value) {
     throw new Error(
@@ -166,7 +168,15 @@ export function required(name: string, value: string | undefined): string {
   }
   return value;
 }
+```
 
+Create `src/sanity/env.ts`:
+
+```ts
+import { required } from "./require-env";
+
+// NEXT_PUBLIC_* values are inlined by Next at build time, which only works for
+// literal property accesses. Never assemble one of these names from a variable.
 export const projectId = required(
   "NEXT_PUBLIC_SANITY_PROJECT_ID",
   process.env.NEXT_PUBLIC_SANITY_PROJECT_ID,
@@ -201,12 +211,25 @@ Create `sanity.cli.ts`:
 
 ```ts
 import { defineCliConfig } from "sanity/cli";
-import { dataset, projectId } from "./src/sanity/env";
 
 // Gives the `sanity` CLI its project context so commands like
 // `npx sanity dataset list` work from the repo root.
-export default defineCliConfig({ api: { projectId, dataset } });
+//
+// This deliberately does NOT import src/sanity/env.ts. That module throws when
+// the variables are absent, and the Sanity CLI does not load this app's
+// .env.local, so importing it would make every CLI command fail with a missing
+// variable error instead of doing its job. The project id is not a secret: it
+// is inlined in the client bundle and appears in every API URL. The literal is
+// the fallback so the commands work from any shell.
+export default defineCliConfig({
+  api: {
+    projectId: process.env.NEXT_PUBLIC_SANITY_PROJECT_ID ?? "<project id>",
+    dataset: process.env.NEXT_PUBLIC_SANITY_DATASET ?? "staging",
+  },
+});
 ```
+
+Replace `<project id>` with the real value from the prerequisites.
 
 - [ ] **Step 10: Add the Sanity values to `.env.local`**
 
@@ -344,7 +367,7 @@ docker compose --env-file .env.local config >/dev/null && echo "compose config O
 
 ```bash
 git add package.json package-lock.json vitest.config.ts sanity.cli.ts \
-        src/sanity/env.ts src/sanity/env.test.ts next.config.ts \
+        src/sanity/require-env.ts src/sanity/require-env.test.ts src/sanity/env.ts next.config.ts \
         Dockerfile docker-compose.yml .env.example
 git commit -m "Add Sanity dependencies and environment plumbing"
 ```
