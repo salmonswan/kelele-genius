@@ -32,8 +32,8 @@ ENV NEXT_PUBLIC_SANITY_DATASET=$NEXT_PUBLIC_SANITY_DATASET
 ENV NEXT_TELEMETRY_DISABLED=1
 
 # These values are inlined into the client bundle at build time. An empty one
-# produces a bundle that cannot reach Firebase, and the failure would only
-# surface in the browser, so refuse to build instead.
+# produces a bundle that cannot reach Firebase or Sanity, and the failure
+# would only surface in the browser, so refuse to build instead.
 RUN for v in NEXT_PUBLIC_FIREBASE_API_KEY NEXT_PUBLIC_FIREBASE_APP_ID \
              NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID NEXT_PUBLIC_FIREBASE_PROJECT_ID \
              NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET \
