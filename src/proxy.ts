@@ -31,8 +31,11 @@ export function proxy(req: NextRequest) {
   return NextResponse.next();
 }
 
+// `studio` is excluded on purpose. The coming-soon gate redirects every
+// unmatched path, and without this exclusion editors are bounced out of the
+// CMS with no way back in. The studio is gated by Sanity's own login.
 export const config = {
   matcher: [
-    "/((?!api|_next/static|_next/image|favicon.ico|images|brand|profiles|portfolio).*)",
+    "/((?!api|studio|_next/static|_next/image|favicon.ico|images|brand|profiles|portfolio).*)",
   ],
 };

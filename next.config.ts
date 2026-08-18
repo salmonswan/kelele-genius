@@ -2,6 +2,11 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   output: "standalone",
+  // Sanity's studio bundle pulls in `swr`, which ships a react-server build
+  // with no default export. Bundling it into the Server Component graph
+  // (sanity.config.ts is imported by a Server Component) breaks the build;
+  // externalizing lets it load through native `require` instead.
+  serverExternalPackages: ["sanity", "next-sanity"],
   images: {
     remotePatterns: [
       {
