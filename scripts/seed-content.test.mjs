@@ -36,6 +36,22 @@ describe("seed content", () => {
     ]);
   });
 
+  it("carries the remaining four FAQ answers verbatim", () => {
+    const faqs = byType("faq").sort((a, b) => a.order - b.order);
+    expect(plain(faqs[0].answer)).toBe(
+      "Uganda has extraordinary multimedia talent. The problem is finding it. Existing platforms like LinkedIn or Behance weren't built for this market - creators aren't consistently active on them, portfolios are scattered, and there's no reliable way to know who is genuinely professional. East Africa deserves better than a workaround. Genius is built specifically for this context: a single, trusted place where the talent that exists here becomes visible and accessible.",
+    );
+    expect(plain(faqs[1].answer)).toBe(
+      "Genius is built and maintained by Kelele Collective - a non-profit on a mission to help Ugandan creatives thrive as professionals. The platform is made possible through volunteers, and partners who believe in that mission. For creatives, listing on Genius will always be free. For clients, searching the directory is free during the pilot phase.",
+    );
+    expect(plain(faqs[2].answer)).toBe(
+      "Every creator on Genius goes through a manual review before their profile goes public. We check that the work is genuinely theirs, that it meets a professional standard, and that their listed skills match what they actually show. It's not automated. A real person looks at every application.",
+    );
+    expect(plain(faqs[4].answer)).toBe(
+      "Yes - and that's the point. The only way to build something clients can trust is to hold a real standard. We don't verify everyone who applies, and we don't apologise for that. What we do commit to is being fair. Every application gets a proper review. If you're not verified, we strive to give you specific feedback.",
+    );
+  });
+
   it("keeps the /apply link inside the fourth FAQ answer", () => {
     const faq = byType("faq").find((f) => f.order === 3);
     const block = faq.answer[0];
