@@ -1,6 +1,6 @@
 import { FaqAccordion, type FaqItem } from "@/components/about/faq-accordion";
 import { RichText } from "@/components/content/rich-text";
-import { sanityFetch } from "@/sanity/lib/fetch";
+import { isProductionBuildPhase, sanityFetch } from "@/sanity/lib/fetch";
 import { ABOUT_QUERY } from "@/sanity/lib/queries";
 import { TAG_ABOUT } from "@/sanity/lib/tags";
 import type { AboutContent } from "@/types/content";
@@ -18,6 +18,16 @@ async function getAboutContent(): Promise<AboutContent | null> {
       tags: [TAG_ABOUT],
     });
   } catch (error) {
+    // During the build's initial static generation there is no previously
+    // built page to fall back to, so swallowing this would bake the
+    // unavailable message into the static HTML and ship it, permanently,
+    // until source changes force a rebuild. Fail the build instead: it stops
+    // the deploy and leaves whatever was last built running. At runtime the
+    // fallback below is safe because Next keeps serving the last good page
+    // on a revalidation failure.
+    if (isProductionBuildPhase()) {
+      throw error;
+    }
     console.error("Failed to fetch About content from Sanity:", error);
     return null;
   }
