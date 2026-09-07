@@ -1,7 +1,7 @@
-import { revalidateTag } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { NextResponse, type NextRequest } from "next/server";
 import { parseBody } from "next-sanity/webhook";
-import { tagsForType } from "@/sanity/lib/tags";
+import { pathsForType, tagsForType } from "@/sanity/lib/tags";
 
 // Sanity calls this on every publish. If it stops working the site keeps
 // serving stale content while the studio shows the change as published, so
@@ -27,6 +27,7 @@ export async function POST(req: NextRequest) {
   }
 
   const tags = tagsForType(body._type);
+  const paths = pathsForType(body._type);
 
   if (tags.length === 0) {
     // 200 on purpose: retrying will not help, and a failing webhook in the
@@ -46,6 +47,19 @@ export async function POST(req: NextRequest) {
     revalidateTag(tag, { expire: 0 });
   }
 
-  console.log(`[revalidate] ${body._type} invalidated ${tags.join(", ")}`);
-  return NextResponse.json({ revalidated: true, type: body._type, tags });
+  for (const { path, type } of paths) {
+    // Belt and braces alongside revalidateTag above: revalidateTag expires
+    // the fetch tag Next attached to the route's own cache entry, while
+    // revalidatePath expires the route directly through its soft path tag.
+    // The docs call these complementary rather than redundant, and a
+    // prerendered route is what an editor is actually looking at, so target
+    // it by path as well as by the data it was built from.
+    revalidatePath(path, type);
+  }
+
+  console.log(
+    `[revalidate] ${body._type} invalidated ${tags.join(", ")}` +
+      (paths.length > 0 ? ` and revalidated ${paths.map((p) => p.path).join(", ")}` : ""),
+  );
+  return NextResponse.json({ revalidated: true, type: body._type, tags, paths: paths.map((p) => p.path) });
 }
