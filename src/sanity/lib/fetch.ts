@@ -5,17 +5,6 @@ import type { QueryParams } from "next-sanity";
 import { getReadToken } from "../env";
 import { client } from "./client";
 
-// Every caller of sanityFetch on the published path (about, blog, blog/[slug])
-// exports `dynamic = "force-dynamic"`, so this request runs fresh on every
-// page render regardless of what is passed here; a caching layer that could
-// not be reliably invalidated (both revalidateTag and revalidatePath left the
-// prerendered route stale, see the /api/revalidate handler) defeated the
-// product's promise that a publish appears immediately, and this site's
-// traffic is low enough that reading Sanity's CDN on every request is cheap.
-// tags and revalidate are still passed so that if a route is ever made
-// cacheable again, the fetch is already tagged and timed correctly.
-const REVALIDATE_SECONDS = 3600;
-
 // A page that catches a sanityFetch failure and falls back to an empty state
 // must NOT do that during the build's initial static generation: there is no
 // previously-generated page yet, so the fallback gets written to disk as the
@@ -64,13 +53,25 @@ export async function sanityFetch<T>({
     });
   }
 
-  // In this Next version fetch is NOT cached by default. Passing next.revalidate
-  // is what opts this request into the cache; the tags are what the publish
-  // webhook invalidates.
+  // Every caller of sanityFetch on the published path (about, blog,
+  // blog/[slug]) exports `dynamic = "force-dynamic"`, so the page itself
+  // already re-renders on every request; the fetch must not undo that by
+  // caching the data it reads. `cache: "no-store"` is the explicit opt out
+  // ("Caching (Previous Model)": fetch is not cached by default, and
+  // "force-cache" is what opts a request in, so this states the default
+  // outright instead of relying on it). This replaced a `next.revalidate`
+  // fetch cache after end-to-end testing against the deployed standalone
+  // server showed revalidateTag and revalidatePath both leaving stale data
+  // in the fetch cache after a publish webhook, even though the surrounding
+  // page had already been made dynamic. useCdn stays true because it's Sanity's
+  // CDN we're reading fresh, not its API, so a request on every page load is
+  // still cheap. tags stay attached in case a route is ever made cacheable
+  // again, but /api/revalidate's revalidateTag call is otherwise a no-op here.
   return client.fetch<T>(query, params, {
     perspective: "published",
     useCdn: true,
     stega: false,
-    next: { tags, revalidate: REVALIDATE_SECONDS },
+    cache: "no-store",
+    next: { tags },
   });
 }
