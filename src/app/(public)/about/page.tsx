@@ -5,6 +5,14 @@ import { ABOUT_QUERY } from "@/sanity/lib/queries";
 import { TAG_ABOUT } from "@/sanity/lib/tags";
 import type { AboutContent } from "@/types/content";
 
+// Cache invalidation on publish never worked reliably for this prerendered
+// route (see src/app/api/revalidate/route.ts and src/sanity/lib/fetch.ts):
+// neither revalidateTag nor revalidatePath caused the standalone server to
+// re-render it. Rendering per request instead reads Sanity's CDN directly,
+// which is fast and, at this site's traffic, well within the free plan's
+// request quota, and guarantees a publish is visible on the very next load.
+export const dynamic = "force-dynamic";
+
 // Unlike the blog, an About page with no heading, no intro, no FAQ and no
 // team is never a legitimate state - an editor simply not having published
 // yet still leaves the aboutPage document with its heading and intro set.

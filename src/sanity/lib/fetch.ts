@@ -5,9 +5,15 @@ import type { QueryParams } from "next-sanity";
 import { getReadToken } from "../env";
 import { client } from "./client";
 
-// Backstop only. The publish webhook is what makes an edit appear promptly;
-// this hour guarantees the site cannot serve stale content forever if the
-// webhook is misconfigured, deleted, or quietly failing.
+// Every caller of sanityFetch on the published path (about, blog, blog/[slug])
+// exports `dynamic = "force-dynamic"`, so this request runs fresh on every
+// page render regardless of what is passed here; a caching layer that could
+// not be reliably invalidated (both revalidateTag and revalidatePath left the
+// prerendered route stale, see the /api/revalidate handler) defeated the
+// product's promise that a publish appears immediately, and this site's
+// traffic is low enough that reading Sanity's CDN on every request is cheap.
+// tags and revalidate are still passed so that if a route is ever made
+// cacheable again, the fetch is already tagged and timed correctly.
 const REVALIDATE_SECONDS = 3600;
 
 // A page that catches a sanityFetch failure and falls back to an empty state

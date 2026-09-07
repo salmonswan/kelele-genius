@@ -8,6 +8,11 @@ export const metadata = {
   title: "Blog | Kelele Collective",
 };
 
+// See the About page for why this is force-dynamic rather than prerendered:
+// ISR invalidation on publish did not work in this deployment, so the index
+// reads Sanity's CDN fresh on every request instead.
+export const dynamic = "force-dynamic";
+
 // null means the fetch failed and nothing is known; [] means Sanity was
 // reached and genuinely has no posts. Collapsing those into one empty state
 // (as before) makes an outage indistinguishable from a quiet blog - see the

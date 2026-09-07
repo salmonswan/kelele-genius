@@ -7,6 +7,11 @@ import { POST_QUERY } from "@/sanity/lib/queries";
 import { TAG_POSTS } from "@/sanity/lib/tags";
 import type { Post } from "@/types/content";
 
+// See the About page for why this is force-dynamic rather than prerendered:
+// ISR invalidation on publish did not work in this deployment, so each post
+// reads Sanity's CDN fresh on every request instead.
+export const dynamic = "force-dynamic";
+
 // In this Next version route params arrive as a Promise and must be awaited.
 type Props = { params: Promise<{ slug: string }> };
 
