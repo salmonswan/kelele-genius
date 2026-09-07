@@ -31,11 +31,11 @@ You can check out [the Next.js GitHub repository](https://github.com/vercel/next
 
 ## Environments
 
-| | URL | branch | Firebase project | server directory | port |
-|---|---|---|---|---|---|
-| production | https://genius.kelelecollective.org | `main` | `kelele-genius` | `/root/kelele_web_next` | 8032 |
-| staging | https://genius-staging.fikia.app | `develop` | `kelele-genius-staging` | `/root/kelele_web_next_staging` | 8035 |
-| local | http://localhost:3000 | any | `kelele-genius-staging` | n/a | 3000 |
+| | URL | branch | Firebase project | Sanity dataset | server directory | port |
+|---|---|---|---|---|---|---|
+| production | https://genius.kelelecollective.org | `main` | `kelele-genius` | `production` | `/root/kelele_web_next` | 8032 |
+| staging | https://genius-staging.fikia.app | `develop` | `kelele-genius-staging` | `staging` | `/root/kelele_web_next_staging` | 8035 |
+| local | http://localhost:3000 | any | `kelele-genius-staging` | `staging` | n/a | 3000 |
 
 Both run on the shared Contabo host (`62.169.31.146`), bound to loopback and
 reverse-proxied by the shared nginx. Neither container is reachable from the
@@ -90,3 +90,96 @@ npx firebase-tools deploy --only firestore:rules,firestore:indexes,storage --pro
 ```
 
 Always deploy to staging and verify before deploying to prod.
+
+## Content (CMS)
+
+Blog posts, the About page copy, FAQ entries and team members are edited in
+Sanity, not in code. The studio is embedded in this app at `/studio`:
+https://genius.kelelecollective.org/studio in production and
+https://genius-staging.fikia.app/studio in staging (staging also sits behind
+the HTTP basic auth described above, so an editor needs both that password
+and a Sanity login to reach it there).
+
+Editors sign in with their own Sanity account. That login has nothing to do
+with Firebase Auth and nothing to do with the staging basic-auth password;
+the three are separate gates that happen to sit in front of the same app.
+Publishing a change in the studio updates the live site within seconds, with
+no deploy and no developer involved.
+
+The Sanity project id is `4gcqv0s2`. It is not a secret: it is inlined into
+the client bundle and appears in every API request the browser makes, so
+treating it as one would be theater. Each environment reads its own dataset,
+matching the Firebase split (see the Environments table above): production
+reads the `production` dataset, staging and local development both read
+`staging`.
+
+Legal pages, `/terms` and `/privacy`, are deliberately not in the CMS. They
+stay in code and a developer changes them through the normal review process.
+They change rarely, the diff is reviewable, and git gives a defensible record
+of exactly what was published when, which a CMS edit does not.
+
+### CORS origins
+
+This is the failure mode that is invisible until it bites: the studio talks
+to the Sanity API from whatever origin it is loaded on, and Sanity refuses
+any origin that is not registered against the project. An origin that is not
+registered shows the studio as "This Studio isn't connected to your project
+yet" with no other clue. Currently registered:
+
+- https://genius.kelelecollective.org
+- https://genius-staging.fikia.app
+- http://localhost:3000
+- http://localhost:3004
+
+A new origin, a preview deploy or a different local port, has to be added at
+https://www.sanity.io/manage/project/4gcqv0s2/api/cors before the studio will
+load there.
+
+### How publishing reaches the live site
+
+`/about`, `/blog` and `/blog/[slug]` render on every request and read from
+Sanity's CDN, so a publish is visible the next time someone loads the page.
+Measured latency from publish to visible change was 1 to 2 seconds on
+staging and about 5 seconds on production.
+
+This wasn't the first design. ISR with tagged revalidation was tried first
+and did not invalidate reliably in this standalone deployment, so the
+affected pages were made dynamic instead and the fetch itself was changed to
+skip caching. The tradeoff is a Sanity CDN request on every page view of
+those routes, which is comfortably inside the free plan's 1M CDN requests a
+month at this site's traffic.
+
+A Sanity webhook, configured per dataset in the Sanity console, still calls
+`/api/revalidate` on each environment and revalidates the relevant cache
+tags. It's kept as belt and braces in case caching is reintroduced later, but
+it is not what makes publishing visible today; that's the per-request fetch
+above. The webhooks are not tracked in git, so if content ever stops
+updating, check the webhook configuration in the Sanity console first,
+alongside `docker logs <container> | grep '\[revalidate\]'` on the relevant
+server.
+
+### Content migration
+
+Existing copy was ported into Sanity with a one-off script, kept here for
+reference if a dataset ever needs to be reseeded:
+
+```bash
+NEXT_PUBLIC_SANITY_PROJECT_ID=4gcqv0s2 SANITY_WRITE_TOKEN=<editor token> node scripts/migrate-content.mjs --dataset <staging|production>
+```
+
+The write token is passed inline on the command line and is never stored in
+any `.env` file.
+
+### Free plan limits, accepted deliberately
+
+- **Datasets are public.** Anyone who reads the project id, which is public
+  by necessity, can query the dataset directly. Published content is public
+  anyway, but this also means unpublished drafts are publicly readable.
+- **Only Administrator and Viewer roles exist.** Viewer cannot edit, so every
+  editor has to be an Administrator, which also lets them change schemas and
+  invite other users.
+
+Move to the Growth plan when either of those stops being acceptable: when a
+draft must genuinely stay confidential before publication, or when someone
+needs edit access without administrative rights. Upgrading requires no
+migration.

@@ -19,3 +19,25 @@ Never repoint it at `kelele-genius`.
 The host runs more than thirty unrelated sites behind one nginx and one Docker
 daemon. Reload nginx, never restart it. Never prune Docker volumes or networks
 there.
+
+# Content (CMS)
+
+The studio lives at `/studio` and must stay excluded from the matcher in
+`src/proxy.ts`. Without that exclusion the coming-soon gate redirects editors
+to `/coming-soon` and they cannot reach the CMS at all.
+
+`/api/revalidate` is exempt from basic auth in the staging nginx vhost on
+purpose. The route verifies the webhook signature itself, so it doesn't need
+the basic auth layer in front of it.
+
+The content routes (`/about`, `/blog`, `/blog/[slug]`) render per request on
+purpose. Do not add caching back to `src/sanity/lib/fetch.ts` or make those
+routes static without re-verifying end to end that a publish still reaches
+the live page: tag invalidation does not work in this deployment.
+
+A Sanity fetch failure during `next build` fails the build deliberately. Do
+not "fix" that by catching it: swallowing it bakes an error page into static
+HTML that survives every redeploy.
+
+Local development reads the `staging` Sanity dataset. Never repoint it at
+`production`.
