@@ -143,11 +143,24 @@ Measured latency from publish to visible change was 1 to 2 seconds on
 staging and about 5 seconds on production.
 
 This wasn't the first design. ISR with tagged revalidation was tried first
-and did not invalidate reliably in this standalone deployment, so the
-affected pages were made dynamic instead and the fetch itself was changed to
-skip caching. The tradeoff is a Sanity CDN request on every page view of
-those routes, which is comfortably inside the free plan's 1M CDN requests a
-month at this site's traffic.
+and appeared not to invalidate reliably in this standalone deployment. That
+diagnosis was wrong: a later check ran the real `.next/standalone/server.js`
+with `NEXT_PRIVATE_DEBUG_CACHE=1` and confirmed both `revalidateTag` and
+`revalidatePath` correctly expired the entry and re-rendered the page, and
+that the build does emit the Sanity tag on the page's cache entry. The actual
+cause was a race with Sanity's CDN: the published fetch used `useCdn: true`,
+which reads from `apicdn.sanity.io` and is eventually consistent. The webhook
+fired within a second of publishing, the tag expired, the re-render's fetch
+hit the CDN before it had caught up, and the still-stale value got cached
+again for a full hour. So the affected pages were made dynamic instead and
+the fetch itself was changed to skip caching, which sidesteps the race
+entirely. The tradeoff is a Sanity CDN request on every page view of those
+routes, which is comfortably inside the free plan's 1M CDN requests a month
+at this site's traffic.
+
+Restoring caching is possible but means fixing the CDN race first, not
+re-adding tag invalidation, which was never broken: for example `useCdn:
+false` on the published path, or `cacheMode: 'noStale'`.
 
 A Sanity webhook, configured per dataset in the Sanity console, still calls
 `/api/revalidate` on each environment and revalidates the relevant cache
@@ -157,6 +170,12 @@ above. The webhooks are not tracked in git, so if content ever stops
 updating, check the webhook configuration in the Sanity console first,
 alongside `docker logs <container> | grep '\[revalidate\]'` on the relevant
 server.
+
+Staging and production share one Sanity project, distinguished only by the
+`SANITY_REVALIDATE_SECRET` each webhook signs with. The two secrets must be
+set to different values: this is inert today because the routes are
+uncached, but the moment caching comes back, a staging publish signed with
+production's secret would revalidate production's cache.
 
 ### Content migration
 

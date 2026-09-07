@@ -8,14 +8,19 @@ import { TAG_POSTS } from "@/sanity/lib/tags";
 import type { Post } from "@/types/content";
 
 // See the About page for why this is force-dynamic rather than prerendered:
-// ISR invalidation on publish did not work in this deployment, so each post
-// reads Sanity's CDN fresh on every request instead.
+// reading Sanity's CDN fresh on every request is what makes a publish show
+// up on the very next load.
 export const dynamic = "force-dynamic";
 
 // In this Next version route params arrive as a Promise and must be awaited.
 type Props = { params: Promise<{ slug: string }> };
 
-async function getPost(slug: string) {
+// undefined means the fetch threw and nothing is known about this slug; null
+// means Sanity was reached and genuinely has no post at that slug. Collapsing
+// those into one 404 turns a Sanity outage into a real post reading as
+// deleted, which also invites a search engine to de-index it. See the About
+// and blog index pages for the same distinction.
+async function getPost(slug: string): Promise<Post | null | undefined> {
   try {
     return await sanityFetch<Post | null>({
       query: POST_QUERY,
@@ -23,16 +28,15 @@ async function getPost(slug: string) {
       tags: [TAG_POSTS],
     });
   } catch (error) {
-    // A missing or unreachable dataset must read as "not found", not crash
-    // this public page. Loud in the server log, quiet on screen.
     console.error(`Failed to fetch post "${slug}" from Sanity:`, error);
-    return null;
+    return undefined;
   }
 }
 
 export async function generateMetadata({ params }: Props) {
   const { slug } = await params;
   const post = await getPost(slug);
+  if (post === undefined) return { title: "Kelele Collective" };
   if (!post) return { title: "Not found | Kelele Collective" };
   return {
     title: `${post.title} | Kelele Collective`,
@@ -43,6 +47,17 @@ export async function generateMetadata({ params }: Props) {
 export default async function PostPage({ params }: Props) {
   const { slug } = await params;
   const post = await getPost(slug);
+
+  if (post === undefined) {
+    return (
+      <div className="mx-auto max-w-[720px] px-6 py-16">
+        <p className="text-kelele-gray-mid leading-relaxed">
+          This page is temporarily unavailable. Please check back soon.
+        </p>
+      </div>
+    );
+  }
+
   if (!post) notFound();
 
   const published = post.publishedAt

@@ -60,13 +60,16 @@ export async function sanityFetch<T>({
   // ("Caching (Previous Model)": fetch is not cached by default, and
   // "force-cache" is what opts a request in, so this states the default
   // outright instead of relying on it). This replaced a `next.revalidate`
-  // fetch cache after end-to-end testing against the deployed standalone
-  // server showed revalidateTag and revalidatePath both leaving stale data
-  // in the fetch cache after a publish webhook, even though the surrounding
-  // page had already been made dynamic. useCdn stays true because it's Sanity's
-  // CDN we're reading fresh, not its API, so a request on every page load is
-  // still cheap. tags stay attached in case a route is ever made cacheable
-  // again, but /api/revalidate's revalidateTag call is otherwise a no-op here.
+  // fetch cache: tag invalidation itself was confirmed working end to end
+  // against the deployed standalone server, but useCdn's read from
+  // apicdn.sanity.io is eventually consistent, so a re-render triggered
+  // right after the publish webhook could refetch a still-stale value and
+  // cache it for the full lifetime (see README's "How publishing reaches the
+  // live site"). Reading per request instead of caching sidesteps that race.
+  // useCdn stays true because a request on every page load is still cheap
+  // against Sanity's CDN quota; tags stay attached in case a route is ever
+  // made cacheable again, but /api/revalidate's revalidateTag call is
+  // otherwise a no-op here.
   return client.fetch<T>(query, params, {
     perspective: "published",
     useCdn: true,

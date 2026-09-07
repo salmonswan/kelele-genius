@@ -60,7 +60,7 @@ const components: PortableTextComponents = {
       if (!value?.asset) return null;
       return (
         <Image
-          src={urlForImage(value).width(1440).url()}
+          src={urlForImage(value).width(1440).height(810).url()}
           alt={value.alt ?? ""}
           width={1440}
           height={810}
