@@ -1,12 +1,9 @@
-"use client";
-
-import { useState } from "react";
-import Image from "next/image";
 import { BookmarkButton } from "@/components/bookmark-button";
 import { OwnerActions } from "@/components/profile/owner-actions";
 import { resolveAssetUrl } from "@/lib/assets";
 import { statusLabel, type PublicCreator } from "@/types/creator";
 import { CoverSlideshow } from "./cover-slideshow";
+import { ProfileAvatar } from "./profile-avatar";
 import { ProfileSkillChip } from "./skill-chip";
 import { LinkUpCard } from "./link-up-card";
 import { ClientsCard } from "./clients-card";
@@ -36,7 +33,15 @@ export function ProfileContent({ creator }: ProfileContentProps) {
         )}
 
         <div className="flex items-start gap-4">
-          <ProfilePhoto creator={creator} />
+          <ProfileAvatar
+            src={
+              creator.profilePhotoUrl
+                ? resolveAssetUrl(creator.profilePhotoUrl)
+                : null
+            }
+            alt={creator.name}
+            initials={creator.initials ?? null}
+          />
           <div className="flex-1 min-w-0 pt-1">
             <div className="flex items-center gap-2 flex-wrap">
               <h1 className="font-heading font-bold text-2xl text-kelele-dark">
@@ -91,42 +96,6 @@ export function ProfileContent({ creator }: ProfileContentProps) {
           <PortfolioGallery creator={creator} />
         </div>
       </div>
-    </div>
-  );
-}
-
-function ProfilePhoto({ creator }: { creator: PublicCreator }) {
-  const [failed, setFailed] = useState(false);
-  const resolved = resolveAssetUrl(creator.profilePhotoUrl);
-  const initials = (
-    <Image
-      src="/brand/k25-spin-pos-yello.gif"
-      alt={creator.name}
-      width={128}
-      height={128}
-      className="w-32 h-32 object-cover"
-      unoptimized
-    />
-  );
-  return (
-    <div className="w-32 h-32 rounded-full overflow-hidden bg-kelele-gray-light border-[3px] border-white shadow-[0_3px_10px_rgba(0,0,0,0.15)] shrink-0">
-      {creator.profilePhotoUrl && resolved && !failed ? (
-        <Image
-          src={resolved}
-          alt={creator.name}
-          width={128}
-          height={128}
-          className="w-full h-full object-cover"
-          unoptimized
-          onError={() => setFailed(true)}
-        />
-      ) : creator.initials ? (
-        <div className="w-full h-full flex items-center justify-center text-3xl font-heading font-bold text-kelele-pink">
-          {creator.initials}
-        </div>
-      ) : (
-        initials
-      )}
     </div>
   );
 }
