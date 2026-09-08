@@ -62,6 +62,11 @@ interface NotYetFeedback {
   notes: string;
 }
 
+// "loading"/"failed" both mean `review` still holds its unloaded default
+// rather than whatever is actually stored, so status changes must be refused
+// in both states or a save would overwrite real notes with blanks.
+type ReviewLoadState = "loading" | "ready" | "failed";
+
 function addDaysIso(days: number): string {
   const d = new Date();
   d.setDate(d.getDate() + days);
@@ -326,24 +331,33 @@ function ReviewPanel({
   // yet. After the migration runs, the subcollection always answers.
   const [review, setReview] = useState<CreatorReview>(EMPTY_REVIEW);
   const [notes, setNotes] = useState("");
+  const [reviewLoad, setReviewLoad] = useState<ReviewLoadState>("loading");
   const [checks, setChecks] = useState<Set<number>>(new Set());
   const [saving, setSaving] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
     (async () => {
+      // Reset on every run, not just on mount: if this component instance is
+      // ever reused for a different creator, a stale "ready" from the
+      // previous one would let a save through before this creator's real
+      // notes arrive.
+      setReviewLoad("loading");
       try {
         const stored = await fetchCreatorReview(creator.id);
         const resolved = stored ?? reviewFromCreator({ ...creator });
         if (cancelled) return;
         setReview(resolved);
         setNotes(resolved.reviewNotes);
+        setReviewLoad("ready");
       } catch (err) {
+        if (cancelled) return;
         // Loud on purpose: silently showing an empty note box would invite a
         // reviewer to overwrite notes they simply could not see.
         // eslint-disable-next-line no-console
         console.error("failed to load review notes", err);
         toast.error("Could not load review notes for this creator");
+        setReviewLoad("failed");
       }
     })();
     return () => {
@@ -357,6 +371,20 @@ function ReviewPanel({
   }, [creator.id]);
 
   async function setStatus(status: CreatorStatus, opts: { publish?: boolean } = {}) {
+    if (reviewLoad === "loading") {
+      // Refuse rather than no-op silently: notes have not arrived yet, so
+      // `review`/`notes` still hold their empty defaults, and saving now
+      // would overwrite whatever is actually stored with those defaults.
+      toast.error(
+        "Review notes are still loading. Wait a moment, then try again.",
+      );
+      return;
+    }
+    if (reviewLoad === "failed") {
+      // The load effect already surfaced why (toast + console.error); a
+      // second toast here would just repeat it, so refuse without one.
+      return;
+    }
     setSaving(status);
     try {
       const now = new Date().toISOString().slice(0, 10);
@@ -539,6 +567,7 @@ function ReviewPanel({
             <ActionButton
               onClick={() => setStatus("verified", { publish: true })}
               busy={saving === "verified"}
+              disabled={reviewLoad !== "ready"}
               tone="green"
               icon={<Check size={15} />}
               label="Verify & publish"
@@ -546,6 +575,7 @@ function ReviewPanel({
             <ActionButton
               onClick={() => setStatus("verifiedEmerging", { publish: true })}
               busy={saving === "verifiedEmerging"}
+              disabled={reviewLoad !== "ready"}
               tone="teal"
               icon={<TrendingUp size={15} />}
               label="Emerging & publish"
@@ -553,6 +583,7 @@ function ReviewPanel({
             <ActionButton
               onClick={() => setStatus("notYet", { publish: false })}
               busy={saving === "notYet"}
+              disabled={reviewLoad !== "ready"}
               tone="orange"
               icon={<PauseCircle size={15} />}
               label="Not Yet"
@@ -560,6 +591,7 @@ function ReviewPanel({
             <ActionButton
               onClick={() => setStatus("rejected", { publish: false })}
               busy={saving === "rejected"}
+              disabled={reviewLoad !== "ready"}
               tone="red"
               icon={<XCircle size={15} />}
               label="Reject"
@@ -590,12 +622,14 @@ function ReviewPanel({
 function ActionButton({
   onClick,
   busy,
+  disabled,
   tone,
   icon,
   label,
 }: {
   onClick: () => void;
   busy: boolean;
+  disabled?: boolean;
   tone: "green" | "teal" | "orange" | "red";
   icon: React.ReactNode;
   label: string;
@@ -610,7 +644,7 @@ function ActionButton({
     <button
       type="button"
       onClick={onClick}
-      disabled={busy}
+      disabled={busy || disabled}
       className={`${toneClasses} inline-flex items-center justify-center gap-1.5 py-2.5 rounded-[10px] text-white text-[13px] font-semibold disabled:opacity-60`}
     >
       {busy ? <Loader2 size={15} className="animate-spin" /> : icon}
