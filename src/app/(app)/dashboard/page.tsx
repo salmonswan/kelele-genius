@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Bookmark, Compass, Pencil, Sparkles } from "lucide-react";
@@ -13,7 +13,16 @@ import {
   levelLabel,
   priceLabel,
 } from "@/types/creator";
+import {
+  fetchCreatorReview,
+  type CreatorReview,
+} from "@/lib/firestore/creator-review";
 import { resolveAssetUrl } from "@/lib/assets";
+
+// "loading"/"failed" both mean `review` cannot be trusted as "no notes
+// exist" yet, so the card must stay hidden (loading) or say so (failed)
+// rather than rendering as if nothing was written.
+type ReviewLoadState = "loading" | "ready" | "failed";
 
 export default function DashboardPage() {
   const user = useCurrentUser();
@@ -66,6 +75,36 @@ function CreativeDashboardBody({ uid }: { uid: string }) {
   // The owner query, not the public one: an applicant who is still pending
   // has no public record and must still see their own application here.
   const { creator: myProfile, isLoading } = useMyCreator(uid);
+
+  const [review, setReview] = useState<CreatorReview | null>(null);
+  const [reviewLoad, setReviewLoad] = useState<ReviewLoadState>("loading");
+
+  useEffect(() => {
+    if (!myProfile) return;
+    let cancelled = false;
+    setReviewLoad("loading");
+    (async () => {
+      try {
+        const stored = await fetchCreatorReview(myProfile.id);
+        if (cancelled) return;
+        setReview(stored);
+        setReviewLoad("ready");
+      } catch (err) {
+        if (cancelled) return;
+        // Loud on purpose: a rejected applicant seeing an empty card cannot
+        // tell "no feedback was written" from "we failed to fetch it".
+        // eslint-disable-next-line no-console
+        console.error("failed to load review notes", err);
+        setReviewLoad("failed");
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // Keyed on the id, not the creator object, so a realtime update to
+    // myProfile that leaves the id unchanged does not refetch needlessly.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [myProfile?.id]);
 
   if (isLoading && !myProfile) {
     return (
@@ -137,21 +176,34 @@ function CreativeDashboardBody({ uid }: { uid: string }) {
           </Link>
         </div>
 
-        {myProfile.reviewNotes && (
+        {reviewLoad === "failed" ? (
           <div className="mt-5 p-3.5 rounded-[10px] bg-kelele-pink-glow">
             <div className="text-[11px] font-semibold uppercase tracking-widest text-kelele-pink">
               Reviewer notes
             </div>
             <p className="mt-1 text-sm text-kelele-pink-dark leading-relaxed">
-              {myProfile.reviewNotes}
+              Your feedback could not be loaded. Please refresh the page to
+              try again.
             </p>
-            {myProfile.reviewedBy && (
-              <p className="mt-1.5 text-[12px] text-kelele-pink-dark/70">
-                — {myProfile.reviewedBy}
-                {myProfile.reviewedAt && ` · ${myProfile.reviewedAt}`}
-              </p>
-            )}
           </div>
+        ) : (
+          reviewLoad === "ready" &&
+          review?.reviewNotes && (
+            <div className="mt-5 p-3.5 rounded-[10px] bg-kelele-pink-glow">
+              <div className="text-[11px] font-semibold uppercase tracking-widest text-kelele-pink">
+                Reviewer notes
+              </div>
+              <p className="mt-1 text-sm text-kelele-pink-dark leading-relaxed">
+                {review.reviewNotes}
+              </p>
+              {review.reviewedBy && (
+                <p className="mt-1.5 text-[12px] text-kelele-pink-dark/70">
+                  — {review.reviewedBy}
+                  {review.reviewedAt && ` · ${review.reviewedAt}`}
+                </p>
+              )}
+            </div>
+          )
         )}
       </section>
 

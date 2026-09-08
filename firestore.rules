@@ -87,10 +87,17 @@ service cloud.firestore {
 
       allow delete: if isAdmin();
 
-      // Reviewer notes are internal. They live here rather than on the creator
-      // document so no read path that returns a creator can serialise them.
+      // Reviewer notes are private to the admin team and the person they are
+      // about, which is why read is wider than write. They live here rather
+      // than on the creator document so no read path that returns a creator
+      // (the public directory, the finder-facing queries) can serialise them
+      // to a stranger; only the owner and admins can reach this document.
       match /review/{doc} {
-        allow read, write: if isAdmin();
+        allow read: if isAdmin()
+          || (isSignedIn()
+              && get(/databases/$(database)/documents/creators/$(id)).data.userId is string
+              && get(/databases/$(database)/documents/creators/$(id)).data.userId == request.auth.uid);
+        allow write: if isAdmin();
       }
     }
 
