@@ -52,3 +52,17 @@ routes goes back to being prerendered.
 
 Local development reads the `staging` Sanity dataset. Never repoint it at
 `production`.
+
+# Creator data
+
+Creator reads are restricted to three readers: admins, the record's owner matched on `userId`, and records that are both `isPublic` and of status `verified` or `verifiedEmerging`. A client query against `creators` must carry `where` clauses matching one of those branches because Firestore rejects a query that could return a document the caller cannot read rather than filtering it. Adding an unconstrained `onSnapshot` back will break the directory outright, not degrade it.
+
+The three query shapes live in `src/lib/firestore/creators.ts` as `subscribeCreators` (public), `subscribeMyCreators` (owner) and `subscribeAllCreators` (admin), with hooks `useCreators`, `useMyCreator` and `useAllCreators`. Each one matches a branch of the rule. Changing one without the other breaks it.
+
+Reviewer notes live at `creators/{id}/review/current`, admin only. They are deliberately not on the creator document because every read path that returns a creator would serialize them, which is how they reached public profile HTML before. `creatorToFirestore` no longer writes them and `scripts/seed-test-users.mjs` no longer stamps them. Do not put them back on the creator document.
+
+`/profile/{id}` is gated on verified-and-public through `fetchPublicCreatorServer` and returns a real 404 otherwise, so the URL does not confirm that someone applied. Note the Admin SDK bypasses Firestore rules entirely, so this gate is the only thing protecting that page; no rule change substitutes for it.
+
+`AuthGate` must keep skipping `/profile`. When it wrapped that route, the response started streaming before `notFound()` ran, and once streaming starts the HTTP status is already sent, so every non-public profile returned 200 with 404 content. The gate looked correct in a browser and was wrong on the wire.
+
+The composite index on `creators` over `isPublic` then `status` is required by the public query. Rules and indexes are deployed explicitly with `npx firebase-tools deploy --only firestore:rules,firestore:indexes --project <staging|prod>`, never by the GitHub Actions pipeline.
