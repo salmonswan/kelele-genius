@@ -6,14 +6,15 @@ import { useAuthStore, useCurrentUser } from "@/stores/auth";
 
 // Kept in sync with proxy.ts, which already leaves /profile out of
 // PROTECTED_ROUTES: creator profiles are the public gallery, not an
-// authenticated area. Gating them here too was never just a UX nuisance for
-// a logged out visitor: a Client Component that withholds an async Server
-// Component child on its first render forces Next to stream the response,
-// and once streaming starts the HTTP status is locked to 200 even when the
-// page underneath calls notFound(). That silently turned every rejected or
-// unpublished creator's profile into a 200 response. Skipping the gate for
-// this prefix keeps admin/dashboard exactly as protected as before while
-// letting the profile route's real 404 reach the wire.
+// authenticated area. With the gate applied, the route returned 200 for
+// creators the server had already decided to reject with 404, meaning the
+// status was committed before notFound() could take effect. Once a response
+// starts streaming, the HTTP status is already sent and a later notFound()
+// cannot change it. The exact trigger for streaming on this route was not
+// pinned down, so a future maintainer should not assume this pattern applies
+// everywhere a Client Component wraps a Server Component. Skipping the gate
+// for this prefix keeps the routing consistent: proxy.ts treats /profile as
+// public, so this gate should too, while /admin and /dashboard stay protected.
 const PUBLIC_PREFIXES = ["/profile"];
 
 function isPublicPath(pathname: string): boolean {

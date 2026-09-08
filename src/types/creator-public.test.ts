@@ -12,15 +12,43 @@ describe("toPublicCreator", () => {
     });
     const pub = toPublicCreator(creator);
     const serialised = JSON.stringify(pub);
-    for (const field of [
+
+    // Object.keys catches keys present but set to undefined, which
+    // JSON.stringify would also omit. This guards against an implementation
+    // that sets reviewerFields to undefined instead of deleting them.
+    const reviewerFields = [
       "reviewNotes",
       "reviewedBy",
       "reviewedAt",
       "reapplyAfter",
-    ]) {
-      expect(serialised).not.toContain(field);
+    ];
+    for (const field of reviewerFields) {
+      expect(Object.keys(pub)).not.toContain(field);
     }
-    expect(serialised).not.toContain("Portfolio needs more variety");
+
+    // JSON.stringify check catches if reviewer values actually leak into
+    // the output, including the reviewer's note text.
+    const serialised_check = JSON.stringify(pub);
+    for (const field of reviewerFields) {
+      expect(serialised_check).not.toContain(field);
+    }
+    expect(serialised_check).not.toContain("Portfolio needs more variety");
+  });
+
+  it("deletes reviewer fields instead of setting them to undefined", () => {
+    // Demonstrate that Object.keys and JSON.stringify handle undefined
+    // differently: Object.keys lists undefined-valued keys, JSON.stringify
+    // omits them. This test proves toPublicCreator actually deletes the keys
+    // rather than just setting them to undefined.
+    const testObj = { name: "Test", reviewNotes: undefined };
+    expect(Object.keys(testObj)).toContain("reviewNotes");
+
+    const creator = creatorFromFirestore("xyz", {
+      name: "Alice",
+      reviewNotes: "Some feedback",
+    });
+    const pub = toPublicCreator(creator);
+    expect(Object.keys(pub)).not.toContain("reviewNotes");
   });
 
   it("keeps the fields the profile page renders", () => {
