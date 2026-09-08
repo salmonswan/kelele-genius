@@ -2,15 +2,27 @@ rules_version = '2';
 
 service firebase.storage {
   match /b/{bucket}/o {
-    // Public read of creator uploads
-    match /creator-applications/{allPaths=**} {
+    match /creator-applications/{uid}/{allPaths=**} {
+      // Portfolio covers and profile photos render on public profile pages
+      // for signed-out visitors, so read stays open to everyone.
       allow read: if true;
-      allow write: if request.resource.size < 6 * 1024 * 1024
-        && request.resource.contentType.matches('image/.*');
-    }
-    match /creators/{creatorId}/{allPaths=**} {
-      allow read: if true;
-      allow write: if request.resource.size < 6 * 1024 * 1024
+
+      // request.auth != null keeps anonymous callers out. There is no
+      // isSignedIn() helper here; that convenience lives in firestore.rules
+      // and storage rules do not share it.
+      //
+      // The {uid} path segment means a signed-in user can only write below
+      // their own prefix, so nobody can touch another creator's files even
+      // once authenticated.
+      //
+      // Only create is granted, never update, so an uploaded object can
+      // never be overwritten. A creator changing their photo uploads a new
+      // object at a new path instead; that is intended, and it removes
+      // defacement-by-overwrite as a possibility rather than just making it
+      // harder to pull off.
+      allow create: if request.auth != null
+        && request.auth.uid == uid
+        && request.resource.size < 6 * 1024 * 1024
         && request.resource.contentType.matches('image/.*');
     }
   }

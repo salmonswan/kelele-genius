@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { MapPin } from "lucide-react";
@@ -41,7 +42,10 @@ export function PeopleCard({ creator }: { creator: Creator }) {
           <div className="absolute left-1/2 -translate-x-1/2 -top-6">
             <div className="w-12 h-12 rounded-full bg-kelele-gray-light ring-[3px] ring-white shadow-[0_2px_8px_rgba(0,0,0,0.12)] overflow-hidden">
               {creator.profilePhotoUrl ? (
-                <ProfileImage url={creator.profilePhotoUrl} />
+                <ProfileImage
+                  url={creator.profilePhotoUrl}
+                  initials={creator.initials}
+                />
               ) : (
                 <div className="w-full h-full flex items-center justify-center text-sm font-semibold text-kelele-gray-mid">
                   {creator.initials}
@@ -116,11 +120,23 @@ function CoverImage({ url }: { url: string }) {
   );
 }
 
-function ProfileImage({ url }: { url: string }) {
+function ProfileImage({ url, initials }: { url: string; initials: string }) {
+  const [failed, setFailed] = useState(false);
   const resolved = resolveAssetUrl(url);
+
   if (!resolved) {
     return (
       <div className="w-full h-full bg-kelele-gray-light flex items-center justify-center" />
+    );
+  }
+  // A dead or expired photo URL falls back to the same initials markup the
+  // no-photo case already renders, instead of leaving next/image's broken
+  // icon on a public profile.
+  if (failed) {
+    return (
+      <div className="w-full h-full flex items-center justify-center text-sm font-semibold text-kelele-gray-mid">
+        {initials}
+      </div>
     );
   }
   return (
@@ -131,6 +147,7 @@ function ProfileImage({ url }: { url: string }) {
       height={48}
       className="w-full h-full object-cover"
       unoptimized
+      onError={() => setFailed(true)}
     />
   );
 }

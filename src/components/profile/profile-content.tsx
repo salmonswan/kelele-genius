@@ -1,3 +1,6 @@
+"use client";
+
+import { useState } from "react";
 import Image from "next/image";
 import { BookmarkButton } from "@/components/bookmark-button";
 import { OwnerActions } from "@/components/profile/owner-actions";
@@ -93,6 +96,7 @@ export function ProfileContent({ creator }: ProfileContentProps) {
 }
 
 function ProfilePhoto({ creator }: { creator: PublicCreator }) {
+  const [failed, setFailed] = useState(false);
   const resolved = resolveAssetUrl(creator.profilePhotoUrl);
   const initials = (
     <Image
@@ -106,7 +110,7 @@ function ProfilePhoto({ creator }: { creator: PublicCreator }) {
   );
   return (
     <div className="w-32 h-32 rounded-full overflow-hidden bg-kelele-gray-light border-[3px] border-white shadow-[0_3px_10px_rgba(0,0,0,0.15)] shrink-0">
-      {creator.profilePhotoUrl && resolved ? (
+      {creator.profilePhotoUrl && resolved && !failed ? (
         <Image
           src={resolved}
           alt={creator.name}
@@ -114,6 +118,7 @@ function ProfilePhoto({ creator }: { creator: PublicCreator }) {
           height={128}
           className="w-full h-full object-cover"
           unoptimized
+          onError={() => setFailed(true)}
         />
       ) : creator.initials ? (
         <div className="w-full h-full flex items-center justify-center text-3xl font-heading font-bold text-kelele-pink">
