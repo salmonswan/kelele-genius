@@ -1,7 +1,7 @@
-import type { Creator } from "@/types/creator";
+import type { PublicCreator } from "@/types/creator";
 
 interface Props {
-  creator: Creator;
+  creator: PublicCreator;
 }
 
 export function ClientsCard({ creator }: Props) {

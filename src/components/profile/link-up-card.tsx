@@ -1,10 +1,10 @@
 "use client";
 
 import { Globe, MapPin, MessageCircle, Phone, Mail } from "lucide-react";
-import type { Creator } from "@/types/creator";
+import type { PublicCreator } from "@/types/creator";
 
 interface Props {
-  creator: Creator;
+  creator: PublicCreator;
 }
 
 export function LinkUpCard({ creator }: Props) {

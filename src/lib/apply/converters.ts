@@ -1,7 +1,7 @@
 import type { ApplyForm } from "./schema";
-import type { Creator } from "@/types/creator";
+import type { PublicCreator } from "@/types/creator";
 
-export function creatorToApplyForm(c: Creator): ApplyForm {
+export function creatorToApplyForm(c: PublicCreator): ApplyForm {
   return {
     name: c.name,
     artistName: c.artistName ?? "",

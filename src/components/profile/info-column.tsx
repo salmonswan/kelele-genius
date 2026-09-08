@@ -1,8 +1,8 @@
 import { specialtyLabels } from "@/lib/constants";
-import type { Creator } from "@/types/creator";
+import type { PublicCreator } from "@/types/creator";
 
 interface Props {
-  creator: Creator;
+  creator: PublicCreator;
 }
 
 export function InfoColumn({ creator }: Props) {

@@ -5,9 +5,9 @@ import { Pencil } from "lucide-react";
 import { ApplyWizard } from "@/components/apply/wizard";
 import { creatorToApplyForm } from "@/lib/apply/converters";
 import { useCurrentUser } from "@/stores/auth";
-import type { Creator } from "@/types/creator";
+import type { PublicCreator } from "@/types/creator";
 
-export function OwnerActions({ creator }: { creator: Creator }) {
+export function OwnerActions({ creator }: { creator: PublicCreator }) {
   const user = useCurrentUser();
   const [editing, setEditing] = useState(false);
 

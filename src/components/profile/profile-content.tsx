@@ -2,7 +2,7 @@ import Image from "next/image";
 import { BookmarkButton } from "@/components/bookmark-button";
 import { OwnerActions } from "@/components/profile/owner-actions";
 import { resolveAssetUrl } from "@/lib/assets";
-import { statusLabel, type Creator } from "@/types/creator";
+import { statusLabel, type PublicCreator } from "@/types/creator";
 import { CoverSlideshow } from "./cover-slideshow";
 import { ProfileSkillChip } from "./skill-chip";
 import { LinkUpCard } from "./link-up-card";
@@ -11,7 +11,7 @@ import { InfoColumn } from "./info-column";
 import { PortfolioGallery } from "./portfolio-gallery";
 
 interface ProfileContentProps {
-  creator: Creator;
+  creator: PublicCreator;
   variant?: "page" | "modal";
 }
 
@@ -92,7 +92,7 @@ export function ProfileContent({ creator }: ProfileContentProps) {
   );
 }
 
-function ProfilePhoto({ creator }: { creator: Creator }) {
+function ProfilePhoto({ creator }: { creator: PublicCreator }) {
   const resolved = resolveAssetUrl(creator.profilePhotoUrl);
   const initials = (
     <Image

@@ -91,6 +91,27 @@ export interface Creator {
   reapplyAfter: string;
 }
 
+const REVIEW_FIELDS = [
+  "reviewNotes",
+  "reviewedBy",
+  "reviewedAt",
+  "reapplyAfter",
+] as const;
+
+export type PublicCreator = Omit<Creator, (typeof REVIEW_FIELDS)[number]>;
+
+/**
+ * The only shape a creator may take when it crosses into a client component.
+ * The reviewer fields moved to an admin only subcollection, so in normal
+ * operation there is nothing to strip; this stays as the explicit boundary and
+ * as insurance against a document written before that migration.
+ */
+export function toPublicCreator(creator: Creator): PublicCreator {
+  const copy: Record<string, unknown> = { ...creator };
+  for (const field of REVIEW_FIELDS) delete copy[field];
+  return copy as unknown as PublicCreator;
+}
+
 export function experienceToLevel(years: number): number {
   if (years <= 2) return 1;
   if (years <= 5) return 2;

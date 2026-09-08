@@ -4,10 +4,10 @@ import {
   DEFAULT_COVER_GRADIENTS,
   gradientCss,
 } from "@/lib/constants";
-import type { Creator, PortfolioItem } from "@/types/creator";
+import type { PublicCreator, PortfolioItem } from "@/types/creator";
 
 interface Props {
-  creator: Creator;
+  creator: PublicCreator;
 }
 
 export function PortfolioGallery({ creator }: Props) {
