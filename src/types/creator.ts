@@ -329,9 +329,11 @@ export function creatorToFirestore(c: Omit<Creator, "id">) {
     linkedin: c.linkedin,
     website: c.website,
     portfolioOther: c.portfolioOther,
-    reviewNotes: c.reviewNotes,
-    reviewedBy: c.reviewedBy,
-    reviewedAt: c.reviewedAt,
-    reapplyAfter: c.reapplyAfter,
+    // reviewNotes/reviewedBy/reviewedAt/reapplyAfter are intentionally absent:
+    // they live at creators/{id}/review/current now. This function is on the
+    // creator's own write path (a creator can update their own document), so
+    // emitting them here would let a creator overwrite the admin-only note
+    // the console displays about them, and would also undo the migration by
+    // repopulating fields it removed.
   };
 }

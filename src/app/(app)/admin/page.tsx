@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -23,6 +23,13 @@ import { useAuthStore, useCurrentUser } from "@/stores/auth";
 import { useAllCreators } from "@/hooks/use-creators";
 import { StatusBadge } from "@/components/status-badge";
 import { updateCreator, togglePublic } from "@/lib/firestore/creators";
+import {
+  EMPTY_REVIEW,
+  fetchCreatorReview,
+  reviewFromCreator,
+  saveCreatorReview,
+  type CreatorReview,
+} from "@/lib/firestore/creator-review";
 import type { Creator, CreatorStatus } from "@/types/creator";
 
 type Filter =
@@ -315,26 +322,70 @@ function ReviewPanel({
   onDone: () => void;
   onNotYet: (feedback: NotYetFeedback) => void;
 }) {
-  const [notes, setNotes] = useState(creator.reviewNotes);
+  // Falls back to the creator document for records the migration has not moved
+  // yet. After the migration runs, the subcollection always answers.
+  const [review, setReview] = useState<CreatorReview>(EMPTY_REVIEW);
+  const [notes, setNotes] = useState("");
   const [checks, setChecks] = useState<Set<number>>(new Set());
   const [saving, setSaving] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const stored = await fetchCreatorReview(creator.id);
+        const resolved = stored ?? reviewFromCreator({ ...creator });
+        if (cancelled) return;
+        setReview(resolved);
+        setNotes(resolved.reviewNotes);
+      } catch (err) {
+        // Loud on purpose: silently showing an empty note box would invite a
+        // reviewer to overwrite notes they simply could not see.
+        // eslint-disable-next-line no-console
+        console.error("failed to load review notes", err);
+        toast.error("Could not load review notes for this creator");
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // Keyed on the id, not the creator object: mapSnapshot rebuilds `creator`
+    // on every realtime update (including the one this panel's own status
+    // write causes), and an object-identity dependency would refire this,
+    // wiping out notes the admin is mid-typing.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [creator.id]);
 
   async function setStatus(status: CreatorStatus, opts: { publish?: boolean } = {}) {
     setSaving(status);
     try {
       const now = new Date().toISOString().slice(0, 10);
       const trimmedNotes = notes.trim();
-      const patch: Record<string, unknown> = {
-        status,
+
+      const patch: Record<string, unknown> = { status };
+      if (opts.publish !== undefined) patch.isPublic = opts.publish;
+
+      // Soft reject → reapply in 30 days; hard reject → 90 days.
+      const reapplyAfter =
+        status === "notYet"
+          ? addDaysIso(30)
+          : status === "rejected"
+            ? addDaysIso(90)
+            : review.reapplyAfter;
+
+      const nextReview: CreatorReview = {
         reviewNotes: trimmedNotes,
         reviewedBy: reviewerName,
         reviewedAt: now,
+        reapplyAfter,
       };
-      if (opts.publish !== undefined) patch.isPublic = opts.publish;
-      // Soft reject → reapply in 30 days; hard reject → 90 days.
-      if (status === "notYet") patch.reapplyAfter = addDaysIso(30);
-      if (status === "rejected") patch.reapplyAfter = addDaysIso(90);
+
+      // The creator document carries no reviewer fields any more. Write the
+      // subcollection first: if the status update then fails, the notes are
+      // still saved rather than lost.
+      await saveCreatorReview(creator.id, nextReview);
       await updateCreator(creator.id, patch);
+      setReview(nextReview);
       toast.success(`Marked ${creator.name} as ${status}`);
       if (status === "notYet") {
         onNotYet({
@@ -384,9 +435,9 @@ function ReviewPanel({
             {creator.phone && <> · {creator.phone}</>}
             {creator.companyName && <> · {creator.companyName}</>}
           </div>
-          {creator.reapplyAfter && (
+          {review.reapplyAfter && (
             <div className="mt-1 text-[13px] font-semibold text-kelele-orange">
-              Reapply after: {creator.reapplyAfter}
+              Reapply after: {review.reapplyAfter}
             </div>
           )}
 
