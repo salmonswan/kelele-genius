@@ -2,8 +2,9 @@
 
 import { useState } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { CheckCircle2, Info, Loader2, X } from "lucide-react";
+import { CheckCircle2, Info, LogIn, Loader2, X } from "lucide-react";
 import { toast } from "sonner";
 import {
   canProceed,
@@ -13,11 +14,7 @@ import {
   TOTAL_STEPS,
   type ApplyForm,
 } from "@/lib/apply/schema";
-import {
-  addCreator,
-  fetchCreator,
-  upsertCreator,
-} from "@/lib/firestore/creators";
+import { addCreator, upsertCreator } from "@/lib/firestore/creators";
 import { uploadImage } from "@/lib/firebase/storage";
 import { buildInitials } from "@/types/user";
 import {
@@ -27,7 +24,7 @@ import {
   type PortfolioItem,
   type SkillEntry,
 } from "@/types/creator";
-import { useCurrentUser } from "@/stores/auth";
+import { useAuthStore, useCurrentUser } from "@/stores/auth";
 import { StepAbout } from "./step-about";
 import { StepSkills } from "./step-skills";
 import { StepSpecialties } from "./step-specialties";
@@ -51,11 +48,14 @@ export function ApplyWizard({
 }: ApplyWizardProps = {}) {
   const router = useRouter();
   const user = useCurrentUser();
+  const authLoading = useAuthStore((s) => s.loading);
   const editMode = !!editCreatorId;
   const [form, setForm] = useState<ApplyForm>(initialForm ?? emptyForm);
   const [step, setStep] = useState(0);
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+
+  const isSignedIn = !!user && !user.isGuest;
 
   function set(patch: Partial<ApplyForm>) {
     setForm((prev) => ({ ...prev, ...patch }));
@@ -67,14 +67,19 @@ export function ApplyWizard({
   async function handleSubmit() {
     setSubmitting(true);
     try {
-      // The wizard has no photo field. On an edit, the payload must carry
-      // whatever photo the record already has rather than blanking it; a
-      // new application has nothing to preserve yet.
-      let profilePhotoUrl = "";
-      if (editMode && editCreatorId) {
-        const existing = await fetchCreator(editCreatorId);
-        profilePhotoUrl = existing?.profilePhotoUrl ?? "";
-      }
+      // The storage path is keyed by the uploader's own auth uid (the rule
+      // checks request.auth.uid against the path, not against who owns the
+      // creator record), so an admin editing someone else's profile still
+      // uploads under their own uid.
+      const uid = user && !user.isGuest ? user.uid : "";
+
+      // photoFile is the newly cropped blob awaiting upload; photoUrl is
+      // whatever the record already has (set when editing). Only fall back
+      // to photoUrl when there is nothing new to upload, so an edit never
+      // silently blanks an existing photo.
+      const profilePhotoUrl = form.photoFile
+        ? await uploadImage(form.photoFile, uid)
+        : (form.photoUrl ?? "");
 
       const completeSamples = form.samples.filter(
         (s) => s.title.trim().length > 0 && (s.file || s.uploadedUrl),
@@ -85,7 +90,7 @@ export function ApplyWizard({
         const s = completeSamples[i];
         let url = s.uploadedUrl ?? "";
         if (s.file) {
-          url = await uploadImage(s.file, "creator-applications");
+          url = await uploadImage(s.file, uid);
         }
         portfolio.push({
           id: `sample_${i}`,
@@ -164,8 +169,7 @@ export function ApplyWizard({
       if (editMode && editCreatorId) {
         await upsertCreator(editCreatorId, creatorData);
       } else {
-        const ownerUid = user && !user.isGuest ? user.uid : "";
-        await addCreator(ownerUid, creatorData);
+        await addCreator(uid, creatorData);
       }
       setSubmitted(true);
       onSuccess?.();
@@ -176,6 +180,14 @@ export function ApplyWizard({
       setSubmitting(false);
     }
   }
+
+  // /apply sits outside the (app) route group and has no AuthGate.
+  // Creating a creator record needs a real Firebase account (the Firestore
+  // create rule checks isSignedIn()), so the wizard itself must refuse to
+  // render for a guest or signed-out visitor rather than let them fill in
+  // every step and only find out at submit time.
+  if (authLoading) return <AuthLoadingScreen />;
+  if (!isSignedIn) return <SignInRequired onClose={onClose} />;
 
   if (submitted)
     return (
@@ -319,6 +331,73 @@ function StepIndicator({
           );
         })}
       </div>
+    </div>
+  );
+}
+
+// Mirrors AuthGate's own loading spinner so a signed-in user does not see
+// the sign-in prompt flash before their auth state finishes resolving.
+function AuthLoadingScreen() {
+  return (
+    <div className="min-h-screen flex items-center justify-center bg-white">
+      <div className="h-8 w-8 border-2 border-kelele-pink border-t-transparent rounded-full animate-spin" />
+    </div>
+  );
+}
+
+function SignInRequired({ onClose }: { onClose?: () => void }) {
+  const router = useRouter();
+  return (
+    <div className="min-h-screen bg-kelele-gray-light flex flex-col">
+      <header className="bg-white border-b border-kelele-gray-border">
+        <div className="mx-auto max-w-[720px] flex items-center gap-3 px-6 h-14">
+          <button
+            type="button"
+            onClick={() => (onClose ? onClose() : router.push("/login"))}
+            className="p-2 -ml-2 rounded-md text-kelele-gray-mid hover:bg-kelele-gray-light"
+            aria-label="Close"
+          >
+            <X size={20} />
+          </button>
+          <Image
+            src="/brand/k-empower-pos.png"
+            alt="Kelele"
+            width={100}
+            height={40}
+            className="h-10 w-auto object-contain"
+          />
+        </div>
+      </header>
+
+      <main className="flex-1 flex items-center justify-center px-6">
+        <div className="w-full max-w-[480px] bg-white rounded-3xl p-8 flex flex-col items-center text-center">
+          <div className="w-16 h-16 rounded-2xl bg-kelele-pink-glow flex items-center justify-center">
+            <LogIn size={28} className="text-kelele-pink" />
+          </div>
+          <h1 className="mt-6 font-heading font-bold text-2xl text-kelele-dark">
+            Sign in to apply
+          </h1>
+          <p className="mt-3 text-sm text-kelele-gray-mid leading-relaxed">
+            Creating a creator profile needs an account, so you can track
+            your application and come back to edit it later.
+          </p>
+          <Link
+            href="/login"
+            className="mt-7 w-full py-3.5 rounded-[10px] bg-kelele-pink text-white font-semibold text-sm text-center hover:bg-kelele-pink-dark"
+          >
+            Sign In
+          </Link>
+          <div className="mt-4 flex items-center justify-center gap-1 text-[13px] text-kelele-gray-mid">
+            <span>No account?</span>
+            <Link
+              href="/signup"
+              className="text-kelele-pink font-semibold hover:underline"
+            >
+              Sign up
+            </Link>
+          </div>
+        </div>
+      </main>
     </div>
   );
 }
