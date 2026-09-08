@@ -48,8 +48,25 @@ service cloud.firestore {
         || (resource.data.isPublic == true
             && resource.data.status in ['verified', 'verifiedEmerging']);
 
+      // A creator may apply for themselves, but the application wizard only
+      // ever writes status: 'pending' and isPublic: false (src/types/creator.ts,
+      // creatorToFirestore). Verifying, publishing, or attaching a reviewer
+      // note is an admin action, so a non-admin create is confined to that
+      // same pending, unpublished shape. The four reviewer fields belong to
+      // creators/{id}/review/current now (admin only); blocking them here too
+      // stops a creator from writing one directly onto the document they are
+      // creating, which would both re-expose it to the public read branch
+      // above and undo that migration.
       allow create: if isAdmin()
-        || (isSignedIn() && request.resource.data.userId == request.auth.uid);
+        || (isSignedIn()
+            && request.resource.data.userId == request.auth.uid
+            && request.resource.data.status == 'pending'
+            && request.resource.data.isPublic == false
+            && !('isVerified' in request.resource.data.keys())
+            && !('reviewNotes' in request.resource.data.keys())
+            && !('reviewedBy' in request.resource.data.keys())
+            && !('reviewedAt' in request.resource.data.keys())
+            && !('reapplyAfter' in request.resource.data.keys()));
 
       allow update: if isAdmin()
         || (isSignedIn()
