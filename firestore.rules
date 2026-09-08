@@ -32,11 +32,21 @@ service cloud.firestore {
     }
 
     // ── creators/{id} ──────────────────────────────────────────
-    // Public directory — anyone can read (supports guest mode).
+    // Three readers: admins (any record), the owner (their own record,
+    // matched by userId), and the public (verified and isPublic records only).
     // Owner (matched by userId field) can create/update own profile.
     // Only admins can verify, publish, or change status.
     match /creators/{id} {
-      allow read: if true;
+      // Three readers, matching the three query shapes in
+      // src/lib/firestore/creators.ts. Firestore rejects any query that could
+      // return a document the caller cannot read, so a query that does not
+      // match one of these branches fails outright rather than filtering.
+      allow read: if isAdmin()
+        || (isSignedIn()
+            && resource.data.userId is string
+            && resource.data.userId == request.auth.uid)
+        || (resource.data.isPublic == true
+            && resource.data.status in ['verified', 'verifiedEmerging']);
 
       allow create: if isAdmin()
         || (isSignedIn() && request.resource.data.userId == request.auth.uid);
@@ -47,7 +57,16 @@ service cloud.firestore {
             && request.resource.data.userId == resource.data.userId
             && !('isVerified' in request.resource.data.diff(resource.data).affectedKeys())
             && !('isPublic' in request.resource.data.diff(resource.data).affectedKeys())
-            && !('status' in request.resource.data.diff(resource.data).affectedKeys()));
+            && !('status' in request.resource.data.diff(resource.data).affectedKeys())
+            // These four now live in creators/{id}/review/current (admin only,
+            // Task 4's migration). Blocking them here too stops an owner from
+            // writing a reviewer note directly onto their own record, which
+            // would both re-expose it to the public read branch above and
+            // undo the migration.
+            && !('reviewNotes' in request.resource.data.diff(resource.data).affectedKeys())
+            && !('reviewedBy' in request.resource.data.diff(resource.data).affectedKeys())
+            && !('reviewedAt' in request.resource.data.diff(resource.data).affectedKeys())
+            && !('reapplyAfter' in request.resource.data.diff(resource.data).affectedKeys()));
 
       allow delete: if isAdmin();
 
