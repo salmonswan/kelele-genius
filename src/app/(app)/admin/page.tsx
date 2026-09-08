@@ -557,11 +557,20 @@ function ReviewPanel({
             <textarea
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
+              disabled={reviewLoad !== "ready"}
               placeholder="Notes visible to the creator after review…"
               rows={3}
-              className="mt-1.5 w-full px-3 py-2.5 rounded-[10px] bg-white border border-kelele-gray-border text-sm focus:outline-none focus:border-kelele-pink focus:border-[1.5px]"
+              className="mt-1.5 w-full px-3 py-2.5 rounded-[10px] bg-white border border-kelele-gray-border text-sm focus:outline-none focus:border-kelele-pink focus:border-[1.5px] disabled:opacity-50 disabled:cursor-not-allowed"
             />
           </div>
+
+          {reviewLoad !== "ready" && (
+            <div className={`mt-5 text-sm font-semibold ${reviewLoad === "loading" ? "text-kelele-gray-mid" : "text-kelele-red"}`}>
+              {reviewLoad === "loading"
+                ? "Review notes are still loading. Status changes are disabled until they arrive."
+                : "Review notes could not be loaded. Status changes are disabled to prevent overwriting existing notes."}
+            </div>
+          )}
 
           <div className="mt-5 grid grid-cols-2 gap-2">
             <ActionButton
