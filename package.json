@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --env-file-if-exists=.env.local node_modules/.bin/vitest run",
+    "test": "vitest run",
     "audit:seed": "node --env-file=.env.local scripts/seed-test-users.mjs",
     "audit:capture": "node --env-file=.env.local scripts/capture.mjs",
     "audit:diff": "node scripts/diff.mjs",
