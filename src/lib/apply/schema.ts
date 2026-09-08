@@ -34,6 +34,8 @@ export interface ApplyForm {
   companyRole: CompanyRole;
   location: string;
   bio: string;
+  photoFile: Blob | null; // cropped, not yet uploaded
+  photoUrl: string | null; // already uploaded, used when editing
 
   // Step 1
   mainDiscipline: string | null;
@@ -87,6 +89,8 @@ export const emptyForm: ApplyForm = {
   companyRole: "none",
   location: "Kampala",
   bio: "",
+  photoFile: null,
+  photoUrl: null,
 
   mainDiscipline: null,
   mainSpecification: null,

@@ -12,6 +12,8 @@ export function creatorToApplyForm(c: PublicCreator): ApplyForm {
     companyRole: c.companyRole,
     location: c.location,
     bio: c.bio,
+    photoFile: null,
+    photoUrl: c.profilePhotoUrl || null,
 
     mainDiscipline: c.mainSkill.discipline || null,
     mainSpecification: c.mainSkill.specification ?? null,
