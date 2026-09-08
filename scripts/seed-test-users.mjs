@@ -1,6 +1,9 @@
 // Idempotent: provisions test-finder@kelele.test and test-creative@kelele.test
 // in Firebase Auth + Firestore for capture script use. Reuses tobi@kelele.com
-// for admin. Writes scripts/.test-users.json with UIDs.
+// for admin where that account exists (production); on a project without it
+// (staging) provisions a throwaway test-admin@kelele.test instead, so
+// admin-gated screens stay checkable there too. Writes scripts/.test-users.json
+// with UIDs.
 
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -17,8 +20,9 @@ function loadServiceAccount() {
   return JSON.parse(readFileSync(path, "utf-8"));
 }
 
+const serviceAccount = loadServiceAccount();
 if (!getApps().length) {
-  initializeApp({ credential: cert(loadServiceAccount()) });
+  initializeApp({ credential: cert(serviceAccount) });
 }
 const auth = getAuth();
 const db = getFirestore();
@@ -152,18 +156,35 @@ async function main() {
   );
 
   let adminUid = null;
+  let adminEmail = null;
   try {
     const admin = await auth.getUserByEmail("tobi@kelele.com");
     adminUid = admin.uid;
+    adminEmail = "tobi@kelele.com";
     console.log(`  ✓ admin: tobi@kelele.com (${adminUid})`);
   } catch {
-    console.log("  ! admin tobi@kelele.com not found — skipping");
+    if (serviceAccount.project_id === "kelele-genius") {
+      console.log("  ! admin tobi@kelele.com not found — skipping");
+    } else {
+      // Production always has tobi@kelele.com, so reaching here means this
+      // run is against some other project (staging). A throwaway admin is
+      // safe there and keeps admin-gated verification possible without a
+      // real admin account.
+      adminEmail = "test-admin@kelele.test";
+      adminUid = await ensureUser({
+        email: adminEmail,
+        password: "kelele-test-admin-2026",
+        displayName: "Test Admin",
+        role: "admin",
+      });
+      console.log(`  + provisioned admin: ${adminEmail} (${adminUid})`);
+    }
   }
 
   const out = {
     finder: { uid: finderUid, email: "test-finder@kelele.test" },
     creative: { uid: creativeUid, email: "test-creative@kelele.test" },
-    admin: adminUid ? { uid: adminUid, email: "tobi@kelele.com" } : null,
+    admin: adminUid ? { uid: adminUid, email: adminEmail } : null,
   };
 
   const outPath = join(__dirname, ".test-users.json");

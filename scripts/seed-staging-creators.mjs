@@ -57,14 +57,11 @@ if (projectId !== STAGING_PROJECT_ID) {
 initializeApp({ credential: cert(sa) });
 const db = getFirestore();
 
-// No Firebase Auth user currently exists on kelele-genius-staging as of this
-// writing: the staging `users` collection is empty, and the accounts
-// scripts/seed-test-users.mjs recorded in scripts/.test-users.json are not
-// present there either. Set this to a real staging uid before the Task 6
-// owner-path check can be verified; until then the pending record below
-// carries a placeholder that matches no signed-in user, so that check will
-// correctly find nothing rather than falsely find something.
-const OWNER_TEST_UID = "REPLACE_WITH_REAL_STAGING_UID";
+// test-creative@kelele.test's real staging uid, provisioned by running
+// `FIREBASE_SERVICE_ACCOUNT_PATH=<staging key> node scripts/seed-test-users.mjs`
+// against kelele-genius-staging. A signed-in user with this uid can exercise
+// the Task 6 owner-path check against the pending record below.
+const OWNER_TEST_UID = "B7Bj3WG4bFXDwrOcWZITdGniTS73";
 
 // Mirrors src/types/creator.ts's experienceToLevel. Duplicated rather than
 // imported: this is a plain .mjs script and that module is TypeScript, which
