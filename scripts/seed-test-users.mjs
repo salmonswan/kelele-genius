@@ -126,8 +126,6 @@ async function ensureCreativeProfile(uid, displayName, email) {
     website: "",
     portfolioOther: "",
     reviewNotes: "",
-    reviewedBy: "seed-script",
-    reviewedAt: new Date().toISOString(),
     reapplyAfter: "",
     createdAt: FieldValue.serverTimestamp(),
   });
