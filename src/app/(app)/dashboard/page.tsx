@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Bookmark, Compass, Pencil, Sparkles } from "lucide-react";
 import { useAuthStore, useCurrentUser } from "@/stores/auth";
-import { useCreators } from "@/hooks/use-creators";
+import { useCreators, useMyCreator } from "@/hooks/use-creators";
 import { PeopleCard } from "@/components/directory/people-card";
 import { StatusBadge } from "@/components/status-badge";
 import {
@@ -63,11 +63,9 @@ export default function DashboardPage() {
 }
 
 function CreativeDashboardBody({ uid }: { uid: string }) {
-  const { creators, isLoading } = useCreators();
-  const myProfile = useMemo(
-    () => creators.find((c) => c.userId === uid),
-    [creators, uid],
-  );
+  // The owner query, not the public one: an applicant who is still pending
+  // has no public record and must still see their own application here.
+  const { creator: myProfile, isLoading } = useMyCreator(uid);
 
   if (isLoading && !myProfile) {
     return (

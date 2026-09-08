@@ -3,9 +3,11 @@ import {
   doc,
   getDoc,
   onSnapshot,
+  query,
   serverTimestamp,
   setDoc,
   updateDoc,
+  where,
   addDoc,
 } from "firebase/firestore";
 import { db } from "@/lib/firebase/client";
@@ -17,18 +19,58 @@ import {
 
 export const creatorsCol = collection(db, "creators");
 
+// Three shapes, one per audience, because Firestore rejects a query that
+// could return a document the reader is not allowed to read. Each of these
+// matches one branch of the read rule in firestore.rules.
+const PUBLIC_STATUSES = ["verified", "verifiedEmerging"] as const;
+
+function mapSnapshot(
+  docs: { id: string; data: () => Record<string, unknown> }[],
+): Creator[] {
+  return docs.map((d) => creatorFromFirestore(d.id, d.data()));
+}
+
+/** Verified, public creators. The directory, the auth background, bookmarks. */
 export function subscribeCreators(
   onNext: (creators: Creator[]) => void,
   onError?: (e: unknown) => void,
 ): () => void {
   return onSnapshot(
+    query(
+      creatorsCol,
+      where("isPublic", "==", true),
+      where("status", "in", [...PUBLIC_STATUSES]),
+    ),
+    (snap) => onNext(mapSnapshot(snap.docs)),
+    (err) => onError?.(err),
+  );
+}
+
+/** Every creator. Admin console only: the rule's admin branch permits it. */
+export function subscribeAllCreators(
+  onNext: (creators: Creator[]) => void,
+  onError?: (e: unknown) => void,
+): () => void {
+  return onSnapshot(
     creatorsCol,
-    (snap) => {
-      const list = snap.docs.map((d) =>
-        creatorFromFirestore(d.id, d.data() as Record<string, unknown>),
-      );
-      onNext(list);
-    },
+    (snap) => onNext(mapSnapshot(snap.docs)),
+    (err) => onError?.(err),
+  );
+}
+
+/**
+ * The signed-in user's own record, whatever its status. A creative who has
+ * applied but is still pending must be able to see their own application, and
+ * their record is not public by definition.
+ */
+export function subscribeMyCreators(
+  uid: string,
+  onNext: (creators: Creator[]) => void,
+  onError?: (e: unknown) => void,
+): () => void {
+  return onSnapshot(
+    query(creatorsCol, where("userId", "==", uid)),
+    (snap) => onNext(mapSnapshot(snap.docs)),
     (err) => onError?.(err),
   );
 }

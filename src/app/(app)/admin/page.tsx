@@ -20,7 +20,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuthStore, useCurrentUser } from "@/stores/auth";
-import { useCreators } from "@/hooks/use-creators";
+import { useAllCreators } from "@/hooks/use-creators";
 import { StatusBadge } from "@/components/status-badge";
 import { updateCreator, togglePublic } from "@/lib/firestore/creators";
 import type { Creator, CreatorStatus } from "@/types/creator";
@@ -103,7 +103,7 @@ export default function AdminPage() {
 }
 
 function AdminBody({ reviewerName }: { reviewerName: string }) {
-  const { creators, isLoading } = useCreators();
+  const { creators, isLoading } = useAllCreators();
   const [filter, setFilter] = useState<Filter>("all");
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [notYetFeedback, setNotYetFeedback] = useState<NotYetFeedback | null>(
