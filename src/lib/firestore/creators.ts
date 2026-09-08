@@ -15,6 +15,7 @@ import {
   creatorFromFirestore,
   creatorToFirestore,
   type Creator,
+  type CreatorDraft,
 } from "@/types/creator";
 
 export const creatorsCol = collection(db, "creators");
@@ -81,19 +82,36 @@ export async function fetchCreator(id: string): Promise<Creator | null> {
   return creatorFromFirestore(snap.id, snap.data() as Record<string, unknown>);
 }
 
+/**
+ * A brand new application. userId, status and isPublic are set here, not by
+ * the caller: a fresh application always starts owned by the submitting
+ * user, pending, and unpublished, which is also what the Firestore create
+ * rule requires the document to look like.
+ */
 export async function addCreator(
-  data: Omit<Creator, "id">,
+  ownerUid: string,
+  data: CreatorDraft,
 ): Promise<string> {
   const ref = await addDoc(creatorsCol, {
     ...creatorToFirestore(data),
+    userId: ownerUid,
+    status: "pending",
+    isPublic: false,
+    featured: false,
     createdAt: serverTimestamp(),
   });
   return ref.id;
 }
 
+/**
+ * An edit to an existing record. This must never write userId, status,
+ * isPublic or featured: those are admin-owned, and a merge write that
+ * touched them would unpublish, demote, or reassign ownership of a
+ * creator's record every time anyone (including an admin) saves an edit.
+ */
 export async function upsertCreator(
   id: string,
-  data: Omit<Creator, "id">,
+  data: CreatorDraft,
 ): Promise<void> {
   await setDoc(
     doc(db, "creators", id),

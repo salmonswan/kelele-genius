@@ -13,12 +13,16 @@ import {
   TOTAL_STEPS,
   type ApplyForm,
 } from "@/lib/apply/schema";
-import { addCreator, upsertCreator } from "@/lib/firestore/creators";
+import {
+  addCreator,
+  fetchCreator,
+  upsertCreator,
+} from "@/lib/firestore/creators";
 import { uploadImage } from "@/lib/firebase/storage";
 import { buildInitials } from "@/types/user";
 import {
   experienceToLevel,
-  type Creator,
+  type CreatorDraft,
   type ExternalLink,
   type PortfolioItem,
   type SkillEntry,
@@ -63,6 +67,15 @@ export function ApplyWizard({
   async function handleSubmit() {
     setSubmitting(true);
     try {
+      // The wizard has no photo field. On an edit, the payload must carry
+      // whatever photo the record already has rather than blanking it; a
+      // new application has nothing to preserve yet.
+      let profilePhotoUrl = "";
+      if (editMode && editCreatorId) {
+        const existing = await fetchCreator(editCreatorId);
+        profilePhotoUrl = existing?.profilePhotoUrl ?? "";
+      }
+
       const completeSamples = form.samples.filter(
         (s) => s.title.trim().length > 0 && (s.file || s.uploadedUrl),
       );
@@ -106,12 +119,11 @@ export function ApplyWizard({
         )
         .map((e) => ({ label: e.label.trim(), url: e.url.trim() }));
 
-      const creatorData: Omit<Creator, "id"> = {
-        userId: user && !user.isGuest ? user.uid : null,
+      const creatorData: CreatorDraft = {
         name: form.name.trim(),
         initials: buildInitials(form.name.trim()),
         companyName: form.company.trim(),
-        profilePhotoUrl: "",
+        profilePhotoUrl,
         artistName: form.artistName.trim() || null,
         companyRole: form.companyRole,
         mainSkill,
@@ -133,12 +145,9 @@ export function ApplyWizard({
         priceRange: form.priceRange,
         bio: form.bio.trim(),
         location: form.location.trim(),
-        featured: false,
-        isPublic: false,
         email: form.email.trim(),
         phone: form.phone.trim(),
         whatsapp: form.whatsapp.trim(),
-        status: editMode ? "pending" : "pending",
         portfolio,
         behance: form.behance.trim(),
         instagram: form.instagram.trim(),
@@ -155,7 +164,8 @@ export function ApplyWizard({
       if (editMode && editCreatorId) {
         await upsertCreator(editCreatorId, creatorData);
       } else {
-        await addCreator(creatorData);
+        const ownerUid = user && !user.isGuest ? user.uid : "";
+        await addCreator(ownerUid, creatorData);
       }
       setSubmitted(true);
       onSuccess?.();

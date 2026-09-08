@@ -311,9 +311,19 @@ export function creatorFromFirestore(
   };
 }
 
-export function creatorToFirestore(c: Omit<Creator, "id">) {
+/**
+ * The applicant-writable subset of a creator record. userId, status,
+ * isPublic and featured are admin-owned state (see the comment inside
+ * creatorToFirestore below), so a creator's own write path never has a
+ * reason to hold them.
+ */
+export type CreatorDraft = Omit<
+  Creator,
+  "id" | "userId" | "status" | "isPublic" | "featured"
+>;
+
+export function creatorToFirestore(c: CreatorDraft) {
   return {
-    userId: c.userId ?? null,
     name: c.name,
     initials: c.initials,
     companyName: c.companyName,
@@ -337,12 +347,9 @@ export function creatorToFirestore(c: Omit<Creator, "id">) {
     priceRange: c.priceRange,
     bio: c.bio,
     location: c.location,
-    featured: c.featured,
-    isPublic: c.isPublic,
     email: c.email,
     phone: c.phone,
     whatsapp: c.whatsapp,
-    status: c.status,
     portfolio: c.portfolio,
     behance: c.behance,
     instagram: c.instagram,
@@ -350,6 +357,15 @@ export function creatorToFirestore(c: Omit<Creator, "id">) {
     linkedin: c.linkedin,
     website: c.website,
     portfolioOther: c.portfolioOther,
+    // userId/status/isPublic/featured are intentionally absent: they are
+    // admin-owned state, not the applicant's to write. A creator can update
+    // their own document, so emitting them here would let an edit silently
+    // unpublish a verified creator, demote their status back to pending, and
+    // reassign the record's ownership to whoever happened to submit the
+    // edit (including an admin fixing a typo on someone else's profile).
+    // addCreator sets userId/status/isPublic/featured explicitly at create
+    // time instead, and upsertCreator never touches them.
+    //
     // reviewNotes/reviewedBy/reviewedAt/reapplyAfter are intentionally absent:
     // they live at creators/{id}/review/current now. This function is on the
     // creator's own write path (a creator can update their own document), so
