@@ -1,9 +1,10 @@
 // Idempotent: provisions test-finder@kelele.test and test-creative@kelele.test
 // in Firebase Auth + Firestore for capture script use. Reuses tobi@kelele.com
-// for admin where that account exists (production); on a project without it
-// (staging) provisions a throwaway test-admin@kelele.test instead, so
-// admin-gated screens stay checkable there too. Writes scripts/.test-users.json
-// with UIDs.
+// for admin where that account exists (production); on kelele-genius-staging
+// specifically (an allow-list, not a fallback for "any other project") it
+// provisions a throwaway test-admin@kelele.test instead, so admin-gated
+// screens stay checkable there too. Writes scripts/.test-users.json with
+// UIDs.
 
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -163,13 +164,12 @@ async function main() {
     adminEmail = "tobi@kelele.com";
     console.log(`  ✓ admin: tobi@kelele.com (${adminUid})`);
   } catch {
-    if (serviceAccount.project_id === "kelele-genius") {
-      console.log("  ! admin tobi@kelele.com not found — skipping");
-    } else {
-      // Production always has tobi@kelele.com, so reaching here means this
-      // run is against some other project (staging). A throwaway admin is
-      // safe there and keeps admin-gated verification possible without a
-      // real admin account.
+    // Allow-list, not a deny-list: creating an admin-role account is the
+    // single most privileged thing this script does, so it must name the
+    // one project where that is acceptable rather than merely exclude the
+    // one project where it is not. Any project other than staging skips,
+    // including one this script is ever pointed at by mistake.
+    if (serviceAccount.project_id === "kelele-genius-staging") {
       adminEmail = "test-admin@kelele.test";
       adminUid = await ensureUser({
         email: adminEmail,
@@ -178,6 +178,10 @@ async function main() {
         role: "admin",
       });
       console.log(`  + provisioned admin: ${adminEmail} (${adminUid})`);
+    } else {
+      console.log(
+        `  ! admin tobi@kelele.com not found - ${serviceAccount.project_id} is not the allow-listed staging project`,
+      );
     }
   }
 
