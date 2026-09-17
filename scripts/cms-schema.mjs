@@ -17,6 +17,8 @@
 //   CMS_URL=http://127.0.0.1:8057 \
 //   CMS_ADMIN_EMAIL=someone@example.com \
 //   CMS_ADMIN_PASSWORD="$(pass show ...)" \
+//   CMS_SITE_URL=https://genius-staging.fikia.app \
+//   CMS_REVALIDATE_SECRET="$(pass show ...)" \
 //   node scripts/cms-schema.mjs --tokens-dir /path/to/a/private/dir
 //
 // Secrets are read from the environment, never from an argument, because
@@ -238,6 +240,51 @@ const EDITOR_PERMISSIONS = [
 // The preview user reads every item whatever its status, so an editor can see
 // an unpublished page on the real site before anyone else can.
 const PREVIEW_PERMISSIONS = CONTENT_COLLECTIONS.map((c) => permission(c, "read"));
+
+// ---------------------------------------------------------------------------
+// The publish flow
+// ---------------------------------------------------------------------------
+
+// Directus calls the site whenever content changes, so the site can drop the
+// cache entry for the page that changed. The flow belongs here for the same
+// reason the permissions do: it is built twice, once per environment, and a
+// thing built twice by hand is a thing that drifts. A schema snapshot does not
+// carry flows either, so this file is the only record of it.
+const FLOW_NAME = "Revalidate the site";
+
+// Action rather than filter. A filter trigger blocks, so it would hold the
+// editor's save open until our site answered, and a slow or unreachable site
+// would make saving look broken.
+const FLOW_TRIGGER_TYPE = "action";
+const FLOW_SCOPE = ["items.create", "items.update", "items.delete"];
+
+// The one operation. Directus calls its id "request" and shows it in the
+// interface as "Webhook / Request URL". The key is this operation's name
+// inside the flow, which is what later steps would read from; there are no
+// later steps, but the key still has to be stable so a re-run finds it.
+const REQUEST_KEY = "revalidate_request";
+const REQUEST_NAME = "Call the site";
+
+// {{$trigger.collection}} is filled in by Directus from the event before the
+// request goes out, so the site is told which collection changed and can
+// expire only that page.
+const REQUEST_BODY = '{"collection": "{{$trigger.collection}}"}';
+
+function flowOptions() {
+  return { type: FLOW_TRIGGER_TYPE, scope: FLOW_SCOPE, collections: CONTENT_COLLECTIONS };
+}
+
+function requestOptions(siteUrl, secret) {
+  return {
+    method: "POST",
+    url: `${siteUrl}/api/revalidate`,
+    headers: [
+      { header: "x-cms-revalidate-secret", value: secret },
+      { header: "Content-Type", value: "application/json" },
+    ],
+    body: REQUEST_BODY,
+  };
+}
 
 const EDITOR_POLICY = "Content editor";
 const EDITOR_ROLE = "Content editor";
@@ -524,6 +571,137 @@ async function ensureStaticToken(userId, label, tokensDir) {
 }
 
 // ---------------------------------------------------------------------------
+// The flow
+// ---------------------------------------------------------------------------
+
+// Postgres does not promise to keep the key order of a stored JSON object, so
+// these compare the parts by name rather than comparing serialised blobs. A
+// blob comparison would report drift on every run and rewrite the flow each
+// time, which is the opposite of what this script is for.
+function sameList(current, wanted) {
+  const left = [...(Array.isArray(current) ? current : [])].sort();
+  const right = [...wanted].sort();
+  return left.length === right.length && left.every((value, index) => value === right[index]);
+}
+
+function sameFlowOptions(current, wanted) {
+  return (
+    current?.type === wanted.type &&
+    sameList(current?.scope, wanted.scope) &&
+    sameList(current?.collections, wanted.collections)
+  );
+}
+
+function sameRequestOptions(current, wanted) {
+  if (!current) return false;
+  if (current.method !== wanted.method) return false;
+  if (current.url !== wanted.url) return false;
+  if (current.body !== wanted.body) return false;
+  const present = new Map(
+    (Array.isArray(current.headers) ? current.headers : []).map((h) => [h.header, h.value]),
+  );
+  if (present.size !== wanted.headers.length) return false;
+  return wanted.headers.every((h) => present.get(h.header) === h.value);
+}
+
+// The secret rides in a request header, so it is read from the environment and
+// never written into this file or into any message this script prints. The
+// record lines below name the flow and the operation and nothing else.
+async function ensureFlow() {
+  const siteUrl = requireEnv("CMS_SITE_URL").replace(/\/+$/, "");
+  const secret = requireEnv("CMS_REVALIDATE_SECRET");
+
+  const wantedFlow = {
+    name: FLOW_NAME,
+    icon: "published_with_changes",
+    description: "Tells the site to drop its cached copy of whatever page just changed.",
+    status: "active",
+    trigger: "event",
+    accountability: "all",
+    options: flowOptions(),
+  };
+  const wantedOperation = {
+    name: REQUEST_NAME,
+    key: REQUEST_KEY,
+    type: "request",
+    options: requestOptions(siteUrl, secret),
+  };
+
+  const found = await must(
+    "GET",
+    `/flows?filter[name][_eq]=${encodeURIComponent(FLOW_NAME)}` +
+      "&fields=id,status,trigger,accountability,options,operation&limit=1",
+  );
+
+  if (!found.length) {
+    const flow = await must("POST", "/flows", wantedFlow);
+    const operation = await must("POST", "/operations", {
+      ...wantedOperation,
+      flow: flow.id,
+      position_x: 19,
+      position_y: 1,
+    });
+    // The flow's own operation field is what makes this the first step. A flow
+    // whose operation is null has a trigger and runs nothing.
+    await must("PATCH", `/flows/${flow.id}`, { operation: operation.id });
+    record("created", `flow ${FLOW_NAME}`);
+    return;
+  }
+
+  const flow = found[0];
+  const flowDrifted =
+    flow.status !== wantedFlow.status ||
+    flow.trigger !== wantedFlow.trigger ||
+    flow.accountability !== wantedFlow.accountability ||
+    !sameFlowOptions(flow.options, wantedFlow.options);
+
+  if (flowDrifted) {
+    await must("PATCH", `/flows/${flow.id}`, {
+      status: wantedFlow.status,
+      trigger: wantedFlow.trigger,
+      accountability: wantedFlow.accountability,
+      options: wantedFlow.options,
+    });
+    record("updated", `flow ${FLOW_NAME}`);
+  } else {
+    record("found", `flow ${FLOW_NAME}`);
+  }
+
+  const operations = await must(
+    "GET",
+    `/operations?filter[flow][_eq]=${flow.id}&fields=id,key,type,options&limit=-1`,
+  );
+  const existing = operations.find((o) => o.key === REQUEST_KEY) ?? null;
+
+  if (!existing) {
+    const operation = await must("POST", "/operations", {
+      ...wantedOperation,
+      flow: flow.id,
+      position_x: 19,
+      position_y: 1,
+    });
+    await must("PATCH", `/flows/${flow.id}`, { operation: operation.id });
+    record("created", `operation ${REQUEST_KEY} on flow ${FLOW_NAME}`);
+    return;
+  }
+
+  if (existing.type !== wantedOperation.type || !sameRequestOptions(existing.options, wantedOperation.options)) {
+    await must("PATCH", `/operations/${existing.id}`, {
+      type: wantedOperation.type,
+      options: wantedOperation.options,
+    });
+    record("updated", `operation ${REQUEST_KEY} on flow ${FLOW_NAME}`);
+  } else {
+    record("found", `operation ${REQUEST_KEY} on flow ${FLOW_NAME}`);
+  }
+
+  if (flow.operation !== existing.id) {
+    await must("PATCH", `/flows/${flow.id}`, { operation: existing.id });
+    record("updated", `flow ${FLOW_NAME} now starts at ${REQUEST_KEY}`);
+  }
+}
+
+// ---------------------------------------------------------------------------
 
 async function main() {
   const tokensDirFlag = process.argv.indexOf("--tokens-dir");
@@ -558,6 +736,8 @@ async function main() {
 
   const previewUser = await ensureUser(PREVIEW_USER_EMAIL, previewRole, { first: "Site", last: "Preview" });
   await ensureStaticToken(previewUser, "preview token", tokensDir);
+
+  await ensureFlow();
 
   // A static token for the administrator, so a migration or a maintenance
   // script can reach the API without a password and without a sign in step.
