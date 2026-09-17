@@ -38,15 +38,30 @@ export function sanitizeRichText(html: string | null | undefined): string {
     transformTags: {
       a: (tagName, attribs) => {
         const href = attribs.href ?? "";
-        const external = /^https?:\/\//i.test(href);
+
+        // No href at all means the editor inserted a link and never set a
+        // target. An empty href resolves to the current page, so that would
+        // be a working link to nowhere. An anchor with no attributes is
+        // inert and keeps the words.
+        if (!href) return { tagName: "a", attribs: {} };
+
+        // A protocol-relative href like //evil.example is another site as far
+        // as a browser is concerned, so "starts with http" is the wrong test.
+        // An internal path starts with a single slash and no more.
+        const internalPath = href.startsWith("/") && !href.startsWith("//");
+        // mailto: and tel: hand off to another application. Opening a tab for
+        // them leaves an empty one behind.
+        const handsOff = /^(mailto|tel):/i.test(href);
+
         return {
           tagName: "a",
           // The attributes are rebuilt rather than spread over. An editor who
           // set target on an internal link would otherwise keep it, and the
           // rule "internal links stay in this tab" would hold only sometimes.
-          attribs: external
-            ? { href, target: "_blank", rel: "noopener noreferrer" }
-            : { href },
+          attribs:
+            internalPath || handsOff
+              ? { href }
+              : { href, target: "_blank", rel: "noopener noreferrer" },
         };
       },
       img: (tagName, attribs) => ({

@@ -61,4 +61,27 @@ describe("sanitizeRichText", () => {
   it("unwraps a tag it does not allow but keeps the words inside it", () => {
     expect(sanitizeRichText("<section><p>kept</p></section>")).toBe("<p>kept</p>");
   });
+
+  it("treats a protocol-relative link as external, because a browser resolves it to another site", () => {
+    const out = sanitizeRichText('<a href="//evil.example">out</a>');
+    expect(out).toContain('target="_blank"');
+    expect(out).toContain('rel="noopener noreferrer"');
+  });
+
+  it("leaves an anchor with no href inert rather than linking to the current page", () => {
+    const out = sanitizeRichText("<a>unfinished link</a>");
+    expect(out).not.toContain("href");
+    expect(out).toContain("unfinished link");
+  });
+
+  it("keeps a mailto link in the same tab, so no empty tab is left behind", () => {
+    const out = sanitizeRichText('<a href="mailto:hello@example.com">mail us</a>');
+    expect(out).toContain('href="mailto:hello@example.com"');
+    expect(out).not.toContain("target");
+  });
+
+  it("keeps a tel link in the same tab", () => {
+    const out = sanitizeRichText('<a href="tel:+256700000000">call us</a>');
+    expect(out).not.toContain("target");
+  });
 });
