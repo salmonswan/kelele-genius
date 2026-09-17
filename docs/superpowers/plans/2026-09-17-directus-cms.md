@@ -1417,6 +1417,29 @@ describe("sanitizeRichText", () => {
     expect(out).toContain('loading="lazy"');
   });
 
+  it("treats a protocol-relative link as external, because a browser resolves it to another site", () => {
+    const out = sanitizeRichText('<a href="//evil.example">out</a>');
+    expect(out).toContain('target="_blank"');
+    expect(out).toContain('rel="noopener noreferrer"');
+  });
+
+  it("leaves an anchor with no href inert rather than linking to the current page", () => {
+    const out = sanitizeRichText("<a>unfinished link</a>");
+    expect(out).not.toContain("href");
+    expect(out).toContain("unfinished link");
+  });
+
+  it("keeps a mailto link in the same tab, so no empty tab is left behind", () => {
+    const out = sanitizeRichText('<a href="mailto:hello@example.com">mail us</a>');
+    expect(out).toContain('href="mailto:hello@example.com"');
+    expect(out).not.toContain("target");
+  });
+
+  it("keeps a tel link in the same tab", () => {
+    const out = sanitizeRichText('<a href="tel:+256700000000">call us</a>');
+    expect(out).not.toContain("target");
+  });
+
   it("removes an iframe, which the editor has no reason to produce", () => {
     expect(sanitizeRichText('<iframe src="https://evil.test"></iframe>')).toBe("");
   });
@@ -1477,15 +1500,30 @@ export function sanitizeRichText(html: string | null | undefined): string {
     transformTags: {
       a: (tagName, attribs) => {
         const href = attribs.href ?? "";
-        const external = /^https?:\/\//i.test(href);
+
+        // No href at all means the editor inserted a link and never set a
+        // target. An empty href resolves to the current page, so that would be
+        // a working link to nowhere. An anchor with no attributes is inert and
+        // keeps the words.
+        if (!href) return { tagName: "a", attribs: {} };
+
+        // A protocol-relative href like //evil.example is another site as far
+        // as a browser is concerned, so "starts with http" is the wrong test.
+        // An internal path starts with a single slash and no more.
+        const internalPath = href.startsWith("/") && !href.startsWith("//");
+        // mailto: and tel: hand off to another application. Opening a tab for
+        // them leaves an empty one behind.
+        const handsOff = /^(mailto|tel):/i.test(href);
+
         return {
           tagName: "a",
           // The attributes are rebuilt rather than spread over. An editor who
           // set target on an internal link would otherwise keep it, and the
           // rule "internal links stay in this tab" would hold only sometimes.
-          attribs: external
-            ? { href, target: "_blank", rel: "noopener noreferrer" }
-            : { href },
+          attribs:
+            internalPath || handsOff
+              ? { href }
+              : { href, target: "_blank", rel: "noopener noreferrer" },
         };
       },
       img: (tagName, attribs) => ({
@@ -1500,7 +1538,7 @@ export function sanitizeRichText(html: string | null | undefined): string {
 - [ ] **Step 5: Run the tests and make sure they pass**
 
 Run: `npx vitest run src/cms/sanitize.test.ts`
-Expected: PASS, 11 tests.
+Expected: PASS, 15 tests.
 
 - [ ] **Step 6: Write the image error guard**
 
