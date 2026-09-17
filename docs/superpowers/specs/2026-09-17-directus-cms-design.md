@@ -48,14 +48,22 @@ blog posts and 0 images.
 1. **Replace Sanity outright rather than run both.** With one page, 5 FAQs and
    2 people, a gradual migration behind a switch would cost more than it saves.
 
-2. **Two Directus containers and one Postgres, in one Docker project.** The
-   server cannot create another Docker network: all address pools are
-   subnetted, 37 are in use, and `docker network create` fails. A fix sits in
-   `/etc/docker/daemon.json` but needs a Docker restart, which bounces 72
-   containers, and that is the user's call. Exactly one network is currently
-   empty, `anchorpoint-fleet_default`, and the user chose to take it. Putting
-   staging and production Directus in a single Docker project means they share
-   that one network, so this consumes the last free slot and no more.
+2. **Two Directus containers and one Postgres, in one Docker project.** Two
+   instances against one Postgres is the ordinary arrangement, it keeps one
+   database container instead of two, and one compose project is one thing to
+   deploy and back up.
+
+   An earlier draft of this decision said the CMS had to take the empty
+   `anchorpoint-fleet_default` network because the server could not create
+   another one. That was wrong, and the correction was verified on the server
+   on 2026-09-17. Docker cannot AUTO-ALLOCATE a network, because its default
+   address pools are fully subnetted. A network that names its own subnet
+   skips the allocator entirely. Seven networks on that host already do this,
+   including this project's own staging site on `10.201.0.0/24`, and a probe
+   network created at `10.95.0.0/24` and removed again succeeded. So the CMS
+   creates its own network on an unused 10.x address range, the same way the
+   website's compose file already does, and `anchorpoint-fleet_default` is
+   left alone.
 
 3. **Postgres, not SQLite.** SQLite would avoid a container, but the user chose
    to keep the staging and production split, and two Directus instances against
@@ -240,9 +248,6 @@ Each item is a check to run, not a claim to make.
 
 ## Risks
 
-- **The last network slot is spent.** Taking `anchorpoint-fleet_default` means
-  that service cannot start again until Docker's address pools are widened,
-  which needs the pending restart. The user accepted this.
 - **A licence activation can be stranded.** Destroying an instance without
   deactivating burns one of five. Teardown steps must deactivate first.
 - **We now own updates and backups.** Directus and Postgres need patching, and
