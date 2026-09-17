@@ -1,34 +1,30 @@
 import Image from "next/image";
 import { notFound } from "next/navigation";
 import { RichText } from "@/components/content/rich-text";
-import { sanityFetch } from "@/sanity/lib/fetch";
-import { urlForImage } from "@/sanity/lib/image";
-import { POST_QUERY } from "@/sanity/lib/queries";
-import { TAG_POSTS } from "@/sanity/lib/tags";
+import { assetUrl } from "@/cms/env";
+import { cmsFetch } from "@/cms/fetch";
+import { postQuery } from "@/cms/queries";
+import { TAG_POSTS } from "@/cms/tags";
 import type { Post } from "@/types/content";
 
-// See the About page for why this is force-dynamic rather than prerendered:
-// reading Sanity's CDN fresh on every request is what makes a publish show
-// up on the very next load.
+// See the About page for why this is force-dynamic rather than prerendered.
 export const dynamic = "force-dynamic";
 
 // In this Next version route params arrive as a Promise and must be awaited.
 type Props = { params: Promise<{ slug: string }> };
 
 // undefined means the fetch threw and nothing is known about this slug; null
-// means Sanity was reached and genuinely has no post at that slug. Collapsing
-// those into one 404 turns a Sanity outage into a real post reading as
-// deleted, which also invites a search engine to de-index it. See the About
-// and blog index pages for the same distinction.
+// means the CMS was reached and genuinely has no post at that slug. Collapsing
+// those into one 404 turns an outage into a real post reading as deleted,
+// which also invites a search engine to de-index it.
 async function getPost(slug: string): Promise<Post | null | undefined> {
   try {
-    return await sanityFetch<Post | null>({
-      query: POST_QUERY,
-      params: { slug },
-      tags: [TAG_POSTS],
-    });
+    // Directus answers a filtered read with a list, even when the filter can
+    // match only one row, so the first element is the post or there is none.
+    const posts = await cmsFetch<Post[]>({ query: postQuery(slug), tags: [TAG_POSTS] });
+    return posts[0] ?? null;
   } catch (error) {
-    console.error(`Failed to fetch post "${slug}" from Sanity:`, error);
+    console.error(`Failed to fetch post "${slug}" from the CMS:`, error);
     return undefined;
   }
 }
@@ -60,8 +56,8 @@ export default async function PostPage({ params }: Props) {
 
   if (!post) notFound();
 
-  const published = post.publishedAt
-    ? new Date(post.publishedAt).toLocaleDateString("en-GB", {
+  const published = post.published_at
+    ? new Date(post.published_at).toLocaleDateString("en-GB", {
         timeZone: "Africa/Kampala",
         day: "numeric",
         month: "long",
@@ -74,16 +70,16 @@ export default async function PostPage({ params }: Props) {
       <h1 className="font-heading font-bold text-3xl text-kelele-dark leading-tight">
         {post.title}
       </h1>
-      {published || post.authorName ? (
+      {published || post.author_name ? (
         <p className="mt-3 text-sm text-kelele-gray-mid">
-          {[post.authorName, published].filter(Boolean).join(" - ")}
+          {[post.author_name, published].filter(Boolean).join(" - ")}
         </p>
       ) : null}
 
-      {post.coverImage?.asset ? (
+      {post.cover_image ? (
         <Image
-          src={urlForImage(post.coverImage).width(1440).height(810).url()}
-          alt={post.coverImage.alt ?? ""}
+          src={assetUrl(post.cover_image)}
+          alt={post.cover_image_alt ?? ""}
           width={1440}
           height={810}
           className="mt-8 h-auto w-full rounded-2xl"
