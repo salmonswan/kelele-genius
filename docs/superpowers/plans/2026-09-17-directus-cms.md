@@ -2001,11 +2001,23 @@ In `Dockerfile`, beside the existing `ARG` lines, add:
 ARG NEXT_PUBLIC_CMS_URL
 ```
 
-and in the `ENV` block below them:
+in the `ENV` block below them:
 
 ```
 ENV NEXT_PUBLIC_CMS_URL=$NEXT_PUBLIC_CMS_URL
 ```
+
+and in the `RUN for v in ...` guard further down, which refuses to build when any
+inlined value is empty, add `NEXT_PUBLIC_CMS_URL` to the list and name the CMS in
+the comment above it. Every other inlined value is already in that list. Missing
+one there is the same defect as missing the `ARG`, one layer quieter: the build
+still fails, but later and with a message about configuration rather than about a
+missing deploy argument.
+
+Prove the guard refuses. Build once with `--build-arg NEXT_PUBLIC_CMS_URL=` and
+confirm it stops at the guard with `ERROR: build arg NEXT_PUBLIC_CMS_URL is
+empty`, then build again with a real value and confirm it succeeds. A guard
+nobody has seen refuse anything is not a guard.
 
 Verify by building the image with the arguments passed explicitly, not by
 relying on `.env.local`, because that file is exactly what hides this failure.
