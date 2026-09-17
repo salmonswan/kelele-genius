@@ -1,7 +1,7 @@
 import { PostCard } from "@/components/blog/post-card";
-import { isProductionBuildPhase, sanityFetch } from "@/sanity/lib/fetch";
-import { POSTS_QUERY } from "@/sanity/lib/queries";
-import { TAG_POSTS } from "@/sanity/lib/tags";
+import { cmsFetch, isProductionBuildPhase } from "@/cms/fetch";
+import { POSTS_QUERY } from "@/cms/queries";
+import { TAG_POSTS } from "@/cms/tags";
 import type { PostListItem } from "@/types/content";
 
 export const metadata = {
@@ -11,23 +11,19 @@ export const metadata = {
 // See the About page for why this is force-dynamic rather than prerendered.
 export const dynamic = "force-dynamic";
 
-// null means the fetch failed and nothing is known; [] means Sanity was
+// null means the fetch failed and nothing is known; [] means the CMS was
 // reached and genuinely has no posts. Collapsing those into one empty state
-// (as before) makes an outage indistinguishable from a quiet blog - see the
-// About page for the same distinction.
+// makes an outage indistinguishable from a quiet blog.
 async function getPosts(): Promise<PostListItem[] | null> {
   try {
-    return await sanityFetch<PostListItem[]>({
-      query: POSTS_QUERY,
-      tags: [TAG_POSTS],
-    });
+    return await cmsFetch<PostListItem[]>({ query: POSTS_QUERY, tags: [TAG_POSTS] });
   } catch (error) {
     // See the About page's getAboutContent for why build-time failures must
     // fail the build rather than get caught here.
     if (isProductionBuildPhase()) {
       throw error;
     }
-    console.error("Failed to fetch posts from Sanity:", error);
+    console.error("Failed to fetch posts from the CMS:", error);
     return null;
   }
 }
@@ -50,7 +46,7 @@ export default async function BlogPage() {
       ) : (
         <div className="mt-8 flex flex-col gap-6">
           {posts.map((post) => (
-            <PostCard key={post._id} post={post} />
+            <PostCard key={post.id} post={post} />
           ))}
         </div>
       )}

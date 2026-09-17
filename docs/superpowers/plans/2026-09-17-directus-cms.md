@@ -29,6 +29,15 @@ Every task's requirements implicitly include this section.
 - Never stop, restart or disable a shared service.
 - Transfer files with `rsync`, never `scp`.
 - Build images on the server, never locally.
+- `docker compose up -d --wait` returns before Directus is serving. Directus runs
+  under PM2 and its listener appears a few seconds after the container does,
+  while it is still running migrations and creating the first administrator. The
+  published port is already held by `docker-proxy` during that window, so a
+  request is accepted and then reset. Any health check against a
+  just-started Directus must retry for about a minute before calling it a
+  failure. Found the hard way in Task 1, after a reset was mistaken for a
+  network fault and the subnet, the NAT rules and the bridge were all ruled out
+  before the real cause was found.
 
 **Secrets**
 
@@ -458,6 +467,11 @@ server {
 
     location /auth/ {
         limit_req          zone=kelele_cms_auth burst=3 nodelay;
+        # nginx answers a refused request with 503 by default, which reads as
+        # an outage and tells the caller nothing about retrying. 429 is what a
+        # rate limit means. Without this line the verification below sees 503
+        # and the check looks like a failure when the limit is working.
+        limit_req_status   429;
         proxy_pass         http://127.0.0.1:8055;
         proxy_http_version 1.1;
         proxy_set_header   Host              $host;
@@ -945,17 +959,25 @@ import { TAG_ABOUT, TAG_POSTS, pathsForCollection, tagsForCollection } from "./t
 
 describe("tagsForCollection", () => {
   it("maps posts to the posts tag", () => {
-    expect(tagsForCollection("posts")).toEqual([TAG_POSTS]);
+    expect(tagsForCollection("posts")).toEqual(["cms:posts"]);
   });
 
   it("maps every collection the about page reads to the about tag", () => {
-    expect(tagsForCollection("about_page")).toEqual([TAG_ABOUT]);
-    expect(tagsForCollection("faq_entries")).toEqual([TAG_ABOUT]);
-    expect(tagsForCollection("team_members")).toEqual([TAG_ABOUT]);
+    expect(tagsForCollection("about_page")).toEqual(["cms:about"]);
+    expect(tagsForCollection("faq_entries")).toEqual(["cms:about"]);
+    expect(tagsForCollection("team_members")).toEqual(["cms:about"]);
   });
 
   it("returns no tags for a collection it does not know", () => {
     expect(tagsForCollection("something_new")).toEqual([]);
+  });
+
+  // Asserting against the imported constant would only prove the switch
+  // returns whatever the constant holds. The literal has to appear on the
+  // assertion side somewhere, and this is the one place it does.
+  it("exports the tag strings the rest of the site expects", () => {
+    expect(TAG_POSTS).toBe("cms:posts");
+    expect(TAG_ABOUT).toBe("cms:about");
   });
 });
 
@@ -1400,6 +1422,29 @@ describe("sanitizeRichText", () => {
     expect(out).toContain('loading="lazy"');
   });
 
+  it("treats a protocol-relative link as external, because a browser resolves it to another site", () => {
+    const out = sanitizeRichText('<a href="//evil.example">out</a>');
+    expect(out).toContain('target="_blank"');
+    expect(out).toContain('rel="noopener noreferrer"');
+  });
+
+  it("leaves an anchor with no href inert rather than linking to the current page", () => {
+    const out = sanitizeRichText("<a>unfinished link</a>");
+    expect(out).not.toContain("href");
+    expect(out).toContain("unfinished link");
+  });
+
+  it("keeps a mailto link in the same tab, so no empty tab is left behind", () => {
+    const out = sanitizeRichText('<a href="mailto:hello@example.com">mail us</a>');
+    expect(out).toContain('href="mailto:hello@example.com"');
+    expect(out).not.toContain("target");
+  });
+
+  it("keeps a tel link in the same tab", () => {
+    const out = sanitizeRichText('<a href="tel:+256700000000">call us</a>');
+    expect(out).not.toContain("target");
+  });
+
   it("removes an iframe, which the editor has no reason to produce", () => {
     expect(sanitizeRichText('<iframe src="https://evil.test"></iframe>')).toBe("");
   });
@@ -1460,16 +1505,38 @@ export function sanitizeRichText(html: string | null | undefined): string {
     transformTags: {
       a: (tagName, attribs) => {
         const href = attribs.href ?? "";
-        const external = /^https?:\/\//i.test(href);
-        return {
-          tagName: "a",
-          // The attributes are rebuilt rather than spread over. An editor who
-          // set target on an internal link would otherwise keep it, and the
-          // rule "internal links stay in this tab" would hold only sometimes.
-          attribs: external
-            ? { href, target: "_blank", rel: "noopener noreferrer" }
-            : { href },
-        };
+
+        // No href at all means the editor inserted a link and never set a
+        // target. An empty href resolves to the current page, so that would be
+        // a working link to nowhere. An anchor with no attributes is inert and
+        // keeps the words.
+        if (!href) {
+          const none: sanitizeHtml.Attributes = {};
+          return { tagName: "a", attribs: none };
+        }
+
+        // A protocol-relative href like //evil.example is another site as far
+        // as a browser is concerned, so "starts with http" is the wrong test.
+        // An internal path starts with a single slash and no more.
+        const internalPath = href.startsWith("/") && !href.startsWith("//");
+        // mailto: and tel: hand off to another application. Opening a tab for
+        // them leaves an empty one behind.
+        const handsOff = /^(mailto|tel):/i.test(href);
+
+        // Annotated rather than inferred. Inference widens the branches into
+        // a union whose shorter branch carries `target?: undefined`, and that
+        // does not satisfy the library's Attributes index signature. The unit
+        // tests cannot catch this, because vitest does not type check.
+        //
+        // The attributes are rebuilt rather than spread over. An editor who
+        // set target on an internal link would otherwise keep it, and the
+        // rule "internal links stay in this tab" would hold only sometimes.
+        const next: sanitizeHtml.Attributes =
+          internalPath || handsOff
+            ? { href }
+            : { href, target: "_blank", rel: "noopener noreferrer" };
+
+        return { tagName: "a", attribs: next };
       },
       img: (tagName, attribs) => ({
         tagName: "img",
@@ -1483,7 +1550,7 @@ export function sanitizeRichText(html: string | null | undefined): string {
 - [ ] **Step 5: Run the tests and make sure they pass**
 
 Run: `npx vitest run src/cms/sanitize.test.ts`
-Expected: PASS, 11 tests.
+Expected: PASS, 15 tests.
 
 - [ ] **Step 6: Write the image error guard**
 
@@ -1568,10 +1635,17 @@ export function RichText({ value }: { value: string | null | undefined }) {
 }
 ```
 
-- [ ] **Step 8: Run the whole suite**
+- [ ] **Step 8: Run the whole suite and the type checker**
 
 Run: `npm test`
 Expected: PASS.
+
+Run: `npx tsc --noEmit -p tsconfig.json`
+Expected: errors ONLY in the five files Task 8 rewires (`about/page.tsx`,
+`blog/page.tsx`, `blog/[slug]/page.tsx`, `post-card.tsx`, `rich-text.tsx`), and
+none anywhere else. Vitest does not type check, so a green suite says nothing
+about whether this file compiles. An earlier run of this plan shipped a
+`sanitize.ts` that passed every test and failed the build.
 
 - [ ] **Step 9: Commit**
 
@@ -1899,15 +1973,54 @@ const nextConfig: NextConfig = {
 export default nextConfig;
 ```
 
-- [ ] **Step 8: Add the build argument to the website's compose file**
+- [ ] **Step 8: Add the build argument in BOTH places, and keep the Sanity pair**
 
-In `docker-compose.yml`, under `services.web.build.args`, replace the two Sanity lines with one CMS line:
+A `NEXT_PUBLIC_*` value has to be declared in two files or the deploy build
+fails. Compose passing a build argument the Dockerfile never declares with `ARG`
+is silently discarded, the variable is unset inside the builder, and
+`next.config.ts` throws. Nothing local catches this, because a local build reads
+`.env.local` instead.
+
+In `docker-compose.yml`, under `services.web.build.args`, ADD the CMS line and
+leave the two Sanity lines in place:
 
 ```yaml
         NEXT_PUBLIC_CMS_URL: ${NEXT_PUBLIC_CMS_URL:?set in .env}
+        # The two below are kept deliberately until Sanity is removed in
+        # Task 14. `sanity.config.ts` calls `required()` on them at module
+        # scope and `/studio` still exists, so dropping them here makes the
+        # built image throw for an editor at runtime. Task 14 removes all
+        # three Sanity references at once.
+        NEXT_PUBLIC_SANITY_PROJECT_ID: ${NEXT_PUBLIC_SANITY_PROJECT_ID:?set in .env}
+        NEXT_PUBLIC_SANITY_DATASET: ${NEXT_PUBLIC_SANITY_DATASET:?set in .env}
 ```
 
-Leave every other build argument alone.
+In `Dockerfile`, beside the existing `ARG` lines, add:
+
+```
+ARG NEXT_PUBLIC_CMS_URL
+```
+
+in the `ENV` block below them:
+
+```
+ENV NEXT_PUBLIC_CMS_URL=$NEXT_PUBLIC_CMS_URL
+```
+
+and in the `RUN for v in ...` guard further down, which refuses to build when any
+inlined value is empty, add `NEXT_PUBLIC_CMS_URL` to the list and name the CMS in
+the comment above it. Every other inlined value is already in that list. Missing
+one there is the same defect as missing the `ARG`, one layer quieter: the build
+still fails, but later and with a message about configuration rather than about a
+missing deploy argument.
+
+Prove the guard refuses. Build once with `--build-arg NEXT_PUBLIC_CMS_URL=` and
+confirm it stops at the guard with `ERROR: build arg NEXT_PUBLIC_CMS_URL is
+empty`, then build again with a real value and confirm it succeeds. A guard
+nobody has seen refuse anything is not a guard.
+
+Verify by building the image with the arguments passed explicitly, not by
+relying on `.env.local`, because that file is exactly what hides this failure.
 
 - [ ] **Step 9: Point local development at staging Directus**
 
@@ -2780,7 +2893,10 @@ export const config = {
 
 - [ ] **Step 5: Remove the Sanity build arguments and environment values**
 
-In `docker-compose.yml` confirm no `NEXT_PUBLIC_SANITY_*` build argument remains. On both servers, remove the Sanity lines from `.env`:
+In `docker-compose.yml` remove the two `NEXT_PUBLIC_SANITY_*` build arguments and
+the comment above them. In `Dockerfile` remove the matching two `ARG` lines and
+two `ENV` lines. Both files carry the pair; removing it from only one leaves a
+build argument that goes nowhere or an environment variable that is never set. On both servers, remove the Sanity lines from `.env`:
 
 ```bash
 ssh newvps 'for d in /root/kelele_web_next /root/kelele_web_next_staging; do
