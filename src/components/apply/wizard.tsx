@@ -16,6 +16,7 @@ import {
 } from "@/lib/apply/schema";
 import { addCreator, upsertCreator } from "@/lib/firestore/creators";
 import { uploadImage } from "@/lib/firebase/storage";
+import { auth } from "@/lib/firebase/client";
 import { buildInitials } from "@/types/user";
 import {
   experienceToLevel,
@@ -32,6 +33,34 @@ import { StepServices } from "./step-services";
 import { StepLinks } from "./step-links";
 import { StepSamples } from "./step-samples";
 import { StepReview } from "./step-review";
+
+// Switches the account from "finder" to "creative" now that it has an
+// application on file, so the dashboard shows the applicant their own
+// status instead of the finder view. This runs after the application is
+// already saved, so a failure here must never undo the application or
+// block the success screen. Sign-in re-runs the same check server-side, so
+// a failure here heals itself the next time the user signs in.
+async function switchToCreativeRole() {
+  try {
+    const idToken = await auth.currentUser?.getIdToken();
+    if (!idToken) {
+      throw new Error("No signed-in user to switch roles for");
+    }
+    const res = await fetch("/api/apply/creative-role", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${idToken}` },
+    });
+    if (!res.ok) {
+      const body = await res.text();
+      throw new Error(`${res.status}: ${body}`);
+    }
+  } catch (err) {
+    console.error("Could not switch account to creator view:", err);
+    toast.error(
+      "Your application was received, but your account view could not be updated yet. It will update the next time you sign in.",
+    );
+  }
+}
 
 interface ApplyWizardProps {
   initialForm?: ApplyForm;
@@ -170,6 +199,7 @@ export function ApplyWizard({
         await upsertCreator(editCreatorId, creatorData);
       } else {
         await addCreator(uid, creatorData);
+        await switchToCreativeRole();
       }
       setSubmitted(true);
       onSuccess?.();

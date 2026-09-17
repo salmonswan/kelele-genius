@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { adminAuth } from "@/lib/firebase/admin";
+import { promoteToCreativeIfApplied } from "@/lib/firestore/creative-role-server";
 
 export const runtime = "nodejs";
 
@@ -28,6 +29,16 @@ export async function POST(req: Request) {
       sameSite: "lax",
       path: "/",
     });
+
+    // Self-heal: anyone who applied but whose switch to "creative" failed
+    // at submit time (a dropped request, a stale tab) gets caught here on
+    // the next sign-in. This must never fail the sign-in itself.
+    try {
+      const decoded = await adminAuth.verifyIdToken(idToken);
+      await promoteToCreativeIfApplied(decoded.uid);
+    } catch (err) {
+      console.error("[creative-role] self-heal on sign-in failed", err);
+    }
 
     return NextResponse.json({ ok: true });
   } catch (err) {

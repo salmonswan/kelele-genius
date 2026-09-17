@@ -66,3 +66,5 @@ Reviewer notes live at `creators/{id}/review/current`, admin only. They are deli
 `AuthGate` must keep skipping `/profile`. When it wrapped that route, the response started streaming before `notFound()` ran, and once streaming starts the HTTP status is already sent, so every non-public profile returned 200 with 404 content. The gate looked correct in a browser and was wrong on the wire.
 
 The composite index on `creators` over `isPublic` then `status` is required by the public query. Rules and indexes are deployed explicitly with `npx firebase-tools deploy --only firestore:rules,firestore:indexes --project <staging|prod>`, never by the GitHub Actions pipeline.
+
+Submitting an application switches the account from "finder" to "creative", through `/api/apply/creative-role`, since `firestore.rules` stops a user changing their own role and the switch has to happen server-side. Sign-in re-runs the same check, so a switch that failed at submit time heals itself the next time the person signs in. This route must never grant or remove "admin".
