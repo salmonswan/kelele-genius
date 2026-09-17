@@ -1505,7 +1505,10 @@ export function sanitizeRichText(html: string | null | undefined): string {
         // target. An empty href resolves to the current page, so that would be
         // a working link to nowhere. An anchor with no attributes is inert and
         // keeps the words.
-        if (!href) return { tagName: "a", attribs: {} };
+        if (!href) {
+          const none: sanitizeHtml.Attributes = {};
+          return { tagName: "a", attribs: none };
+        }
 
         // A protocol-relative href like //evil.example is another site as far
         // as a browser is concerned, so "starts with http" is the wrong test.
@@ -1515,16 +1518,20 @@ export function sanitizeRichText(html: string | null | undefined): string {
         // them leaves an empty one behind.
         const handsOff = /^(mailto|tel):/i.test(href);
 
-        return {
-          tagName: "a",
-          // The attributes are rebuilt rather than spread over. An editor who
-          // set target on an internal link would otherwise keep it, and the
-          // rule "internal links stay in this tab" would hold only sometimes.
-          attribs:
-            internalPath || handsOff
-              ? { href }
-              : { href, target: "_blank", rel: "noopener noreferrer" },
-        };
+        // Annotated rather than inferred. Inference widens the branches into
+        // a union whose shorter branch carries `target?: undefined`, and that
+        // does not satisfy the library's Attributes index signature. The unit
+        // tests cannot catch this, because vitest does not type check.
+        //
+        // The attributes are rebuilt rather than spread over. An editor who
+        // set target on an internal link would otherwise keep it, and the
+        // rule "internal links stay in this tab" would hold only sometimes.
+        const next: sanitizeHtml.Attributes =
+          internalPath || handsOff
+            ? { href }
+            : { href, target: "_blank", rel: "noopener noreferrer" };
+
+        return { tagName: "a", attribs: next };
       },
       img: (tagName, attribs) => ({
         tagName: "img",
@@ -1623,10 +1630,17 @@ export function RichText({ value }: { value: string | null | undefined }) {
 }
 ```
 
-- [ ] **Step 8: Run the whole suite**
+- [ ] **Step 8: Run the whole suite and the type checker**
 
 Run: `npm test`
 Expected: PASS.
+
+Run: `npx tsc --noEmit -p tsconfig.json`
+Expected: errors ONLY in the five files Task 8 rewires (`about/page.tsx`,
+`blog/page.tsx`, `blog/[slug]/page.tsx`, `post-card.tsx`, `rich-text.tsx`), and
+none anywhere else. Vitest does not type check, so a green suite says nothing
+about whether this file compiles. An earlier run of this plan shipped a
+`sanitize.ts` that passed every test and failed the build.
 
 - [ ] **Step 9: Commit**
 
