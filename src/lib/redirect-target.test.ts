@@ -31,4 +31,29 @@ describe("resolveRedirectTarget", () => {
     expect(resolveRedirectTarget("/\\evil.example")).toBe("/");
     expect(resolveRedirectTarget("/\\/evil.example")).toBe("/");
   });
+
+  // These pin the shape of the implementation, not just its answer on the
+  // obvious inputs. A version that merely refused the prefixes "//", "/\" and
+  // "/\/" would pass every test above and let all three of these through. The
+  // URL parser strips a tab, a newline and a carriage return before it parses,
+  // so "/\t/evil.example" is "//evil.example" by the time a browser resolves
+  // it, and that is another site. Comparing the resolved origin is what
+  // catches them, so any rewrite that goes back to matching prefixes has to
+  // fail here.
+  it("refuses a tab hidden between the leading slashes", () => {
+    expect(resolveRedirectTarget("/\t/evil.example")).toBe("/");
+  });
+
+  it("refuses a newline hidden between the leading slashes", () => {
+    expect(resolveRedirectTarget("/\n/evil.example")).toBe("/");
+  });
+
+  it("refuses a carriage return hidden before a protocol-relative address", () => {
+    expect(resolveRedirectTarget("/\r//evil.example")).toBe("/");
+  });
+
+  it("refuses the same trick spelled with a backslash", () => {
+    expect(resolveRedirectTarget("/\t\\evil.example")).toBe("/");
+    expect(resolveRedirectTarget("/\r\n/evil.example")).toBe("/");
+  });
 });
