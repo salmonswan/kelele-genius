@@ -166,12 +166,23 @@ redesign.
 - **Blog post**: title, slug, excerpt, cover image, body rich text, published
   date.
 
-Every collection gets a `status` field with `draft` and `published`. The site
-shows only published items to the public, and drafts only in preview.
+FAQ entries, team members and blog posts get a `status` field with `draft` and
+`published`. The site shows only published items to the public, and drafts only
+in preview.
 
-Two roles in Directus: an administrator for the user, and an editor that can
-read and write content and nothing else. This is the point of the move, so the
-editor role's limits are verified rather than assumed.
+**The About page does not get a status field, and this is a real loss against
+Sanity.** Sanity kept a draft as a separate document, so the published version
+stayed live while an edit was in progress. Directus stores one row. A status
+field on a one-row collection would not hide an unpublished edit; setting it to
+draft would blank the live About page. So an edit to the About heading or intro
+is live the moment the editor saves it. That copy is two fields and changes
+rarely, which is why this is acceptable rather than good. It must be written
+down where an editor will meet it, not only here.
+
+Three roles in Directus: an administrator for the user, an editor that can read
+and write content and nothing else, and a preview account whose only power is
+to read drafts through a token the site holds. The editor's limits are the
+point of the whole move, so they are verified rather than assumed.
 
 ## The site
 
