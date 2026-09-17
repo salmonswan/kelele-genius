@@ -72,12 +72,12 @@ jobs:
           echo "bundle references: $found"
           test "$found" = "kelele-genius-staging"
 
-      # A staging build wired to the production dataset would let a staging edit
-      # change live content. The dataset is inlined at build time, so the
+      # A staging build wired to the production CMS would let a staging edit
+      # change live content. The CMS address is inlined at build time, so the
       # running container is the only place it can be confirmed.
-      - name: Verify staging reads the staging dataset
+      - name: Verify staging reads the staging CMS
         run: |
           found=$(ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes root@${{ secrets.DEPLOY_HOST }} \
             'curl -s http://127.0.0.1:8035/api/health')
           echo "health: $found"
-          echo "$found" | grep -q '"sanityDataset":"staging"'
+          echo "$found" | grep -q '"cms":"https://cms-staging.fikia.app"'

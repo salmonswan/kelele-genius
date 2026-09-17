@@ -63,11 +63,11 @@ jobs:
           echo "bundle references: $found"
           test "$found" = "kelele-genius"
 
-      # Production reading the staging dataset would put unreviewed staging
+      # Production reading the staging CMS would put unreviewed staging
       # copy in front of live users.
-      - name: Verify production reads the production dataset
+      - name: Verify production reads the production CMS
         run: |
           found=$(ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes root@${{ secrets.DEPLOY_HOST }} \
             'curl -s http://127.0.0.1:8032/api/health')
           echo "health: $found"
-          echo "$found" | grep -q '"sanityDataset":"production"'
+          echo "$found" | grep -q '"cms":"https://cms.fikia.app"'
