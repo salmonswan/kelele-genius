@@ -1048,7 +1048,7 @@ export function pathsForCollection(collection: string): RevalidatePathTarget[] {
 - [ ] **Step 4: Run the tests and make sure they pass**
 
 Run: `npx vitest run src/cms/tags.test.ts`
-Expected: PASS, 8 tests.
+Expected: PASS, 7 tests.
 
 - [ ] **Step 5: Commit**
 
