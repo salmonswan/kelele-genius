@@ -1,0 +1,255 @@
+# Directus CMS Design
+
+Date: 2026-09-17
+Status: approved in chat, pending user review of this document
+
+## Problem
+
+The Sanity trial has ended. The project dropped to Sanity's free plan and the
+site still works, but the free plan has no editor role: a person who edits copy
+must be an Administrator, which also lets them delete datasets and tokens. The
+free plan also caps the project at 2 datasets and 2 webhooks, both of which we
+already use in full, so there is no room to grow.
+
+The decision is to replace Sanity with a self-hosted Directus.
+
+## What we are replacing
+
+Sanity currently provides four things:
+
+1. An editing app at `/studio`, embedded in the Next.js site.
+2. Four content types: the About page, FAQ entries, team members, blog posts.
+3. A preview of unpublished edits, through draft mode and the Presentation tool.
+4. A webhook per dataset that calls `/api/revalidate` so a publish reaches the
+   live page within seconds.
+
+The content itself is small: 1 About page, 5 FAQ entries, 2 team members, 0
+blog posts and 0 images.
+
+## Goals
+
+- Editors get a real editor role that cannot delete the project.
+- Editors can see their unpublished changes before anyone else does.
+- Publishing reaches the live page without a deploy, as it does today.
+- The About, Blog and blog post pages look and behave exactly as they do now.
+- No other site on the shared server is disturbed.
+
+## Non-goals
+
+- Click to edit on the page itself. Directus offers this through a visual editor
+  library. It needs edit markers through every content component and keeps
+  needing them as pages change. Split screen preview is enough.
+- Moving any Firebase data. Creators, users and waitlist stay where they are.
+- Changing how the About and blog pages look.
+- Rebuilding the blog. There are no posts yet.
+
+## Decisions
+
+1. **Replace Sanity outright rather than run both.** With one page, 5 FAQs and
+   2 people, a gradual migration behind a switch would cost more than it saves.
+
+2. **Two Directus containers and one Postgres, in one Docker project.** The
+   server cannot create another Docker network: all address pools are
+   subnetted, 37 are in use, and `docker network create` fails. A fix sits in
+   `/etc/docker/daemon.json` but needs a Docker restart, which bounces 72
+   containers, and that is the user's call. Exactly one network is currently
+   empty, `anchorpoint-fleet_default`, and the user chose to take it. Putting
+   staging and production Directus in a single Docker project means they share
+   that one network, so this consumes the last free slot and no more.
+
+3. **Postgres, not SQLite.** SQLite would avoid a container, but the user chose
+   to keep the staging and production split, and two Directus instances against
+   one Postgres is the ordinary arrangement. Each instance gets its own
+   database inside that one Postgres.
+
+4. **The editor lives at its own address, not inside the site.** Directus ships
+   its own app, so the embedded `/studio` route is deleted rather than replaced.
+   Directus is reached at `cms.fikia.app` and `cms-staging.fikia.app`, proxied
+   by the shared nginx like every other site on the host. We control that DNS
+   through Porkbun, so nothing waits on a registrar.
+
+5. **Rich text becomes HTML, cleaned before it renders.** Sanity stores rich
+   text as Portable Text, a structured format with its own renderer. Directus
+   stores HTML from its editor. The site sanitises that HTML and renders it,
+   keeping the current typography classes.
+
+6. **Publishing reuses `/api/revalidate`.** The route already maps a content
+   type to cache tags and paths. Only how the request is authenticated changes:
+   Sanity signs the body, while Directus sends a shared secret in a header.
+
+7. **Preview uses Directus Live Preview.** Directus shows the real page in a
+   split pane beside the fields, with desktop and mobile widths. It refreshes
+   when the editor saves, not as they type.
+
+## Licensing, and a prerequisite the user must do
+
+Directus is under the Business Source License. Organisations under $5M annual
+revenue and fewer than 50 employees get it free through the Open Innovation
+Grant. Kelele qualifies. The key arrives by email and often lands in spam.
+
+Two properties of that key shape the setup:
+
+- A key carries 5 activations, and an activation binds to a project's
+  `PUBLIC_URL` on first use. Staging and production are separate activations.
+  This is another reason each Directus instance gets a fixed public address
+  from the start rather than being moved later.
+- An activation must be released before its instance is destroyed. Wiping the
+  database or deleting the container without deactivating first leaves the
+  activation bound and counting against the 5. Any teardown step in the plan
+  must deactivate first.
+
+Applying for the key is the user's to do. Nothing else can start until the key
+exists, so it is the first item in the implementation plan.
+
+## What runs on the server
+
+One Docker project, `kelele-cms`, at `/root/kelele_cms`, with three containers:
+
+| Container | Purpose | Reachable at |
+|---|---|---|
+| `postgres` | Holds both Directus databases | inside the project only |
+| `directus-prod` | Live editing | `127.0.0.1:8055` |
+| `directus-staging` | Rehearsal editing | `127.0.0.1:8057` |
+
+Ports 8055 and 8057 were confirmed free. 8056 is taken by another site.
+
+Both Directus containers bind to loopback only, so nothing is exposed except
+through nginx. Each gets its own vhost with a certificate from the certbot
+already installed on the host. `cms-staging.fikia.app` carries the same HTTP
+basic auth as the staging site, with Directus's own login behind it.
+
+Volumes: one for Postgres data, one for uploaded files per instance. Uploads
+must not share a volume, or staging edits would alter live files.
+
+Required settings per Directus instance: `SECRET`, `PUBLIC_URL`, the `DB_*`
+connection settings, and the initial `ADMIN_EMAIL` and `ADMIN_PASSWORD`. Every
+secret is generated on the server and stored in `pass`, never in the repo.
+`CONTENT_SECURITY_POLICY_DIRECTIVES__FRAME_SRC` is set to the matching site
+address, so Directus may show the site inside its preview pane.
+
+The compose file lives in the repo under `deploy/cms/` so it is reviewable, but
+it is a separate Docker project from the website and is never brought up by the
+website's deploy. The website's own deploy must not touch it.
+
+## Content model
+
+Four collections, mirroring the current Sanity schema so the pages need no
+redesign.
+
+- **About page**, a single item: intro rich text, and the ordering of the FAQ
+  and team sections as they are today.
+- **FAQ entry**: question, answer rich text, sort order.
+- **Team member**: name, role, photo, short bio, sort order.
+- **Blog post**: title, slug, excerpt, cover image, body rich text, published
+  date.
+
+Every collection gets a `status` field with `draft` and `published`. The site
+shows only published items to the public, and drafts only in preview.
+
+Two roles in Directus: an administrator for the user, and an editor that can
+read and write content and nothing else. This is the point of the move, so the
+editor role's limits are verified rather than assumed.
+
+## The site
+
+The Sanity code is replaced by a smaller equivalent under `src/cms/`:
+
+| Today | Becomes |
+|---|---|
+| `src/sanity/lib/client.ts` | `src/cms/client.ts`, a typed fetch wrapper |
+| `src/sanity/lib/fetch.ts` | `src/cms/fetch.ts`, published and draft reads |
+| `src/sanity/lib/queries.ts` | `src/cms/queries.ts`, Directus REST queries |
+| `src/sanity/lib/tags.ts` | `src/cms/tags.ts`, unchanged in shape |
+| `src/sanity/schemaTypes/*` | nothing; the model lives in Directus |
+| `src/app/studio/**` | deleted |
+| `src/components/content/rich-text.tsx` | renders sanitised HTML |
+
+`src/sanity/lib/fetch.ts` carries a guard that fails the build when a content
+read fails during `next build`, so a broken read cannot bake an error page into
+static HTML. That guard moves across unchanged. AGENTS.md records why it exists.
+
+The three content routes keep rendering per request. AGENTS.md explains why, and
+that reasoning does not change with the source of the content.
+
+Images move from Sanity's image service to Directus files. The site reads them
+from the Directus address, which is added to the allowed image hosts in
+`next.config.ts`. There are no images today, so nothing needs converting.
+
+## Preview
+
+1. Each collection in Directus gets a preview address, for example
+   `https://genius.kelelecollective.org/blog/{{slug}}?preview=true`.
+2. The site's preview route checks a shared preview key, turns on draft mode and
+   redirects to the page, which is what `/api/draft-mode/enable` does today.
+3. In draft mode the site reads drafts as well as published items.
+4. The site allows Directus to show it in a frame, through a
+   `Content-Security-Policy: frame-ancestors` header naming only the matching
+   Directus address. Staging site allows staging Directus, live allows live.
+
+The existing `/api/draft-mode/disable` route stays, including its guard against
+being used to redirect somewhere off the site.
+
+## Publishing
+
+A Directus flow runs when an item is created, updated or deleted. It sends the
+collection name to `/api/revalidate` with a shared secret in a header. The route
+maps that to cache tags and paths and expires them, exactly as it does now. Every
+branch logs, and an unmapped collection returns a success response with
+`revalidated: false` plus an error line, so a silent miss is impossible.
+
+The current signature check from `next-sanity` is replaced by a constant-time
+comparison of the shared secret. The secret lives in `pass` and in the server
+environment.
+
+## Moving the content
+
+A script reads the published content from Sanity's public API and writes it into
+Directus through the Directus API, for the About page, the 5 FAQ entries and the
+2 team members. It is idempotent, reports a count, and refuses to run unless the
+target Directus address matches the one passed to it. Every item is then checked
+by eye against the live site, which takes minutes at this size.
+
+## Cutover and rollback
+
+1. Directus goes up and is filled while Sanity keeps serving both sites.
+2. Staging switches first. The About and Blog pages are checked, a publish is
+   timed from save to live page, and preview is checked as an editor.
+3. Production switches only after staging is right.
+4. The Sanity code, dependencies and keys are removed in a separate commit,
+   after production has run on Directus.
+
+Rollback before step 4 is a revert and a redeploy, because the Sanity code and
+its datasets are still in place. After step 4 it is a revert of that commit.
+The Sanity project is left in place, not deleted, until the user says otherwise.
+
+## Verification
+
+Each item is a check to run, not a claim to make.
+
+- An editor account can change copy and cannot delete a collection or a user.
+- A draft is invisible on the public page and visible in preview.
+- A save in Directus reaches the live page, with the time it took recorded.
+- The About page shows the intro, all 5 FAQ entries and both team members.
+- A blog post created in Directus appears at `/blog` and at its own address.
+- Rich text renders with the same headings, links and spacing as today.
+- A page whose content is missing returns 404, not a server error.
+- With Directus stopped, the site still serves its pages rather than failing,
+  and `next build` fails loudly rather than baking an error page.
+- The other sites on the server are unaffected: container count and nginx
+  vhosts are counted before and after.
+
+## Risks
+
+- **The last network slot is spent.** Taking `anchorpoint-fleet_default` means
+  that service cannot start again until Docker's address pools are widened,
+  which needs the pending restart. The user accepted this.
+- **A licence activation can be stranded.** Destroying an instance without
+  deactivating burns one of five. Teardown steps must deactivate first.
+- **We now own updates and backups.** Directus and Postgres need patching, and
+  the Postgres volume needs a backup that someone has restored at least once.
+  Sanity did this for us.
+- **Memory.** Two Directus instances take roughly half a gigabyte together on a
+  server with about 14GB free. Comfortable, but not free.
+- **HTML instead of structured text.** Pasting from a word processor can carry
+  odd markup into a page. Sanitising on render limits the damage, and the
+  editor's own formatting is the normal path.
