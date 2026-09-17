@@ -10,7 +10,23 @@ if (!cmsUrl) {
     "Missing NEXT_PUBLIC_CMS_URL. Set it in .env.local locally, and as a build argument in docker-compose.yml before deploying.",
   );
 }
-const cmsOrigin = new URL(cmsUrl).origin;
+
+// Parsed once and reused below. A malformed value (missing scheme, stray
+// characters) would otherwise throw a bare "Invalid URL" from `new URL`,
+// which buries the message above that is meant to explain the problem.
+let parsedCmsUrl: URL;
+try {
+  parsedCmsUrl = new URL(cmsUrl);
+} catch {
+  throw new Error(
+    `NEXT_PUBLIC_CMS_URL is not a valid URL: "${cmsUrl}". It must be an absolute address such as https://cms-staging.fikia.app.`,
+  );
+}
+const cmsOrigin = parsedCmsUrl.origin;
+// The image host must be reached over whatever protocol the CMS actually
+// uses. Pinning "https" here would 400 every image if Directus is ever
+// reached over plain http.
+const cmsProtocol = parsedCmsUrl.protocol === "http:" ? "http" : "https";
 
 const nextConfig: NextConfig = {
   output: "standalone",
@@ -29,8 +45,8 @@ const nextConfig: NextConfig = {
         hostname: "lh3.googleusercontent.com",
       },
       {
-        protocol: "https",
-        hostname: new URL(cmsUrl).hostname,
+        protocol: cmsProtocol,
+        hostname: parsedCmsUrl.hostname,
       },
     ],
   },
