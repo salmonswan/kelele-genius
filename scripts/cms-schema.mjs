@@ -224,14 +224,27 @@ const PUBLIC_PERMISSIONS = [
   permission("directus_files", "read"),
 ];
 
-// An editor writes content and touches nothing else. No delete on the content
-// collections, and no settings, users, roles or policies.
+// An editor writes content and touches nothing else. Delete is granted on the
+// three repeatable content collections (faq_entries, team_members, posts) but
+// not on about_page: that collection is a singleton with exactly one row, and
+// deleting it would leave the About page with no content at all. There is no
+// "add another" affordance to recover from that, so about_page keeps create,
+// read and update only.
+//
+// No delete on directus_files. The relation from posts.cover_image sets the
+// column to null on delete rather than blocking it, so an editor who deletes
+// a file another published post still uses would silently blank that post's
+// image for every visitor. An orphaned, unused file sitting in the library is
+// a cosmetic cost; a live page silently losing its picture is not. No delete
+// on settings, users, roles or policies either.
+const DELETABLE_COLLECTIONS = CONTENT_COLLECTIONS.filter((c) => c !== "about_page");
 const EDITOR_PERMISSIONS = [
   ...CONTENT_COLLECTIONS.flatMap((c) => [
     permission(c, "create"),
     permission(c, "read"),
     permission(c, "update"),
   ]),
+  ...DELETABLE_COLLECTIONS.map((c) => permission(c, "delete")),
   permission("directus_files", "create"),
   permission("directus_files", "read"),
   permission("directus_files", "update"),
@@ -719,7 +732,7 @@ async function main() {
   const editorPolicy = await ensurePolicy(EDITOR_POLICY, {
     app_access: true,
     icon: "edit",
-    description: "Writes content. No delete, and no settings, users, roles or policies.",
+    description: "Writes content and can delete faq_entries, team_members and posts. No delete on about_page or directus_files, and no settings, users, roles or policies.",
   });
   const editorRole = await ensureRole(EDITOR_ROLE, "edit");
   await ensureAccess(editorRole, editorPolicy, EDITOR_ROLE);
