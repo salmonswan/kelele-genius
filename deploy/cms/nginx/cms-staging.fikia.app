@@ -6,6 +6,13 @@
 # An A record for cms-staging.fikia.app must exist first: the *.fikia.app
 # wildcard points elsewhere and certbot fails without it.
 #
+# Certbot then rewrites the installed copy: it moves the name onto a 443
+# block, adds the certificate lines, and appends a second server block that
+# redirects port 80 to https. This file stays as the pre-certificate version
+# so it can be installed on a host that has no certificate yet, which means
+# the installed copy has those extra lines and this one does not. Edit here,
+# rsync, and re-run certbot rather than editing the installed copy alone.
+#
 # limit_req_zone is an http-level directive and is legal in this file only
 # because the host includes sites-enabled at http scope. A zone name another
 # project already uses fails `nginx -t`, and a failed reload takes every site
@@ -31,6 +38,10 @@ server {
 
     location /auth/ {
         limit_req          zone=kelele_cms_staging_auth burst=3 nodelay;
+        # nginx answers a refused request with 503 by default, which reads as
+        # "the CMS is down" and tells a client nothing about retrying. 429 is
+        # the code for this, so set it rather than take the default.
+        limit_req_status   429;
         proxy_pass         http://127.0.0.1:8057;
         proxy_http_version 1.1;
         proxy_set_header   Host              $host;
