@@ -1973,15 +1973,42 @@ const nextConfig: NextConfig = {
 export default nextConfig;
 ```
 
-- [ ] **Step 8: Add the build argument to the website's compose file**
+- [ ] **Step 8: Add the build argument in BOTH places, and keep the Sanity pair**
 
-In `docker-compose.yml`, under `services.web.build.args`, replace the two Sanity lines with one CMS line:
+A `NEXT_PUBLIC_*` value has to be declared in two files or the deploy build
+fails. Compose passing a build argument the Dockerfile never declares with `ARG`
+is silently discarded, the variable is unset inside the builder, and
+`next.config.ts` throws. Nothing local catches this, because a local build reads
+`.env.local` instead.
+
+In `docker-compose.yml`, under `services.web.build.args`, ADD the CMS line and
+leave the two Sanity lines in place:
 
 ```yaml
         NEXT_PUBLIC_CMS_URL: ${NEXT_PUBLIC_CMS_URL:?set in .env}
+        # The two below are kept deliberately until Sanity is removed in
+        # Task 14. `sanity.config.ts` calls `required()` on them at module
+        # scope and `/studio` still exists, so dropping them here makes the
+        # built image throw for an editor at runtime. Task 14 removes all
+        # three Sanity references at once.
+        NEXT_PUBLIC_SANITY_PROJECT_ID: ${NEXT_PUBLIC_SANITY_PROJECT_ID:?set in .env}
+        NEXT_PUBLIC_SANITY_DATASET: ${NEXT_PUBLIC_SANITY_DATASET:?set in .env}
 ```
 
-Leave every other build argument alone.
+In `Dockerfile`, beside the existing `ARG` lines, add:
+
+```
+ARG NEXT_PUBLIC_CMS_URL
+```
+
+and in the `ENV` block below them:
+
+```
+ENV NEXT_PUBLIC_CMS_URL=$NEXT_PUBLIC_CMS_URL
+```
+
+Verify by building the image with the arguments passed explicitly, not by
+relying on `.env.local`, because that file is exactly what hides this failure.
 
 - [ ] **Step 9: Point local development at staging Directus**
 
@@ -2854,7 +2881,10 @@ export const config = {
 
 - [ ] **Step 5: Remove the Sanity build arguments and environment values**
 
-In `docker-compose.yml` confirm no `NEXT_PUBLIC_SANITY_*` build argument remains. On both servers, remove the Sanity lines from `.env`:
+In `docker-compose.yml` remove the two `NEXT_PUBLIC_SANITY_*` build arguments and
+the comment above them. In `Dockerfile` remove the matching two `ARG` lines and
+two `ENV` lines. Both files carry the pair; removing it from only one leaves a
+build argument that goes nowhere or an environment variable that is never set. On both servers, remove the Sanity lines from `.env`:
 
 ```bash
 ssh newvps 'for d in /root/kelele_web_next /root/kelele_web_next_staging; do
