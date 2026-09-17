@@ -1,0 +1,111 @@
+# The Kelele CMS. Its own Docker project, separate from the website, on the
+# shared Contabo host. Three containers: one Postgres holding two databases,
+# one Directus for production and one for staging.
+#
+# Deploy with the project name spelled out, never a bare `docker compose up`:
+#   docker compose -p kelele-cms up -d --wait
+# The website's deploy must never touch this project, and this project must
+# never touch the website's.
+#
+# Every credential is `${VAR:?}` rather than a default. A stack that starts
+# quietly on a placeholder password is worse than one that refuses to start.
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: kelele-cms-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: directus_prod
+      POSTGRES_USER: directus
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+    volumes:
+      - kelele_cms_pgdata:/var/lib/postgresql/data
+      # Creates the second database on first boot. Postgres runs everything in
+      # this directory once, only when the data volume is empty, so this is a
+      # one time bootstrap and not a migration.
+      - ./init/create-staging-db.sh:/docker-entrypoint-initdb.d/create-staging-db.sh:ro
+    # No published port. Nothing outside this project needs it, and the host
+    # already runs several other projects' databases.
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U directus -d directus_prod"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  directus-prod:
+    # The major version is load-bearing. Directus 12 Core cannot express "the
+    # public sees published items only", which is what keeps drafts off a
+    # subdomain that has to be public because the admin lives there.
+    image: directus/directus:11.17.4
+    container_name: kelele-cms-directus-prod
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      SECRET: ${DIRECTUS_SECRET_PROD:?set DIRECTUS_SECRET_PROD}
+      DB_CLIENT: pg
+      DB_HOST: postgres
+      DB_PORT: '5432'
+      DB_DATABASE: directus_prod
+      DB_USER: directus
+      DB_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      ADMIN_EMAIL: ${DIRECTUS_ADMIN_EMAIL:?set DIRECTUS_ADMIN_EMAIL}
+      ADMIN_PASSWORD: ${DIRECTUS_ADMIN_PASSWORD_PROD:?set DIRECTUS_ADMIN_PASSWORD_PROD}
+      PUBLIC_URL: https://cms.fikia.app
+      # The site talks to Directus server to server, and the only browser
+      # client is the Directus admin on its own address.
+      CORS_ENABLED: 'false'
+      # Lets the Directus preview pane show the live site inside a frame. The
+      # site answers with a matching frame-ancestors header; both sides have
+      # to agree or the pane stays blank.
+      CONTENT_SECURITY_POLICY_DIRECTIVES__FRAME_SRC: '["https://genius.kelelecollective.org"]'
+      ASSETS_TRANSFORM_MAX_CONCURRENT: '4'
+    volumes:
+      - kelele_cms_uploads_prod:/directus/uploads
+    ports:
+      # Loopback only. The shared nginx is what puts this on the internet.
+      - "127.0.0.1:8055:8055"
+
+  directus-staging:
+    image: directus/directus:11.17.4
+    container_name: kelele-cms-directus-staging
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      SECRET: ${DIRECTUS_SECRET_STAGING:?set DIRECTUS_SECRET_STAGING}
+      DB_CLIENT: pg
+      DB_HOST: postgres
+      DB_PORT: '5432'
+      DB_DATABASE: directus_staging
+      DB_USER: directus
+      DB_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      ADMIN_EMAIL: ${DIRECTUS_ADMIN_EMAIL:?set DIRECTUS_ADMIN_EMAIL}
+      ADMIN_PASSWORD: ${DIRECTUS_ADMIN_PASSWORD_STAGING:?set DIRECTUS_ADMIN_PASSWORD_STAGING}
+      PUBLIC_URL: https://cms-staging.fikia.app
+      CORS_ENABLED: 'false'
+      CONTENT_SECURITY_POLICY_DIRECTIVES__FRAME_SRC: '["https://genius-staging.fikia.app"]'
+      ASSETS_TRANSFORM_MAX_CONCURRENT: '4'
+    volumes:
+      # A separate volume on purpose. Sharing one would let a staging edit
+      # replace a file the live site is serving.
+      - kelele_cms_uploads_staging:/directus/uploads
+    ports:
+      - "127.0.0.1:8057:8055"
+
+volumes:
+  kelele_cms_pgdata:
+  kelele_cms_uploads_prod:
+  kelele_cms_uploads_staging:
+
+# Docker cannot auto-allocate a network on this host: its default address
+# pools are fully subnetted. A network that names its own subnet skips the
+# allocator, which is how the website's own compose file already works.
+# 10.95.0.0/24 was confirmed unused.
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 10.95.0.0/24
