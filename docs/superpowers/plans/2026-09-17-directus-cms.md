@@ -29,6 +29,15 @@ Every task's requirements implicitly include this section.
 - Never stop, restart or disable a shared service.
 - Transfer files with `rsync`, never `scp`.
 - Build images on the server, never locally.
+- `docker compose up -d --wait` returns before Directus is serving. Directus runs
+  under PM2 and its listener appears a few seconds after the container does,
+  while it is still running migrations and creating the first administrator. The
+  published port is already held by `docker-proxy` during that window, so a
+  request is accepted and then reset. Any health check against a
+  just-started Directus must retry for about a minute before calling it a
+  failure. Found the hard way in Task 1, after a reset was mistaken for a
+  network fault and the subnet, the NAT rules and the bridge were all ruled out
+  before the real cause was found.
 
 **Secrets**
 
