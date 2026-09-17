@@ -3,17 +3,22 @@ import { TAG_ABOUT, TAG_POSTS, pathsForCollection, tagsForCollection } from "./t
 
 describe("tagsForCollection", () => {
   it("maps posts to the posts tag", () => {
-    expect(tagsForCollection("posts")).toEqual([TAG_POSTS]);
+    expect(tagsForCollection("posts")).toEqual(["cms:posts"]);
   });
 
   it("maps every collection the about page reads to the about tag", () => {
-    expect(tagsForCollection("about_page")).toEqual([TAG_ABOUT]);
-    expect(tagsForCollection("faq_entries")).toEqual([TAG_ABOUT]);
-    expect(tagsForCollection("team_members")).toEqual([TAG_ABOUT]);
+    expect(tagsForCollection("about_page")).toEqual(["cms:about"]);
+    expect(tagsForCollection("faq_entries")).toEqual(["cms:about"]);
+    expect(tagsForCollection("team_members")).toEqual(["cms:about"]);
   });
 
   it("returns no tags for a collection it does not know", () => {
     expect(tagsForCollection("something_new")).toEqual([]);
+  });
+
+  it("exports the tag strings the rest of the site expects", () => {
+    expect(TAG_POSTS).toBe("cms:posts");
+    expect(TAG_ABOUT).toBe("cms:about");
   });
 });
 
