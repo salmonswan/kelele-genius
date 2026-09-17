@@ -102,6 +102,6 @@ many items exist and invites walking the set.
 ## An empty About page reads as an empty object
 
 With no row in the singleton, `GET /items/about_page` answers
-`{"data":{}}`. Not `null`, and not an object whose fields are `null`. Anything
-reading `heading` or `intro` gets `undefined`, so it has to cope with a missing
-field rather than a null one.
+`{"data":{"id":null}}`. Not `null`, and not an object whose other fields are
+`null`. Anything reading `heading` or `intro` gets `undefined`, so it has to
+cope with a missing field rather than a null one.
