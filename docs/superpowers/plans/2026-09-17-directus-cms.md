@@ -467,6 +467,11 @@ server {
 
     location /auth/ {
         limit_req          zone=kelele_cms_auth burst=3 nodelay;
+        # nginx answers a refused request with 503 by default, which reads as
+        # an outage and tells the caller nothing about retrying. 429 is what a
+        # rate limit means. Without this line the verification below sees 503
+        # and the check looks like a failure when the limit is working.
+        limit_req_status   429;
         proxy_pass         http://127.0.0.1:8055;
         proxy_http_version 1.1;
         proxy_set_header   Host              $host;
