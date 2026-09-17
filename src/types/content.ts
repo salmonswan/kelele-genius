@@ -1,42 +1,46 @@
-import type { PortableTextBlock } from "@portabletext/react";
+// Field names follow Directus, which uses snake_case, rather than being
+// renamed on the way in. One spelling from the database to the page means
+// there is no mapping layer to fall out of step.
 
-export interface SanityImage {
-  _type: "image";
-  asset?: { _ref: string; _type: "reference" };
-  alt?: string;
-  hotspot?: { x: number; y: number; height: number; width: number };
-}
-
-export interface PostListItem {
-  _id: string;
-  title: string;
-  slug: string;
-  excerpt?: string;
-  publishedAt?: string;
-  authorName?: string;
-  coverImage?: SanityImage;
-}
-
-export interface Post extends PostListItem {
-  body?: PortableTextBlock[];
+export interface AboutPage {
+  heading: string | null;
+  // WYSIWYG fields arrive as HTML and are sanitised at render, never here.
+  intro: string | null;
 }
 
 export interface FaqEntry {
-  _id: string;
+  id: string;
   question: string;
-  answer: PortableTextBlock[];
+  answer: string;
 }
 
 export interface TeamMember {
-  _id: string;
+  id: string;
   name: string;
   initials: string;
-  role?: string;
+  role?: string | null;
 }
 
+export interface PostListItem {
+  id: string;
+  title: string;
+  slug: string;
+  excerpt?: string | null;
+  published_at?: string | null;
+  author_name?: string | null;
+  // The id of a file in Directus, not a URL. assetUrl() in src/cms/env.ts
+  // turns it into one.
+  cover_image?: string | null;
+  cover_image_alt?: string | null;
+}
+
+export interface Post extends PostListItem {
+  body?: string | null;
+}
+
+// What the About page needs, gathered from its three reads.
 export interface AboutContent {
-  heading: string | null;
-  intro: PortableTextBlock[] | null;
+  page: AboutPage | null;
   faqs: FaqEntry[];
   team: TeamMember[];
 }
