@@ -89,25 +89,34 @@ blog posts and 0 images.
    split pane beside the fields, with desktop and mobile widths. It refreshes
    when the editor saves, not as they type.
 
-## Licensing, and a prerequisite the user must do
+## Version and licensing
 
-Directus is under the Business Source License. Organisations under $5M annual
-revenue and fewer than 50 employees get it free through the Open Innovation
-Grant. Kelele qualifies. The key arrives by email and often lands in spam.
+**Directus is pinned to `directus/directus:11.17.4`.** The major version is
+load-bearing, for two separate reasons:
 
-Two properties of that key shape the setup:
+- **Directus 12 Core cannot express "the public sees published items only".**
+  That single rule is the whole point of the draft and published split here.
+  Without it every unpublished draft is readable by anyone who asks the API,
+  on an address that has to be public because the editor lives there.
+- **Directus 11 needs no licence key.** Version 11 is under the Business
+  Source License, free to self-host for an organisation of Kelele's size, and
+  it reads no licence variable at all. Version 12 moved to a different licence
+  and takes a `LICENSE_KEY`.
 
-- A key carries 5 activations, and an activation binds to a project's
-  `PUBLIC_URL` on first use. Staging and production are separate activations.
-  This is another reason each Directus instance gets a fixed public address
-  from the start rather than being moved later.
-- An activation must be released before its instance is destroyed. Wiping the
-  database or deleting the container without deactivating first leaves the
-  activation bound and counting against the 5. Any teardown step in the plan
-  must deactivate first.
+An earlier draft of this spec said the user had to apply for an Open
+Innovation Grant key before anything could start. That was written against
+Directus 12 and does not apply to the pinned version. There is no key, no
+activation count, and no prerequisite: the implementation can start straight
+away.
 
-Applying for the key is the user's to do. Nothing else can start until the key
-exists, so it is the first item in the implementation plan.
+This is not a guess. The same shared server already runs
+`directus/directus:11.17.4` for another project, with no licence variable in
+its environment, answering `{"status":"ok"}` on `/server/health`. That
+instance is the working template this plan copies.
+
+Staying on 11 means no upstream security patches once 11 stops being
+supported. Revisit the version when Directus 12 can express a published-only
+public read, or when 11 stops receiving fixes, whichever comes first.
 
 ## What runs on the server
 
@@ -123,8 +132,14 @@ Ports 8055 and 8057 were confirmed free. 8056 is taken by another site.
 
 Both Directus containers bind to loopback only, so nothing is exposed except
 through nginx. Each gets its own vhost with a certificate from the certbot
-already installed on the host. `cms-staging.fikia.app` carries the same HTTP
-basic auth as the staging site, with Directus's own login behind it.
+already installed on the host.
+
+Neither CMS address carries HTTP basic auth. Directus's own login is the gate,
+with nginx rate limiting `/auth/` to five attempts a minute per address. This
+copies the vhost already serving the other project's Directus on this host. A
+basic auth wall in front would also block the site's own server-to-server
+reads and the publish callback, which is a failure that looks like an empty
+page rather than a refusal.
 
 Volumes: one for Postgres data, one for uploaded files per instance. Uploads
 must not share a volume, or staging edits would alter live files.
@@ -248,8 +263,9 @@ Each item is a check to run, not a claim to make.
 
 ## Risks
 
-- **A licence activation can be stranded.** Destroying an instance without
-  deactivating burns one of five. Teardown steps must deactivate first.
+- **The version is pinned and cannot simply be bumped.** Moving to Directus 12
+  loses the published-only public read this design depends on. A version bump
+  is a design change, not a patch.
 - **We now own updates and backups.** Directus and Postgres need patching, and
   the Postgres volume needs a backup that someone has restored at least once.
   Sanity did this for us.
