@@ -53,16 +53,18 @@ export function sanitizeRichText(html: string | null | undefined): string {
         // them leaves an empty one behind.
         const handsOff = /^(mailto|tel):/i.test(href);
 
-        return {
-          tagName: "a",
-          // The attributes are rebuilt rather than spread over. An editor who
-          // set target on an internal link would otherwise keep it, and the
-          // rule "internal links stay in this tab" would hold only sometimes.
-          attribs:
-            internalPath || handsOff
-              ? { href }
-              : { href, target: "_blank", rel: "noopener noreferrer" },
-        };
+        // Annotated rather than inferred. Inference widens the two branches
+        // into a union whose no-target branch carries `target?: undefined`,
+        // and that does not satisfy the library's Attributes index signature.
+        const next: sanitizeHtml.Attributes =
+          internalPath || handsOff
+            ? { href }
+            : { href, target: "_blank", rel: "noopener noreferrer" };
+
+        // The attributes are rebuilt rather than spread over. An editor who
+        // set target on an internal link would otherwise keep it, and the
+        // rule "internal links stay in this tab" would hold only sometimes.
+        return { tagName: "a", attribs: next };
       },
       img: (tagName, attribs) => ({
         tagName: "img",
