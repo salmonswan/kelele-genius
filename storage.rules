@@ -15,13 +15,16 @@ service firebase.storage {
       // their own prefix, so nobody can touch another creator's files even
       // once authenticated.
       //
-      // Only create is granted, never update, so an uploaded object can
-      // never be overwritten. A creator changing their photo uploads a new
-      // object at a new path instead; that is intended, and it removes
-      // defacement-by-overwrite as a possibility rather than just making it
-      // harder to pull off.
+      // resource == null makes an uploaded file permanent. In Storage rules,
+      // unlike Firestore rules, `create` covers every upload of file contents,
+      // including one that replaces an existing file; `update` only covers
+      // metadata changes. So granting create alone does not stop an overwrite.
+      // This was shipped without the check once and a staging probe caught it.
+      // A creator changing their photo uploads a new file at a new random
+      // address instead, which the app already does.
       allow create: if request.auth != null
         && request.auth.uid == uid
+        && resource == null
         && request.resource.size < 6 * 1024 * 1024
         && request.resource.contentType.matches('image/.*');
     }
