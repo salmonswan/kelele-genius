@@ -1,43 +1,40 @@
 import { FaqAccordion, type FaqItem } from "@/components/about/faq-accordion";
 import { RichText } from "@/components/content/rich-text";
-import { isProductionBuildPhase, sanityFetch } from "@/sanity/lib/fetch";
-import { ABOUT_QUERY } from "@/sanity/lib/queries";
-import { TAG_ABOUT } from "@/sanity/lib/tags";
-import type { AboutContent } from "@/types/content";
+import { cmsFetch, isProductionBuildPhase } from "@/cms/fetch";
+import { ABOUT_PAGE_QUERY, FAQ_QUERY, TEAM_QUERY } from "@/cms/queries";
+import { TAG_ABOUT } from "@/cms/tags";
+import type { AboutContent, AboutPage, FaqEntry, TeamMember } from "@/types/content";
 
 // This route renders per request rather than being prerendered with tagged
-// revalidation. See README's "How publishing reaches the live site" for why:
-// tag invalidation itself works, but the published fetch reads Sanity's
-// eventually-consistent CDN, and a re-render triggered right after a publish
-// can refetch and cache a stale value for a full hour. Rendering per request
-// sidesteps that race, and at this site's traffic stays well within the free
-// plan's CDN request quota.
+// revalidation. See README's "How publishing reaches the live site". The
+// reasoning was written about Sanity's CDN and the conclusion still holds for
+// Directus: reading fresh on every request is what makes a publish show up on
+// the very next load, and this site's traffic makes that cheap.
 export const dynamic = "force-dynamic";
 
-// Unlike the blog, an About page with no heading, no intro, no FAQ and no
-// team is never a legitimate state - an editor simply not having published
-// yet still leaves the aboutPage document with its heading and intro set.
-// Reaching this only happens when Sanity itself could not be reached (missing
-// dataset, outage), so it is kept apart from a normal empty result and given
-// its own message rather than silently rendering a blank page.
+// Unlike the blog, an About page with no heading, no intro, no FAQ and no team
+// is never a legitimate state. Reaching this only happens when Directus could
+// not be reached, so it is kept apart from a normal empty result and given its
+// own message rather than silently rendering a blank page.
 async function getAboutContent(): Promise<AboutContent | null> {
   try {
-    return await sanityFetch<AboutContent>({
-      query: ABOUT_QUERY,
-      tags: [TAG_ABOUT],
-    });
+    // Three reads rather than Sanity's one query, run together. They go to our
+    // own server, so the extra two cost nothing that matters.
+    const [page, faqs, team] = await Promise.all([
+      cmsFetch<AboutPage>({ query: ABOUT_PAGE_QUERY, tags: [TAG_ABOUT] }),
+      cmsFetch<FaqEntry[]>({ query: FAQ_QUERY, tags: [TAG_ABOUT] }),
+      cmsFetch<TeamMember[]>({ query: TEAM_QUERY, tags: [TAG_ABOUT] }),
+    ]);
+    return { page, faqs, team };
   } catch (error) {
     // During the build's initial static generation there is no previously
     // built page to fall back to, so swallowing this would bake the
-    // unavailable message into the static HTML and ship it, permanently,
-    // until source changes force a rebuild. Fail the build instead: it stops
-    // the deploy and leaves whatever was last built running. At runtime the
-    // fallback below is safe because Next keeps serving the last good page
-    // on a revalidation failure.
+    // unavailable message into the static HTML and ship it until source
+    // changes force a rebuild. Fail the build instead.
     if (isProductionBuildPhase()) {
       throw error;
     }
-    console.error("Failed to fetch About content from Sanity:", error);
+    console.error("Failed to fetch About content from the CMS:", error);
     return null;
   }
 }
@@ -55,7 +52,9 @@ export default async function AboutPage() {
     );
   }
 
-  const { heading, intro, faqs, team } = content;
+  const { page, faqs, team } = content;
+  const heading = page?.heading ?? null;
+  const intro = page?.intro ?? null;
 
   // FaqAccordion takes a ReactNode answer, so the rendered rich text is handed
   // straight to it and the accordion itself needs no change.
@@ -93,7 +92,7 @@ export default async function AboutPage() {
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
             {team.map((member) => (
               <div
-                key={member._id}
+                key={member.id}
                 className="flex flex-col items-center text-center bg-white rounded-2xl border border-kelele-gray-border p-6"
               >
                 <div className="w-16 h-16 rounded-full bg-kelele-pink text-white flex items-center justify-center font-heading font-bold text-lg">

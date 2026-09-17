@@ -1,6 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
-import { urlForImage } from "@/sanity/lib/image";
+import { assetUrl } from "@/cms/env";
 import type { PostListItem } from "@/types/content";
 
 function formatDate(value: string | undefined) {
@@ -15,17 +15,17 @@ function formatDate(value: string | undefined) {
 }
 
 export function PostCard({ post }: { post: PostListItem }) {
-  const published = formatDate(post.publishedAt);
+  const published = formatDate(post.published_at ?? undefined);
 
   return (
     <Link
       href={`/blog/${post.slug}`}
       className="block overflow-hidden rounded-2xl border border-kelele-gray-border bg-white transition-shadow hover:shadow-md"
     >
-      {post.coverImage?.asset ? (
+      {post.cover_image ? (
         <Image
-          src={urlForImage(post.coverImage).width(1200).height(630).url()}
-          alt={post.coverImage.alt ?? ""}
+          src={assetUrl(post.cover_image)}
+          alt={post.cover_image_alt ?? ""}
           width={1200}
           height={630}
           className="h-48 w-full object-cover"
@@ -36,9 +36,9 @@ export function PostCard({ post }: { post: PostListItem }) {
         {post.excerpt ? (
           <p className="mt-2 text-sm text-kelele-gray-mid leading-relaxed">{post.excerpt}</p>
         ) : null}
-        {published || post.authorName ? (
+        {published || post.author_name ? (
           <p className="mt-3 text-xs text-kelele-gray-mid">
-            {[post.authorName, published].filter(Boolean).join(" - ")}
+            {[post.author_name, published].filter(Boolean).join(" - ")}
           </p>
         ) : null}
       </div>
