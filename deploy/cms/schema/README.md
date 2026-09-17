@@ -4,7 +4,8 @@
 
 `scripts/cms-schema.mjs` builds the whole model through the Directus REST API.
 It creates the four collections and their fields, the public read policy, the
-`Content editor` role and the `Site preview` user. It is safe to run again: it
+`Content editor` role, the `Site preview` user, and the `Revalidate the site`
+flow that calls the site when content changes. It is safe to run again: it
 creates what is missing, corrects a field whose required flag or default has
 drifted, and reports zero creations on a second run.
 
@@ -17,8 +18,13 @@ this migration exists.
 CMS_URL=http://127.0.0.1:8057 \
 CMS_ADMIN_EMAIL=ewutung@gmail.com \
 CMS_ADMIN_PASSWORD="$(pass show fikia/kelele-cms/admin-password-staging)" \
+CMS_SITE_URL=https://genius-staging.fikia.app \
+CMS_REVALIDATE_SECRET="$(pass show fikia/kelele-cms/revalidate-secret-staging)" \
 node scripts/cms-schema.mjs --tokens-dir /some/private/dir
 ```
+
+For production use port 8055, the production password, the production secret,
+and `CMS_SITE_URL=https://genius.kelelecollective.org`.
 
 Both instances listen on loopback on the shared host, so reach them through an
 ssh tunnel rather than over the public address:
@@ -42,7 +48,9 @@ a diff and so the shape of the database is readable without signing in.
 
 It is not the way the model gets built, for one reason that matters: a snapshot
 carries collections, fields and relations, and carries no policies, no roles, no
-permissions and no users. Those are data, not schema. Applying a snapshot to a
+permissions, no users and no flows. Those are data, not schema. A refreshed
+export after this flow was created came back byte for byte identical, which is
+the proof. Applying a snapshot to a
 fresh instance would give you the tables and leave the public unable to read a
 single one of them.
 
@@ -53,19 +61,38 @@ npx directus schema apply --yes snapshot.yaml
 ```
 
 `--dry-run` in place of `--yes` prints the difference instead of writing it, and
-is the quickest way to check that two instances agree. Refresh the snapshot
-after any change to the model:
+is the quickest way to check that two instances agree.
+
+## Refreshing the snapshot, and the secret it can carry
+
+Refresh it after any change to the model, with:
 
 ```bash
-ssh newvps 'docker exec kelele-cms-directus-staging npx directus schema snapshot --yes /tmp/snapshot.yaml
-docker cp kelele-cms-directus-staging:/tmp/snapshot.yaml /root/kelele_cms/snapshot.yaml
-docker exec kelele-cms-directus-staging rm /tmp/snapshot.yaml'
-rsync -az root@62.169.31.146:/root/kelele_cms/snapshot.yaml deploy/cms/schema/snapshot.yaml
-ssh newvps 'rm /root/kelele_cms/snapshot.yaml'
+scripts/cms-snapshot.sh
 ```
 
-The temporary copies are removed at both ends so a schema file does not sit in
-an uploads volume the public can read.
+**A re-export can carry a live secret into the repository.** Each collection has
+a `preview_url` field, and the preview address ends in `?key=<preview secret>`.
+Set that address in Directus and the next export writes the secret into
+`snapshot.yaml`, which is a committed file. All four values are `null` today, so
+the committed snapshot is clean.
+
+That is why the refresh goes through the script rather than by hand. It fetches
+the new file to a temporary path, then refuses to install it if `key=` appears
+anywhere in it. On a refusal it prints the offending lines and leaves the
+committed snapshot untouched. Clear the preview address in Directus, or remove
+the value from the exported file yourself, and run it again.
+
+Check by hand before committing an export made any other way:
+
+```bash
+grep -n 'key=' deploy/cms/schema/snapshot.yaml
+```
+
+Nothing printed means the file is safe to commit.
+
+The script removes the temporary copies at both ends, so a schema file does not
+sit in an uploads volume the public can read.
 
 ## The About page has no draft state
 
