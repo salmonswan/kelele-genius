@@ -125,8 +125,6 @@ async function ensureCreativeProfile(uid, displayName, email) {
     linkedin: "",
     website: "",
     portfolioOther: "",
-    reviewNotes: "",
-    reapplyAfter: "",
     createdAt: FieldValue.serverTimestamp(),
   });
   console.log(`  + created: creators/${uid}`);
