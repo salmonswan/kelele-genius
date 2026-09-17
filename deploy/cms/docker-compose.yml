@@ -4,6 +4,11 @@
 #
 # Deploy with the project name spelled out, never a bare `docker compose up`:
 #   docker compose -p kelele-cms up -d --wait
+# The server .env also sets COMPOSE_PROJECT_NAME=kelele-cms, so a bare command
+# run from /root/kelele_cms does pick the right project. Spell it out anyway.
+# Nothing pins the name in any other directory, and that is where a bare
+# command reaches another project's containers.
+#
 # The website's deploy must never touch this project, and this project must
 # never touch the website's.
 #
@@ -66,6 +71,17 @@ services:
     ports:
       # Loopback only. The shared nginx is what puts this on the internet.
       - "127.0.0.1:8055:8055"
+    # Without this, `up -d --wait` returns as soon as the container is running,
+    # which is well before Directus is serving. Directus runs under PM2 and
+    # opens its port only after it has applied migrations, so a deploy check
+    # fired too early gets a connection reset and reads as a failure.
+    # The image has no curl. It does have Node, which has fetch built in.
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8055/server/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
 
   directus-staging:
     image: directus/directus:11.17.4
@@ -94,6 +110,14 @@ services:
       - kelele_cms_uploads_staging:/directus/uploads
     ports:
       - "127.0.0.1:8057:8055"
+    # Same probe as production. The port is the container's own 8055; the 8057
+    # above is only how the host reaches it.
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8055/server/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
 
 volumes:
   kelele_cms_pgdata:
