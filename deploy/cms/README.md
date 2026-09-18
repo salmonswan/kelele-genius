@@ -233,10 +233,18 @@ directory.
 ssh newvps 'set -e
 docker volume inspect kelele-cms_kelele_cms_uploads_prod > /dev/null
 test -s /root/backups/kelele-cms-uploads-prod-2026-09-17.tar.gz
+docker run --rm -v /root/backups:/in:ro alpine \
+  tar tzf /in/kelele-cms-uploads-prod-2026-09-17.tar.gz > /dev/null
 docker run --rm \
   -v kelele-cms_kelele_cms_uploads_prod:/data -v /root/backups:/in alpine \
   sh -c "rm -rf /data/* /data/.[!.]* 2>/dev/null; tar xzf /in/kelele-cms-uploads-prod-2026-09-17.tar.gz -C /data"'
 ```
+
+`test -s` proves only that the archive is not zero bytes. The command after it
+empties the volume before `tar` has read a single byte of the archive, so a
+truncated or corrupt one leaves you with nothing at all. Listing the archive
+first reads it end to end, and `set -e` stops the restore there, while the
+volume is still intact.
 
 ### 5. Start Directus again
 
@@ -276,3 +284,39 @@ rm -f /tmp/rehearsal.sql.gz'
 
 The two counts must match. Until somebody has seen them match, the backup is an
 untested assumption and not a recovery plan.
+
+### The uploads volume, rehearsed the same way
+
+The database is only half the backup, so rehearse the archive too. It goes into
+a scratch volume, never over the real one. Run it on the same pair of backups
+as the database rehearsal.
+
+```bash
+ssh newvps 'set -e
+docker volume inspect kelele-cms_kelele_cms_uploads_staging > /dev/null
+docker run --rm \
+  -v kelele-cms_kelele_cms_uploads_staging:/data:ro -v /root/backups:/out alpine \
+  tar czf /out/kelele-cms-uploads-rehearsal.tar.gz -C /data .
+docker run --rm -v /root/backups:/in:ro alpine \
+  tar tzf /in/kelele-cms-uploads-rehearsal.tar.gz > /dev/null
+docker volume create kelele-cms-uploads-rehearsal > /dev/null
+docker run --rm \
+  -v kelele-cms-uploads-rehearsal:/data -v /root/backups:/in alpine \
+  sh -c "rm -rf /data/* /data/.[!.]* 2>/dev/null; tar xzf /in/kelele-cms-uploads-rehearsal.tar.gz -C /data"'
+```
+
+Compare the bytes, not the file names, then clean up:
+
+```bash
+ssh newvps 'docker run --rm -v kelele-cms_kelele_cms_uploads_staging:/data:ro alpine \
+  sh -c "cd /data && sha256sum * | grep -v directus-health-file | sort"
+docker run --rm -v kelele-cms-uploads-rehearsal:/data:ro alpine \
+  sh -c "cd /data && sha256sum * | grep -v directus-health-file | sort"
+docker volume rm kelele-cms-uploads-rehearsal
+rm -f /root/backups/kelele-cms-uploads-rehearsal.tar.gz'
+```
+
+The two lists must match line for line. `directus-health-file` is left out on
+purpose. Directus rewrites it on every health probe, so its checksum differs
+between any two reads of the same volume and it is evidence of nothing. Every
+other file is a real upload and must come back byte for byte.
