@@ -3,6 +3,7 @@ import type {
   PriceRange,
   Specialty,
 } from "@/types/creator";
+import { isUgandaDistrict } from "@/lib/uganda-districts";
 
 export interface SideSkillEntry {
   discipline: string | null;
@@ -87,7 +88,7 @@ export const emptyForm: ApplyForm = {
   whatsapp: "",
   company: "",
   companyRole: "none",
-  location: "Kampala",
+  location: "",
   bio: "",
   photoFile: null,
   photoUrl: null,
@@ -146,6 +147,13 @@ export function stepProblems(step: number, v: ApplyForm): StepProblem[] {
       need("name", v.name.trim().length > 0, "Enter your full name.");
       need("email", v.email.trim().length > 0, "Enter your email address.");
       need("phone", v.phone.trim().length > 0, "Enter your phone number.");
+      // A profile saved before the district list keeps its old free text
+      // until someone edits it, and then has to pick from the list.
+      if (v.location.trim().length === 0) {
+        need("location", false, "Choose your district.");
+      } else {
+        need("location", isUgandaDistrict(v.location), "Choose your district from the list.");
+      }
       need("bio", v.bio.trim().length > 0, "Write a short bio.");
       break;
     case 1:

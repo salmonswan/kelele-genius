@@ -14,11 +14,26 @@ const fields = (step: number, form: ApplyForm) =>
 
 describe("stepProblems", () => {
   it("names every empty required field on the About step, in page order", () => {
-    expect(fields(0, emptyForm)).toEqual(["name", "email", "phone", "bio"]);
+    expect(fields(0, emptyForm)).toEqual(["name", "email", "phone", "location", "bio"]);
+  });
+
+  it("starts with no district chosen", () => {
+    expect(emptyForm.location).toBe("");
+  });
+
+  it("accepts a district from the list", () => {
+    const form = { ...emptyForm, name: "A", email: "a@b.co", phone: "1", location: "Gulu", bio: "x" };
+    expect(fields(0, form)).toEqual([]);
+  });
+
+  it("asks an older profile to pick a district from the list", () => {
+    const form = { ...emptyForm, name: "A", email: "a@b.co", phone: "1", location: "Ntinda", bio: "x" };
+    const [p] = stepProblems(0, form);
+    expect(p).toEqual({ field: "location", message: "Choose your district from the list." });
   });
 
   it("treats spaces as empty", () => {
-    const form = { ...emptyForm, name: "  ", email: "a@b.co", phone: "1", bio: "x" };
+    const form = { ...emptyForm, name: "  ", email: "a@b.co", phone: "1", location: "Kampala", bio: "x" };
     expect(fields(0, form)).toEqual(["name"]);
   });
 

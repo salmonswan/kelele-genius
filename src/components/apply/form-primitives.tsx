@@ -114,6 +114,56 @@ export function TextField({
   );
 }
 
+// A dropdown with a blank first choice, so nothing is picked until the
+// person picks it. A saved value that is not among the options (a profile
+// saved before the list existed) still shows, marked as needing a new pick.
+export function SelectField({
+  id,
+  error,
+  label,
+  required,
+  value,
+  onChange,
+  placeholder,
+  options,
+}: {
+  id: string;
+  error?: string;
+  label: string;
+  required?: boolean;
+  value: string;
+  onChange: (v: string) => void;
+  placeholder: string;
+  options: readonly string[];
+}) {
+  const errorId = `${id}-error`;
+  const unlisted = value !== "" && !options.includes(value);
+  return (
+    <div className="flex flex-col gap-1.5">
+      <FieldLabel required={required} htmlFor={id}>
+        {label}
+      </FieldLabel>
+      <select
+        id={id}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? errorId : undefined}
+        className={inputClass(error) + (value === "" ? " text-kelele-gray-mid" : " text-kelele-dark")}
+      >
+        <option value="">{placeholder}</option>
+        {unlisted && <option value={value}>{value} (not in the list)</option>}
+        {options.map((o) => (
+          <option key={o} value={o} className="text-kelele-dark">
+            {o}
+          </option>
+        ))}
+      </select>
+      <FieldError id={errorId} message={error} />
+    </div>
+  );
+}
+
 export function ChipToggle({
   active,
   onClick,

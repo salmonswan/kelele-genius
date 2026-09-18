@@ -6,7 +6,8 @@ import { UserRound } from "lucide-react";
 import type { ApplyForm } from "@/lib/apply/schema";
 import type { CompanyRole } from "@/types/creator";
 import { buildInitials } from "@/types/user";
-import { ChipToggle, FieldLabel, FormCard, TextField } from "./form-primitives";
+import { ChipToggle, FieldLabel, FormCard, SelectField, TextField } from "./form-primitives";
+import { UGANDA_DISTRICTS } from "@/lib/uganda-districts";
 import { PhotoCropper } from "./photo-cropper";
 
 const COMPANY_ROLES: [CompanyRole, string][] = [
@@ -98,12 +99,15 @@ export function StepAbout({
         </div>
       )}
 
-      <TextField
-        label="Location"
+      <SelectField
+        id="apply-location"
+        error={errors.location}
+        label="District"
         required
         value={form.location}
         onChange={(v) => set({ location: v })}
-        placeholder="e.g. Kampala"
+        placeholder="Choose your district"
+        options={UGANDA_DISTRICTS}
       />
       <TextField
         id="apply-bio"
