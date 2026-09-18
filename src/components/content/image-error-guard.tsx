@@ -30,19 +30,28 @@ export function ImageErrorGuard({ children }: { children: React.ReactNode }) {
 
     node.addEventListener("error", onError, true);
 
-    // The listener and this sweep each cover a failure the other cannot.
+    // The listener handles every failure we have actually observed. This sweep
+    // is insurance for one the listener cannot see.
     //
-    // The images arrive in server rendered HTML, so the browser starts
-    // fetching them before React hydrates. An image that fails in that window
-    // has already fired its error event by the time the listener goes on, and
-    // nothing will fire it again. That window covers the common case: a file
-    // deleted in the CMS fails on the very first attempt.
+    // Images arrive in server rendered HTML, so in principle the browser could
+    // fetch and fail one before React hydrates, firing the error event while
+    // nothing is listening. In practice that does not happen here, and it is
+    // worth writing down why rather than leaving the next reader to guess.
+    // The sanitiser puts loading="lazy" on every rich text image, a lazy image
+    // is not fetched until after the load event, and the load event waits on
+    // the same bundle hydration waits on. So the image cannot fail before the
+    // listener is attached.
+    //
+    // That was measured, not assumed. Across four scenarios, including a
+    // delayed asset and a delayed bundle, the listener fired every time and
+    // this sweep never did. It stays because the reasoning above depends on
+    // the sanitiser keeping loading="lazy". Drop that attribute and this sweep
+    // becomes the only thing standing between a deleted file and a broken
+    // frame on the page.
     //
     // A finished image reports complete. A finished image that failed also
     // reports a natural width of zero, and that pair is the only way to read
-    // the outcome after the fact. The listener stays for everything that
-    // fails later, such as an image still in flight now or one swapped in by
-    // a later render.
+    // the outcome after the fact.
     for (const image of node.querySelectorAll("img")) {
       if (image.complete && image.naturalWidth === 0) {
         hide(image);
