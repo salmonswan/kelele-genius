@@ -6,6 +6,7 @@ import { BackgroundCards } from "./background-cards";
 import { LandingCard } from "./landing-card";
 import { FinderAuthCard } from "./finder-auth-card";
 import { CreatorLandingCard } from "./creator-landing-card";
+import { LegalLinks } from "@/components/app-shell/legal-links";
 
 type View = "landing" | "finder" | "creator";
 
@@ -89,6 +90,10 @@ export function AuthScreen({
             </motion.div>
           )}
         </AnimatePresence>
+      </div>
+
+      <div className="absolute inset-x-0 bottom-0 pb-4 flex items-center justify-center gap-4 text-xs text-white/60">
+        <LegalLinks linkClassName="rounded-sm outline-none hover:text-white focus-visible:ring-2 focus-visible:ring-white/70 transition-colors" />
       </div>
     </div>
   );
