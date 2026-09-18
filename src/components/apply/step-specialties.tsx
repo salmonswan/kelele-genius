@@ -1,14 +1,14 @@
 "use client";
 
 import { X } from "lucide-react";
-import type { ApplyForm } from "@/lib/apply/schema";
+import { addTools, type ApplyForm } from "@/lib/apply/schema";
 import { softwareList, specialtyLabels } from "@/lib/constants";
 import type { Specialty } from "@/types/creator";
 import {
   ChipToggle,
   FieldLabel,
   FormCard,
-  TextField,
+  inputClass,
 } from "./form-primitives";
 
 const ALL_SPECIALTIES = Object.keys(specialtyLabels) as Specialty[];
@@ -39,10 +39,8 @@ export function StepSpecialties({
   }
 
   function addCustomSoftware() {
-    const v = form.customSoftware.trim();
-    if (!v || form.software.includes(v)) return;
     set({
-      software: [...form.software, v],
+      software: addTools(form.software, form.customSoftware, softwareList),
       customSoftware: "",
     });
   }
@@ -93,22 +91,34 @@ export function StepSpecialties({
           ))}
         </div>
 
-        <div className="flex items-end gap-2 mt-2">
-          <div className="flex-1">
-            <TextField
-              label=""
+        <div className="mt-2 flex flex-col gap-1.5">
+          <FieldLabel htmlFor="apply-custom-tools">Other tools not listed above</FieldLabel>
+          <div className="flex gap-2">
+            <input
+              id="apply-custom-tools"
               value={form.customSoftware}
-              onChange={(v) => set({ customSoftware: v })}
-              placeholder="Add custom tool..."
+              onChange={(e) => set({ customSoftware: e.target.value })}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  addCustomSoftware();
+                }
+              }}
+              placeholder="e.g. Krita, Logic Pro, Unreal Engine"
+              aria-describedby="apply-custom-tools-hint"
+              className={inputClass() + " flex-1 min-w-0"}
             />
+            <button
+              type="button"
+              onClick={addCustomSoftware}
+              className="h-[46px] px-5 rounded-[10px] border border-kelele-gray-border text-sm font-semibold hover:bg-kelele-gray-light"
+            >
+              Add
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={addCustomSoftware}
-            className="h-[46px] px-5 rounded-[10px] border border-kelele-gray-border text-sm font-semibold hover:bg-kelele-gray-light"
-          >
-            Add
-          </button>
+          <p id="apply-custom-tools-hint" className="text-[12px] text-kelele-gray-mid">
+            Separate tools with commas. Each one is added on its own.
+          </p>
         </div>
 
         {customEntries.length > 0 && (

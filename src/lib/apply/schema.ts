@@ -213,3 +213,23 @@ export function prefillFromAccount(
     email: form.email.trim() ? form.email : account.email,
   };
 }
+
+// Adds the tools typed into the "other tools" box. Tools are separated by
+// commas and each becomes its own entry. A tool already on the list is picked
+// by its listed name, and nothing is added twice, whatever the capitals.
+export function addTools(
+  current: string[],
+  typed: string,
+  listed: readonly string[],
+): string[] {
+  const key = (s: string) => s.toLowerCase();
+  const seen = new Set(current.map(key));
+  const added: string[] = [];
+  for (const piece of typed.split(",")) {
+    const name = piece.trim().replace(/\s+/g, " ");
+    if (!name || seen.has(key(name))) continue;
+    seen.add(key(name));
+    added.push(listed.find((l) => key(l) === key(name)) ?? name);
+  }
+  return added.length ? [...current, ...added] : current;
+}

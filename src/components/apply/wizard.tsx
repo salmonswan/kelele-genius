@@ -8,6 +8,7 @@ import { AlertCircle, CheckCircle2, Info, LogIn, Loader2, X } from "lucide-react
 import { toast } from "sonner";
 import {
   stepProblems,
+  addTools,
   emptyForm,
   SAMPLE_GRADIENT_COLORS,
   STEP_TITLES,
@@ -15,6 +16,7 @@ import {
   prefillFromAccount,
   type ApplyForm,
 } from "@/lib/apply/schema";
+import { softwareList } from "@/lib/constants";
 import { addCreator, upsertCreator } from "@/lib/firestore/creators";
 import { uploadImage } from "@/lib/firebase/storage";
 import { auth } from "@/lib/firebase/client";
@@ -182,6 +184,14 @@ export function ApplyWizard({
       return;
     }
     setCheckedStep(null);
+    // Tools typed into the other-tools box but not added with the Add
+    // button would otherwise be dropped without a word.
+    if (form.customSoftware.trim()) {
+      set({
+        software: addTools(form.software, form.customSoftware, softwareList),
+        customSoftware: "",
+      });
+    }
     setStep(step + 1);
   }
 

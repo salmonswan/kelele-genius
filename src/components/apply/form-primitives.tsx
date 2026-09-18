@@ -54,7 +54,7 @@ export function FieldError({ id, message }: { id: string; message?: string }) {
   );
 }
 
-const inputClass = (error?: string) =>
+export const inputClass = (error?: string) =>
   "px-4 py-3 rounded-[10px] bg-kelele-gray-light border text-sm placeholder:text-kelele-gray-mid focus:outline-none focus:border-kelele-pink focus:border-[1.5px] " +
   (error ? "border-kelele-pink border-[1.5px]" : "border-kelele-gray-border");
 
