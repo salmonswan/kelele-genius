@@ -4,7 +4,7 @@ import { adminDb } from "@/lib/firebase/admin";
 import { normaliseInviteCode, INVITE_CODE_LENGTH, formatInviteCode, INVITE_LIFETIME_DAYS } from "./code";
 import { hashInviteCode, generateInviteCode } from "./hash";
 import { decideRedeem, type InviteRecord, type RedeemDecision } from "./decide";
-import { isEmailAllowed } from "./allowlist";
+import { isEmailAllowed, ALLOWLIST_UNSET_MESSAGE } from "./allowlist";
 import { inviteEmailContent } from "./email-content";
 import { sendInviteEmail } from "./send-email";
 
@@ -61,6 +61,19 @@ export async function hasApplyGrant(uid: string): Promise<boolean> {
 
 export class InviteRefusedError extends Error {}
 
+// Thrown only after the email has already gone out. The admin must not be
+// told nothing was saved, because a resend would give the creator a second,
+// working code while the first email still points at one that will refuse.
+export class InviteSentButNotSavedError extends Error {
+  constructor(public readonly inviteId: string, cause: unknown) {
+    super(
+      "The email went out, but the invite could not be saved, so its code will not work. " +
+        "Send a new invite and tell the creator to use the newer email.",
+      { cause },
+    );
+  }
+}
+
 const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export async function createAndSendInvite(
@@ -71,7 +84,11 @@ export async function createAndSendInvite(
   if (!EMAIL_SHAPE.test(email)) {
     throw new InviteRefusedError("That does not look like an email address.");
   }
-  if (!isEmailAllowed(email, process.env.INVITE_EMAIL_ALLOWLIST)) {
+  const allowlistRaw = process.env.INVITE_EMAIL_ALLOWLIST;
+  if (!isEmailAllowed(email, allowlistRaw)) {
+    if (!allowlistRaw || allowlistRaw.trim().length === 0) {
+      throw new InviteRefusedError(ALLOWLIST_UNSET_MESSAGE);
+    }
     throw new InviteRefusedError(
       "This site only sends invites to test addresses. Add the address to INVITE_EMAIL_ALLOWLIST first.",
     );
@@ -91,15 +108,22 @@ export async function createAndSendInvite(
 
   // create() fails if the id exists. A collision needs two equal random codes
   // out of about 850 billion, and failing loudly is still right if it happens.
-  await invitesCol().doc(id).create({
-    email,
-    createdBy: adminUid,
-    createdAt: Timestamp.fromDate(now),
-    expiresAt: Timestamp.fromDate(expiresAt),
-    status: "waiting",
-    usedBy: null,
-    usedAt: null,
-  });
+  // The email already went out at this point, so a failure here is reported
+  // differently than one before the send.
+  try {
+    await invitesCol().doc(id).create({
+      email,
+      createdBy: adminUid,
+      createdAt: Timestamp.fromDate(now),
+      expiresAt: Timestamp.fromDate(expiresAt),
+      status: "waiting",
+      usedBy: null,
+      usedAt: null,
+    });
+  } catch (error) {
+    console.error(`[invites] sent but not saved invite=${id.slice(0, 12)} by=${adminUid}`, error);
+    throw new InviteSentButNotSavedError(id, error);
+  }
   console.log(`[invites] sent invite=${id.slice(0, 12)} by=${adminUid}`);
   return { id, code: formatInviteCode(code) };
 }

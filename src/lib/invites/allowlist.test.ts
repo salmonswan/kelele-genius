@@ -2,9 +2,14 @@ import { describe, expect, it } from "vitest";
 import { isEmailAllowed } from "./allowlist";
 
 describe("isEmailAllowed", () => {
-  it("allows everything when no list is set, which is production", () => {
-    expect(isEmailAllowed("anyone@example.com", undefined)).toBe(true);
-    expect(isEmailAllowed("anyone@example.com", "")).toBe(true);
+  it("refuses everything when the setting is unset, so a missing config fails closed", () => {
+    expect(isEmailAllowed("anyone@example.com", undefined)).toBe(false);
+    expect(isEmailAllowed("anyone@example.com", "")).toBe(false);
+    expect(isEmailAllowed("anyone@example.com", "   ")).toBe(false);
+  });
+
+  it("allows everything when the setting is exactly *, which is production", () => {
+    expect(isEmailAllowed("anyone@example.com", "*")).toBe(true);
   });
 
   it("allows only listed addresses, ignoring case and spaces", () => {
