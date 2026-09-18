@@ -49,7 +49,7 @@ export function CreatorLandingCard({ contactEmail, next = "/apply", onBack, onFi
         Join as a Creator
       </h1>
       <p className="mt-1.5 text-center text-[13px] text-kelele-gray-mid leading-relaxed max-w-md mx-auto">
-        Creators join Kelele by invitation.
+        Share your work with people who hire.
       </p>
 
       <div className="mt-5 mx-auto max-w-[400px]">
