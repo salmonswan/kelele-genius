@@ -24,29 +24,29 @@ describe("generateInviteCode", () => {
 
 describe("normaliseInviteCode", () => {
   it("accepts the formatted, spaced and lower case forms", () => {
-    expect(normaliseInviteCode("klx7-m4qp")).toBe("KLX7M4QP");
-    expect(normaliseInviteCode(" KLX7 M4QP ")).toBe("KLX7M4QP");
-    expect(normaliseInviteCode("KLX7M4QP")).toBe("KLX7M4QP");
+    expect(normaliseInviteCode("kmx7-h4qp")).toBe("KMX7H4QP");
+    expect(normaliseInviteCode(" KMX7 H4QP ")).toBe("KMX7H4QP");
+    expect(normaliseInviteCode("KMX7H4QP")).toBe("KMX7H4QP");
   });
 });
 
 describe("formatInviteCode", () => {
   it("puts a hyphen in the middle", () => {
-    expect(formatInviteCode("KLX7M4QP")).toBe("KLX7-M4QP");
+    expect(formatInviteCode("KMX7H4QP")).toBe("KMX7-H4QP");
   });
 });
 
 describe("hashInviteCode", () => {
   it("is the hex SHA-256 of the code", () => {
-    // echo -n KLX7M4QP | sha256sum
-    expect(hashInviteCode("KLX7M4QP")).toBe(
-      "0e1572977a3252466854285bc222f3efd2771299a678815e3ed33dffb2b9a108",
+    // printf %s KMX7H4QP | sha256sum
+    expect(hashInviteCode("KMX7H4QP")).toBe(
+      "64e2e124b7554ad82e76a67b530a443e2de94c2e37674333cef2c46d69aacd4c",
     );
   });
 
   it("gives the same hash for every typed form of one code", () => {
-    const a = hashInviteCode(normaliseInviteCode("klx7-m4qp"));
-    const b = hashInviteCode(normaliseInviteCode("KLX7 M4QP"));
+    const a = hashInviteCode(normaliseInviteCode("kmx7-h4qp"));
+    const b = hashInviteCode(normaliseInviteCode("KMX7 H4QP"));
     expect(a).toBe(b);
   });
 });
