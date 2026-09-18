@@ -15,6 +15,7 @@
     "audit": "npm run audit:capture && npm run audit:diff && npm run audit:view"
   },
   "dependencies": {
+    "@azure/communication-email": "^1.1.0",
     "@base-ui/react": "^1.4.1",
     "@hookform/resolvers": "^5.2.2",
     "@portabletext/react": "^7.0.1",
