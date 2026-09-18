@@ -22,6 +22,7 @@ import { toast } from "sonner";
 import { useAuthStore, useCurrentUser } from "@/stores/auth";
 import { useAllCreators } from "@/hooks/use-creators";
 import { StatusBadge } from "@/components/status-badge";
+import { InvitesPanel } from "@/components/admin/invites-panel";
 import { updateCreator, togglePublic } from "@/lib/firestore/creators";
 import {
   EMPTY_REVIEW,
@@ -121,6 +122,7 @@ function AdminBody({ reviewerName }: { reviewerName: string }) {
   const [notYetFeedback, setNotYetFeedback] = useState<NotYetFeedback | null>(
     null,
   );
+  const [tab, setTab] = useState<"applications" | "invites">("applications");
 
   const counts = useMemo(() => {
     const c = {
@@ -146,11 +148,33 @@ function AdminBody({ reviewerName }: { reviewerName: string }) {
           Admin Panel
         </h1>
         <p className="mt-1 text-sm text-kelele-gray-mid">
-          Manage creator applications and vetting
+          Manage creator applications and invites
         </p>
       </header>
 
-      <div className="mt-6 flex gap-3 overflow-x-auto">
+      <div className="mt-6 flex gap-2" role="tablist">
+        {(["applications", "invites"] as const).map((t) => (
+          <button
+            key={t}
+            type="button"
+            role="tab"
+            aria-selected={tab === t}
+            onClick={() => setTab(t)}
+            className={
+              "px-3.5 py-1.5 rounded-full border text-[13px] font-semibold transition-colors " +
+              (tab === t
+                ? "bg-kelele-dark border-kelele-dark text-white"
+                : "bg-white border-kelele-gray-border text-kelele-dark hover:bg-kelele-gray-light")
+            }
+          >
+            {t === "applications" ? "Applications" : "Invites"}
+          </button>
+        ))}
+      </div>
+
+      {tab === "applications" ? (
+        <>
+          <div className="mt-6 flex gap-3 overflow-x-auto">
         <StatCard
           label="Verified"
           value={counts.verified}
@@ -247,6 +271,12 @@ function AdminBody({ reviewerName }: { reviewerName: string }) {
           feedback={notYetFeedback}
           onClose={() => setNotYetFeedback(null)}
         />
+      )}
+        </>
+      ) : (
+        <div className="mt-6">
+          <InvitesPanel />
+        </div>
       )}
     </div>
   );
