@@ -47,3 +47,8 @@ export function postQuery(slug: string): CmsQuery {
     limit: 1,
   };
 }
+
+export const SITE_SETTINGS_QUERY: CmsQuery = {
+  collection: "site_settings",
+  fields: ["creator_contact_email"],
+};

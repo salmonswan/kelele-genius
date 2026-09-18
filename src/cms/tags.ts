@@ -5,6 +5,7 @@ export const TAG_ABOUT = "cms:about";
 // Both legal pages share one tag. A publish carries no kind, so the webhook
 // cannot tell which of the two changed.
 export const TAG_LEGAL = "cms:legal";
+export const TAG_SITE_SETTINGS = "cms:site-settings";
 
 // Any new collection must be added here. A collection that falls through
 // returns no tags, and /api/revalidate logs an error rather than reporting
@@ -19,6 +20,8 @@ export function tagsForCollection(collection: string): string[] {
       return [TAG_ABOUT];
     case "legal_documents":
       return [TAG_LEGAL];
+    case "site_settings":
+      return [TAG_SITE_SETTINGS];
     default:
       return [];
   }
@@ -48,6 +51,8 @@ export function pathsForCollection(collection: string): RevalidatePathTarget[] {
       return [{ path: "/about" }];
     case "legal_documents":
       return [{ path: "/terms" }, { path: "/privacy" }];
+    case "site_settings":
+      return [{ path: "/login" }, { path: "/signup" }, { path: "/apply" }];
     default:
       return [];
   }

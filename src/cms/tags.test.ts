@@ -20,6 +20,10 @@ describe("tagsForCollection", () => {
     expect(tagsForCollection("something_new")).toEqual([]);
   });
 
+  it("maps site_settings to its own tag", () => {
+    expect(tagsForCollection("site_settings")).toEqual(["cms:site-settings"]);
+  });
+
   it("exports the tag strings the rest of the site expects", () => {
     expect(TAG_POSTS).toBe("cms:posts");
     expect(TAG_ABOUT).toBe("cms:about");
@@ -49,8 +53,23 @@ describe("pathsForCollection", () => {
     expect(pathsForCollection("something_new")).toEqual([]);
   });
 
+  it("revalidates the pages that show the creator contact", () => {
+    expect(pathsForCollection("site_settings")).toEqual([
+      { path: "/login" },
+      { path: "/signup" },
+      { path: "/apply" },
+    ]);
+  });
+
   it("stays in sync with tagsForCollection: every mapped collection has both", () => {
-    for (const collection of ["posts", "about_page", "faq_entries", "team_members", "legal_documents"]) {
+    for (const collection of [
+      "posts",
+      "about_page",
+      "faq_entries",
+      "team_members",
+      "legal_documents",
+      "site_settings",
+    ]) {
       expect(tagsForCollection(collection).length).toBeGreaterThan(0);
       expect(pathsForCollection(collection).length).toBeGreaterThan(0);
     }

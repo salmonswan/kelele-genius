@@ -135,6 +135,20 @@ const COLLECTIONS = [
     ],
   },
   {
+    collection: "site_settings",
+    meta: {
+      singleton: true,
+      icon: "settings",
+      note: "Site-wide details. There is one row and saving it is live straight away.",
+    },
+    fields: [
+      PRIMARY_KEY,
+      textField("creator_contact_email", 1, {
+        note: "Shown to creators who try to join without an invite. Leave empty to show no contact.",
+      }),
+    ],
+  },
+  {
     collection: "faq_entries",
     meta: { icon: "help", sort_field: "sort_order", note: "Questions and answers on the About page." },
     fields: [
@@ -303,7 +317,7 @@ const RELATIONS = [
 ];
 
 const CONTENT_COLLECTIONS = COLLECTIONS.map((c) => c.collection);
-const WITH_STATUS = CONTENT_COLLECTIONS.filter((c) => c !== "about_page");
+const WITH_STATUS = CONTENT_COLLECTIONS.filter((c) => c !== "about_page" && c !== "site_settings");
 const PUBLISHED_ONLY = { status: { _eq: "published" } };
 
 // ---------------------------------------------------------------------------
@@ -328,6 +342,7 @@ const PUBLISHED_ONLY = { status: { _eq: "published" } };
 // content is all rendered on /about, so that is where they point.
 const PREVIEW_TARGETS = {
   about_page: "/about",
+  site_settings: "/login",
   faq_entries: "/about",
   team_members: "/about",
   posts: "/blog/{{slug}}",
@@ -366,6 +381,7 @@ const LEGAL_PUBLIC_FIELDS = ["id", "kind", "status", "title", "body", "published
 // every picture on the site is a broken frame.
 const PUBLIC_PERMISSIONS = [
   permission("about_page", "read"),
+  permission("site_settings", "read", undefined, ["creator_contact_email"]),
   ...WITH_STATUS.filter((c) => c !== "legal_documents").map((c) => permission(c, "read", PUBLISHED_ONLY)),
   permission("legal_documents", "read", PUBLISHED_ONLY, LEGAL_PUBLIC_FIELDS),
   permission("directus_files", "read"),
@@ -376,7 +392,8 @@ const PUBLIC_PERMISSIONS = [
 // not on about_page: that collection is a singleton with exactly one row, and
 // deleting it would leave the About page with no content at all. There is no
 // "add another" affordance to recover from that, so about_page keeps create,
-// read and update only.
+// read and update only. site_settings is a singleton for the same reason and
+// follows the same rule.
 //
 // No delete on directus_files. The relation from posts.cover_image sets the
 // column to null on delete rather than blocking it, so an editor who deletes
@@ -392,7 +409,7 @@ const PUBLIC_PERMISSIONS = [
 // therefore the last edit a version ever receives. There is no delete: a
 // deleted version is a hole in the record.
 const DELETABLE_COLLECTIONS = CONTENT_COLLECTIONS.filter(
-  (c) => c !== "about_page" && c !== "legal_documents",
+  (c) => c !== "about_page" && c !== "site_settings" && c !== "legal_documents",
 );
 const DRAFT_ONLY = { status: { _eq: "draft" } };
 const EDITOR_PERMISSIONS = [
@@ -929,7 +946,7 @@ async function main() {
   const editorPolicy = await ensurePolicy(EDITOR_POLICY, {
     app_access: true,
     icon: "edit",
-    description: "Writes content and can delete faq_entries, team_members and posts. Legal versions can be created, and edited only while still a draft. No delete on about_page, legal_documents or directus_files, and no settings, users, roles or policies.",
+    description: "Writes content and can delete faq_entries, team_members and posts. Legal versions can be created, and edited only while still a draft. No delete on about_page, site_settings, legal_documents or directus_files, and no settings, users, roles or policies.",
   });
   const editorRole = await ensureRole(EDITOR_ROLE, "edit");
   await ensureAccess(editorRole, editorPolicy, EDITOR_ROLE);
