@@ -25,12 +25,22 @@ rsync -az root@62.169.31.146:/root/kelele_cms/snapshot.yaml "$scratch"
 ssh newvps 'rm /root/kelele_cms/snapshot.yaml'
 
 # The refusal. A preview address looks like
-# https://site/api/preview?key=<secret>&collection=posts&id=<id>, so any "key="
-# in the file means a secret is about to be committed. Clear the preview
-# address in Directus, or strip the value here by hand, and run this again.
-if grep -n 'key=' "$scratch"; then
+# https://site/api/preview/enable?key=<secret>&redirect=/about, so any "key="
+# in the file means a secret is about to be committed.
+#
+# Line numbers only, never the lines themselves. An earlier version printed
+# each match, which meant the one command whose whole job is to keep the secret
+# out of the repository printed it into the terminal, the scrollback and
+# whatever was reading either. Saying where it is tells you as much.
+if grep -q 'key=' "$scratch"; then
+  echo "Refusing to update the snapshot: it carries a preview secret."
+  echo "Lines: $(grep -c 'key=' "$scratch") of them, at $(grep -n 'key=' "$scratch" | cut -d: -f1 | tr '\n' ' ')"
   echo ""
-  echo "Refusing to update the snapshot: the lines above carry a preview secret."
+  echo "This is expected: every collection has a preview address and each one"
+  echo "ends in ?key=<secret>. A schema export cannot be committed while that"
+  echo "is true. Edit the model in scripts/cms-schema.mjs instead, which is the"
+  echo "source of truth, and leave the committed snapshot as it stands."
+  echo ""
   echo "The committed snapshot at $target has not been touched."
   exit 1
 fi

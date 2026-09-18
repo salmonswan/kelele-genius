@@ -4,7 +4,8 @@
 
 `scripts/cms-schema.mjs` builds the whole model through the Directus REST API.
 It creates the four collections and their fields, the public read policy, the
-`Content editor` role, the `Site preview` user, and the `Revalidate the site`
+`Content editor` role, the `Site preview` user, the preview address each
+collection shows in its split pane, and the `Revalidate the site`
 flow that calls the site when content changes. It is safe to run again: it
 creates what is missing, corrects a field whose required flag or default has
 drifted, and reports zero creations on a second run.
@@ -20,11 +21,12 @@ CMS_ADMIN_EMAIL=ewutung@gmail.com \
 CMS_ADMIN_PASSWORD="$(pass show fikia/kelele-cms/admin-password-staging)" \
 CMS_SITE_URL=https://genius-staging.fikia.app \
 CMS_REVALIDATE_SECRET="$(pass show fikia/kelele-cms/revalidate-secret-staging)" \
+CMS_PREVIEW_SECRET="$(pass show fikia/kelele-cms/preview-secret-staging)" \
 node scripts/cms-schema.mjs --tokens-dir /some/private/dir
 ```
 
-For production use port 8055, the production password, the production secret,
-and `CMS_SITE_URL=https://genius.kelelecollective.org`.
+For production use port 8055, the production password, the two production
+secrets, and `CMS_SITE_URL=https://genius.kelelecollective.org`.
 
 Both instances listen on loopback on the shared host, so reach them through an
 ssh tunnel rather than over the public address:
@@ -71,17 +73,19 @@ Refresh it after any change to the model, with:
 scripts/cms-snapshot.sh
 ```
 
-**A re-export can carry a live secret into the repository.** Each collection has
-a `preview_url` field, and the preview address ends in `?key=<preview secret>`.
-Set that address in Directus and the next export writes the secret into
-`snapshot.yaml`, which is a committed file. All four values are `null` today, so
-the committed snapshot is clean.
+**A re-export carries a live secret into the repository, and it will refuse.**
+Each collection has a `preview_url`, and every one of the four now holds a
+preview address ending in `?key=<preview secret>`. So an export written into
+`snapshot.yaml`, which is a committed file, would commit the secret.
 
 That is why the refresh goes through the script rather than by hand. It fetches
 the new file to a temporary path, then refuses to install it if `key=` appears
-anywhere in it. On a refusal it prints the offending lines and leaves the
-committed snapshot untouched. Clear the preview address in Directus, or remove
-the value from the exported file yourself, and run it again.
+anywhere in it. It reports how many lines matched and where, never the lines
+themselves, and leaves the committed snapshot untouched.
+
+This refusal is now the normal outcome, not an exception. `scripts/cms-schema.mjs`
+is the source of truth for the model; change it there and leave the committed
+snapshot as it stands.
 
 Check by hand before committing an export made any other way:
 

@@ -19,6 +19,7 @@
 //   CMS_ADMIN_PASSWORD="$(pass show ...)" \
 //   CMS_SITE_URL=https://genius-staging.fikia.app \
 //   CMS_REVALIDATE_SECRET="$(pass show ...)" \
+//   CMS_PREVIEW_SECRET="$(pass show ...)" \
 //   node scripts/cms-schema.mjs --tokens-dir /path/to/a/private/dir
 //
 // Secrets are read from the environment, never from an argument, because
@@ -205,6 +206,44 @@ const RELATIONS = [
 const CONTENT_COLLECTIONS = COLLECTIONS.map((c) => c.collection);
 const WITH_STATUS = CONTENT_COLLECTIONS.filter((c) => c !== "about_page");
 const PUBLISHED_ONLY = { status: { _eq: "published" } };
+
+// ---------------------------------------------------------------------------
+// The preview address
+// ---------------------------------------------------------------------------
+
+// Directus shows the site in a pane beside the fields, and this is the address
+// that pane loads. It belongs here for the same reason the permissions do: set
+// by hand it is set twice, and a thing set twice by hand drifts.
+//
+// Every address goes through the site's own /api/preview/enable rather than
+// straight at the page. That route is what turns Next's draft mode on, and
+// without it the pane would show what the public sees, which for an
+// unpublished post is a 404. The key proves the request came from an editor.
+//
+// {{slug}} is Directus's template syntax, the same double braces its display
+// templates use. Directus reads the fields named in the address out of the
+// item being edited and substitutes them before the pane loads anything, so a
+// literal {{slug}} surviving into the request means the syntax is wrong.
+//
+// posts has a page of its own. The other three have no page each: their
+// content is all rendered on /about, so that is where they point.
+const PREVIEW_TARGETS = {
+  about_page: "/about",
+  faq_entries: "/about",
+  team_members: "/about",
+  posts: "/blog/{{slug}}",
+};
+
+function previewUrlFor(collection, siteUrl, secret) {
+  const target = PREVIEW_TARGETS[collection];
+  if (!target) {
+    throw new Error(`No preview address is defined for ${collection}.`);
+  }
+  // The secret is encoded, the target is not. A path is legal unencoded in a
+  // query value, and leaving it readable is what makes the address in the
+  // pane's request legible when something is wrong with it.
+  return `${siteUrl}/api/preview/enable?key=${encodeURIComponent(secret)}&redirect=${target}`;
+}
 
 // ---------------------------------------------------------------------------
 // The access model
@@ -447,6 +486,29 @@ async function ensureFields(spec) {
     }
     await must("PATCH", `/fields/${spec.collection}/${field.field}`, { meta: field.meta, schema: field.schema });
     record("updated", `field ${spec.collection}.${field.field}`);
+  }
+}
+
+// The address is stored on the collection's meta. It is read back and compared
+// before anything is written, so a second run reports nothing, and it is never
+// printed: it carries the preview secret in its query string. That is also why
+// deploy/cms/schema/snapshot.yaml must not be re-exported by hand once this has
+// run, a schema export captures preview_url. scripts/cms-snapshot.sh refuses an
+// export containing "key=" for exactly this reason.
+async function ensurePreviewUrls() {
+  const siteUrl = requireEnv("CMS_SITE_URL").replace(/\/+$/, "");
+  const secret = requireEnv("CMS_PREVIEW_SECRET");
+
+  for (const collection of CONTENT_COLLECTIONS) {
+    const wanted = previewUrlFor(collection, siteUrl, secret);
+    const current = await must("GET", `/collections/${collection}`);
+    const existing = current?.meta?.preview_url ?? null;
+    if (existing === wanted) {
+      record("found", `preview address for ${collection}`);
+      continue;
+    }
+    await must("PATCH", `/collections/${collection}`, { meta: { preview_url: wanted } });
+    record(existing ? "updated" : "created", `preview address for ${collection}`);
   }
 }
 
@@ -725,6 +787,7 @@ async function main() {
 
   for (const spec of COLLECTIONS) await ensureCollection(spec);
   for (const spec of RELATIONS) await ensureRelation(spec);
+  await ensurePreviewUrls();
 
   const publicPolicy = await findPublicPolicy();
   await ensurePermissions(publicPolicy, PUBLIC_PERMISSIONS, "public");
