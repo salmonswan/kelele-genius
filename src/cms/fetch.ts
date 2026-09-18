@@ -27,10 +27,11 @@ export function isProductionBuildPhase(): boolean {
 // without a token ever sees them. This is the second lock on the same door.
 const PUBLISHED_ONLY = { status: { _eq: "published" } };
 
-// about_page has no status field, so the published filter must not be applied
-// to it. See deploy/cms/schema/README.md: it is a singleton, one row, and a
-// draft status there would blank the live page rather than hide an edit.
-const COLLECTIONS_WITHOUT_STATUS = new Set(["about_page"]);
+// about_page and site_settings have no status field, so the published filter
+// must not be applied to either. See deploy/cms/schema/README.md: both are
+// singletons, one row each, and a draft status there would blank the live
+// page rather than hide an edit.
+const COLLECTIONS_WITHOUT_STATUS = new Set(["about_page", "site_settings"]);
 
 export async function cmsFetch<T>({
   query,
