@@ -27,7 +27,7 @@ describe("inviteEmailContent", () => {
 
   it("uses no em or en dashes", () => {
     for (const s of [c.subject, c.plainText, c.html]) {
-      expect(s).not.toMatch(/[–—]/);
+      expect(s).not.toMatch(/[\u2013\u2014]/);
     }
   });
 
