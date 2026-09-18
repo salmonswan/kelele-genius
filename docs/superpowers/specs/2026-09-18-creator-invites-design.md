@@ -28,23 +28,30 @@ Anyone can still sign up and browse creators without an invite.
 1. An email saying they are invited to join Kelele as a creator. It shows
    the code (for example `KMX7-H4QP`), a button linking to
    `/apply?code=KMX7-H4QP`, and the expiry date.
-2. If they are not signed in, `/apply` sends them to sign in or sign up,
-   and brings them back to `/apply?code=...` afterwards.
-3. The first step is "Enter your invite code", with the code already
-   filled in from the link. They press Continue.
-4. The server checks the code.
-   - A good code is used up, and the account may apply from then on.
-   - A wrong, used, expired or cancelled code gets a plain message naming
-     which one it is. The message says to ask the person who invited them
-     for a new code.
+2. Signed out, `/apply` shows one screen: the invite code (already filled
+   in from the link), full name, email and password. Signing up and using
+   the code happen together, from a single "Continue to application"
+   button. Signed in already, that same code and its check are unneeded;
+   see step 4.
+3. The screen checks the code first, before creating anything: a wrong,
+   used, expired or cancelled code gets a plain message naming which one
+   it is, and no account is made.
+4. Once the code checks out, the account is created, then the code is
+   spent on it. If someone else used the code in the moments between, the
+   account still exists (that is a normal account, not an error state) and
+   the message says so plainly, with a note to ask for a new code.
+   Signed-in visitors with no account-creation step to run instead see
+   "Enter your invite code" on its own, and the same checks apply.
 5. The rest of the application works as it does today.
 
 An account that already has permission to apply skips the code step. That
-covers someone who used a code and left before finishing.
+covers someone who used a code and left before finishing, and anyone
+signed in who joined through the one-screen flow above.
 
-Without a code, `/apply` shows the code step with an empty box, plus the
-note that joining as a creator is by invite. The "I'm a creator" card on
-the sign-in screen shows the same note.
+Without a code, `/apply` shows the join screen (or, once signed in, the
+code step) with an empty box, plus the note that joining as a creator is
+by invite. The "I'm a creator" card on the sign-in screen shows the same
+note.
 
 ## What gets stored
 
@@ -82,6 +89,13 @@ creators, applications waiting for review, profile edits and
 admin-created creators are unaffected.
 
 ## Using up a code
+
+`POST /api/invites/check`, body `{ code }`, no sign-in needed. Reads only,
+never writes: it runs the exact same decision as redeem below, so a code
+that checks out here is a code that will actually redeem afterward. It
+returns `{ valid: true }` for a waiting, unexpired code, or 400 `{ reason }`
+naming why not. The join screen calls this before it creates an account, so
+a bad code never leaves behind an account with nothing to show for it.
 
 `POST /api/invites/redeem`, with a Firebase ID token in the `Authorization`
 header and `{ code }` in the body. The uid comes only from the verified
@@ -163,9 +177,12 @@ a message the admin page shows.
 
 ## Rate limit
 
-- nginx on both site vhosts: `location = /api/invites/redeem` gets its own
-  `limit_req` zone. Roughly 5 a minute per address with a small burst,
-  answering 429. The zone is not shared with anything else.
+- nginx on both site vhosts: `/api/invites/check` and `/api/invites/redeem`
+  share one `limit_req` zone, roughly 5 a minute per address with a small
+  burst, answering 429. The zone is not shared with anything else outside
+  these two routes.
+- A normal creator spends 2 or 3 calls against that shared budget: one
+  check, one redeem, plus a retry if they mistype the code once.
 - The application page shows a plain "too many tries, wait a minute"
   message on 429.
 - Test both halves:
@@ -177,9 +194,9 @@ a message the admin page shows.
 ## Sign-in return path
 
 `/login` and `/signup` accept `?next=`, passed through the existing
-`resolveRedirectTarget` so it cannot send anyone off the site. The
-application page's "Sign in" and "Sign up" links pass
-`next=/apply?code=...`.
+`resolveRedirectTarget` so it cannot send anyone off the site. A signed-out
+visitor with an existing account uses the join screen's own "Already have
+an account? Sign in" link, which passes `next=/apply?code=...`.
 
 ## Contact address
 
