@@ -177,10 +177,15 @@ a message the admin page shows.
 
 ## Rate limit
 
-- nginx on both site vhosts: `/api/invites/check` and `/api/invites/redeem`
-  share one `limit_req` zone, roughly 5 a minute per address with a small
-  burst, answering 429. The zone is not shared with anything else outside
-  these two routes.
+- **Pending**: nginx on both site vhosts should add `location =
+  /api/invites/check` to the same `limit_req` zone `/api/invites/redeem`
+  already uses, so the two share one budget (roughly 5 a minute per
+  address with a small burst, answering 429), not shared with anything
+  else outside these two routes. As of this writing that vhost change has
+  not been made on either server, so `/api/invites/check` currently has no
+  rate limit at all: it needs no sign-in, and any request costs one
+  Firestore read. This must land before the join screen ships to
+  `develop`.
 - A normal creator spends 2 or 3 calls against that shared budget: one
   check, one redeem, plus a retry if they mistype the code once.
 - The application page shows a plain "too many tries, wait a minute"
