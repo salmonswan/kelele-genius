@@ -271,19 +271,53 @@ ssh newvps 'gunzip -c /tmp/rehearsal.sql.gz \
   | docker exec -i kelele-cms-postgres psql -U directus -d directus_rehearsal -v ON_ERROR_STOP=1 --quiet'
 ```
 
-Compare the table counts, then clean up:
+Compare the table counts:
 
 ```bash
 ssh newvps 'docker exec kelele-cms-postgres psql -U directus -d directus_staging -tAc \
   "select count(*) from information_schema.tables where table_schema='"'"'public'"'"'"
 docker exec kelele-cms-postgres psql -U directus -d directus_rehearsal -tAc \
-  "select count(*) from information_schema.tables where table_schema='"'"'public'"'"'"
-docker exec -i kelele-cms-postgres psql -U directus -d postgres -c "DROP DATABASE directus_rehearsal;"
+  "select count(*) from information_schema.tables where table_schema='"'"'public'"'"'"'
+```
+
+**A matching table count is not enough on its own.** A restore that created
+every table and loaded not one row scores exactly the same, and so does a
+database whose content tables were empty to begin with. Compare the row counts
+too, every table, side by side:
+
+```bash
+ssh newvps 'Q=$(docker exec kelele-cms-postgres psql -U directus -d directus_staging -tAc \
+  "select string_agg(format('"'"'select %L as t, count(*) as n from public.%I'"'"', tablename, tablename), '"'"' union all '"'"' order by tablename) from pg_tables where schemaname='"'"'public'"'"'")
+docker exec kelele-cms-postgres psql -U directus -d directus_staging -tAc "$Q order by t" > /tmp/rc_live.txt
+docker exec kelele-cms-postgres psql -U directus -d directus_rehearsal -tAc "$Q order by t" > /tmp/rc_rehearsal.txt
+diff /tmp/rc_live.txt /tmp/rc_rehearsal.txt && echo "row counts match"
+rm -f /tmp/rc_live.txt /tmp/rc_rehearsal.txt'
+```
+
+Note the plain `docker exec` there, with no `-i`. These commands read nothing
+from standard input, and `-i` on one that does not need it is not harmless: it
+attaches the container to standard input and swallows whatever is left on it.
+Send the whole block to `bash` over a pipe instead of as an ssh argument and
+every line after the first `-i` command silently disappears, with an exit code
+of zero. Keep `-i` for the two places that genuinely pipe something in, which
+are the restore and the `DROP DATABASE` below.
+
+Before signing the rehearsal off, look at the row counts rather than only at
+the diff. `posts` reads zero on an empty blog, so on that day the `posts` line
+proves nothing and the evidence is whatever else is populated, such as
+`faq_entries`, `team_members` and `directus_files`. If every content table is
+empty, put one draft row in first and dump again. A draft never reaches the
+public site, because the public policy filters on `status` equals `published`.
+
+Then clean up:
+
+```bash
+ssh newvps 'docker exec -i kelele-cms-postgres psql -U directus -d postgres -c "DROP DATABASE directus_rehearsal;"
 rm -f /tmp/rehearsal.sql.gz'
 ```
 
-The two counts must match. Until somebody has seen them match, the backup is an
-untested assumption and not a recovery plan.
+Until somebody has seen the table counts and the row counts match, the backup
+is an untested assumption and not a recovery plan.
 
 ### The uploads volume, rehearsed the same way
 
