@@ -12,6 +12,7 @@ import {
   SAMPLE_GRADIENT_COLORS,
   STEP_TITLES,
   TOTAL_STEPS,
+  prefillFromAccount,
   type ApplyForm,
 } from "@/lib/apply/schema";
 import { addCreator, upsertCreator } from "@/lib/firestore/creators";
@@ -93,6 +94,16 @@ export function ApplyWizard({
   const isSignedIn = !!user && !user.isGuest;
   const isAdmin = user?.role === "admin";
   const uid = user?.uid ?? null;
+
+  // A new application starts with the account's name and email filled in.
+  // The account record can arrive after the wizard mounts (the join screen
+  // creates it moments before), so this runs once per account as it loads,
+  // during render rather than in an effect. Editing keeps the saved values.
+  const [prefilledFor, setPrefilledFor] = useState<string | null>(null);
+  if (!editMode && isSignedIn && user && prefilledFor !== user.uid) {
+    setPrefilledFor(user.uid);
+    setForm((prev) => prefillFromAccount(prev, user));
+  }
 
   // The result is tagged with the uid it was checked for. Firebase syncs
   // auth across tabs, so a tab can go from account A to account B without

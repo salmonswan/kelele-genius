@@ -153,3 +153,17 @@ export const SAMPLE_GRADIENT_COLORS: string[][] = [
   ["#ffecd2", "#fcb69f"],
   ["#a8edea", "#fed6e3"],
 ];
+
+// Fills an empty name or email from the signed-in account. Someone who just
+// typed both on the join screen should not have to type them again. A field
+// the person has already filled in is never overwritten.
+export function prefillFromAccount(
+  form: ApplyForm,
+  account: { name: string; email: string },
+): ApplyForm {
+  return {
+    ...form,
+    name: form.name.trim() ? form.name : account.name,
+    email: form.email.trim() ? form.email : account.email,
+  };
+}
