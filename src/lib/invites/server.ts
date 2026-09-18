@@ -3,7 +3,7 @@ import { FieldValue, Timestamp } from "firebase-admin/firestore";
 import { adminDb } from "@/lib/firebase/admin";
 import { normaliseInviteCode, INVITE_CODE_LENGTH, formatInviteCode, INVITE_LIFETIME_DAYS } from "./code";
 import { hashInviteCode, generateInviteCode } from "./hash";
-import { decideRedeem, type InviteRecord, type RedeemDecision } from "./decide";
+import { decideRedeem, type InviteRecord, type RedeemDecision, type RefusalReason } from "./decide";
 import { isEmailAllowed, ALLOWLIST_UNSET_MESSAGE } from "./allowlist";
 import { inviteEmailContent } from "./email-content";
 import { sendInviteEmail } from "./send-email";
@@ -57,6 +57,23 @@ export async function redeemInvite(uid: string, rawCode: string): Promise<Redeem
 
 export async function hasApplyGrant(uid: string): Promise<boolean> {
   return (await grantsCol().doc(uid).get()).exists;
+}
+
+// Reads only, never writes. Lets a visitor with no account yet find out a
+// code is good before they create one. Runs decideRedeem the same way
+// redeemInvite does, with hasGrant fixed to false since there is no signed
+// in account to hold a grant, so the two never disagree about a code.
+export async function checkInvite(rawCode: string): Promise<{ ok: true } | { ok: false; reason: RefusalReason }> {
+  const code = normaliseInviteCode(rawCode);
+  if (code.length !== INVITE_CODE_LENGTH) {
+    return { ok: false, reason: "unknown" };
+  }
+  const snap = await invitesCol().doc(hashInviteCode(code)).get();
+  const decision = decideRedeem(toInviteRecord(snap.data()), false, new Date());
+  if (decision.kind === "refuse") {
+    return { ok: false, reason: decision.reason };
+  }
+  return { ok: true };
 }
 
 export class InviteRefusedError extends Error {}
