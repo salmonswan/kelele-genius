@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { collection, onSnapshot, orderBy, query, Timestamp } from "firebase/firestore";
+import { useEffect, useRef, useState } from "react";
+import { collection, doc, getDoc, onSnapshot, orderBy, query, Timestamp } from "firebase/firestore";
 import { toast } from "sonner";
 import { Copy, Loader2 } from "lucide-react";
 import { auth, db } from "@/lib/firebase/client";
@@ -11,26 +11,41 @@ import { FieldLabel } from "@/components/ui/field-label";
 interface InviteRow {
   id: string;
   email: string;
-  status: InviteStatus;
+  // A status Firestore did not write as one of the three known values is
+  // still shown, as "Unknown", rather than an empty unstyled badge.
+  status: InviteStatus | "unknown";
   createdAt: Date | null;
   expiresAt: Date;
   usedBy: string | null;
   usedAt: Date | null;
 }
 
-const STATE_LABEL: Record<InviteDisplayState, string> = {
+type RowDisplayState = InviteDisplayState | "unknown";
+
+const STATE_LABEL: Record<RowDisplayState, string> = {
   waiting: "Waiting",
   used: "Used",
   expired: "Expired",
   cancelled: "Cancelled",
+  unknown: "Unknown",
 };
 
-const STATE_CLASS: Record<InviteDisplayState, string> = {
+const STATE_CLASS: Record<RowDisplayState, string> = {
   waiting: "bg-kelele-orange-glow text-kelele-orange",
   used: "bg-kelele-green-glow text-kelele-green",
   expired: "bg-kelele-gray-light text-kelele-gray-mid",
   cancelled: "bg-kelele-gray-light text-kelele-gray-mid",
+  unknown: "bg-kelele-gray-light text-kelele-gray-mid",
 };
+
+function rowStatus(v: unknown): InviteStatus | "unknown" {
+  return v === "waiting" || v === "used" || v === "cancelled" ? v : "unknown";
+}
+
+function rowState(row: InviteRow, now: Date): RowDisplayState {
+  if (row.status === "unknown") return "unknown";
+  return displayState({ status: row.status, expiresAt: row.expiresAt }, now);
+}
 
 function toDate(v: unknown): Date | null {
   return v instanceof Timestamp ? v.toDate() : null;
@@ -64,8 +79,11 @@ export function InvitesPanel() {
   const [loading, setLoading] = useState(true);
   const [email, setEmail] = useState("");
   const [sending, setSending] = useState(false);
-  const [busyId, setBusyId] = useState<string | null>(null);
+  const [busyIds, setBusyIds] = useState<Set<string>>(new Set());
   const [justSent, setJustSent] = useState<{ email: string; code: string } | null>(null);
+  const [usedByLabel, setUsedByLabel] = useState<Record<string, string>>({});
+  const fetchedUsedBy = useRef<Set<string>>(new Set());
+  const [now, setNow] = useState(() => new Date());
 
   useEffect(() => {
     const q = query(collection(db, "invites"), orderBy("createdAt", "desc"));
@@ -78,7 +96,7 @@ export function InvitesPanel() {
             return {
               id: d.id,
               email: typeof x.email === "string" ? x.email : "",
-              status: x.status as InviteStatus,
+              status: rowStatus(x.status),
               createdAt: toDate(x.createdAt),
               expiresAt: toDate(x.expiresAt) ?? new Date(0),
               usedBy: typeof x.usedBy === "string" ? x.usedBy : null,
@@ -96,6 +114,48 @@ export function InvitesPanel() {
       },
     );
   }, []);
+
+  // Expiry is worked out from the current time, not stored, so a row must
+  // recheck it even when nothing else changes. Otherwise a row sitting open
+  // in the background keeps showing "Waiting" with Resend/Cancel long after
+  // the server would refuse that code.
+  useEffect(() => {
+    const id = setInterval(() => setNow(new Date()), 30_000);
+    return () => clearInterval(id);
+  }, []);
+
+  // The uid the invite was used by is not something an admin can read at a
+  // glance, so look up the account's name or email once per uid and fall
+  // back to the raw uid if that read fails.
+  useEffect(() => {
+    for (const row of rows) {
+      if (row.status !== "used" || !row.usedBy) continue;
+      const uid = row.usedBy;
+      if (fetchedUsedBy.current.has(uid)) continue;
+      fetchedUsedBy.current.add(uid);
+      (async () => {
+        try {
+          const snap = await getDoc(doc(db, "users", uid));
+          const data = snap.data();
+          const name = typeof data?.name === "string" ? data.name.trim() : "";
+          const userEmail = typeof data?.email === "string" ? data.email.trim() : "";
+          setUsedByLabel((prev) => ({ ...prev, [uid]: name || userEmail || uid }));
+        } catch (err) {
+          console.error(`[invites] could not look up user ${uid}`, err);
+          setUsedByLabel((prev) => ({ ...prev, [uid]: uid }));
+        }
+      })();
+    }
+  }, [rows]);
+
+  function setBusy(id: string, busy: boolean) {
+    setBusyIds((prev) => {
+      const next = new Set(prev);
+      if (busy) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  }
 
   async function send(e: React.FormEvent) {
     e.preventDefault();
@@ -118,19 +178,19 @@ export function InvitesPanel() {
   }
 
   async function cancel(id: string) {
-    setBusyId(id);
+    setBusy(id, true);
     try {
       await callInviteApi(`/api/invites/${id}/cancel`);
       toast.success("Invite cancelled.");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Could not cancel the invite.");
     } finally {
-      setBusyId(null);
+      setBusy(id, false);
     }
   }
 
   async function resend(row: InviteRow) {
-    setBusyId(row.id);
+    setBusy(row.id, true);
     try {
       const data = await callInviteApi(`/api/invites/${row.id}/resend`);
       setJustSent({ email: row.email, code: data.code });
@@ -142,7 +202,7 @@ export function InvitesPanel() {
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Could not resend the invite.");
     } finally {
-      setBusyId(null);
+      setBusy(row.id, false);
     }
   }
 
@@ -156,12 +216,10 @@ export function InvitesPanel() {
     }
   }
 
-  const now = new Date();
-
   return (
     <div>
       <form onSubmit={send} className="max-w-[480px] bg-white rounded-xl border border-kelele-gray-border p-5">
-        <FieldLabel>Creator email</FieldLabel>
+        <FieldLabel htmlFor="invite-email">Creator email</FieldLabel>
         <div className="mt-1.5 flex gap-2">
           <input
             id="invite-email"
@@ -210,7 +268,9 @@ export function InvitesPanel() {
           <div className="py-12 text-center text-sm text-kelele-gray-mid">No invites sent yet.</div>
         ) : (
           rows.map((row, i) => {
-            const state = displayState(row, now);
+            const state = rowState(row, now);
+            const busy = busyIds.has(row.id);
+            const usedBy = row.usedBy ? (usedByLabel[row.usedBy] ?? row.usedBy) : "";
             return (
               <div
                 key={row.id}
@@ -224,7 +284,7 @@ export function InvitesPanel() {
                   <div className="text-xs text-kelele-gray-mid">
                     Sent {kampala(row.createdAt)}
                     {state === "waiting" && `. Expires ${kampala(row.expiresAt)}`}
-                    {state === "used" && `. Used ${kampala(row.usedAt)} by account ${row.usedBy}`}
+                    {state === "used" && `. Used ${kampala(row.usedAt)} by ${usedBy}`}
                   </div>
                 </div>
                 <span className={`px-2.5 py-1 rounded-full text-xs font-semibold ${STATE_CLASS[state]}`}>
@@ -233,7 +293,7 @@ export function InvitesPanel() {
                 {(state === "waiting" || state === "expired") && (
                   <button
                     type="button"
-                    disabled={busyId === row.id}
+                    disabled={busy}
                     onClick={() => resend(row)}
                     className="text-sm font-semibold text-kelele-pink hover:underline disabled:opacity-60"
                   >
@@ -243,7 +303,7 @@ export function InvitesPanel() {
                 {state === "waiting" && (
                   <button
                     type="button"
-                    disabled={busyId === row.id}
+                    disabled={busy}
                     onClick={() => cancel(row.id)}
                     className="text-sm font-semibold text-kelele-gray-mid hover:underline disabled:opacity-60"
                   >
