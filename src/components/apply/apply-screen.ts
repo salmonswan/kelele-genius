@@ -36,11 +36,22 @@ export interface ApplyScreenInput {
 // "no flicker" rule (the code-only screen must never appear while a new
 // account is mid-creation) is a fact about this function, checked by
 // apply-screen.test.ts, rather than something to eyeball in a browser.
+//
+// "joining" is checked before "authLoading" on purpose. The auth store
+// flips to loading the instant the new account signs in, well before the
+// join screen's own redeem call finishes, and well before the account's
+// users/{uid} document has even been written. If authLoading were checked
+// first, the join screen would unmount into a bare spinner right in the
+// middle of its own submit, taking its typed fields, its submitting flag
+// and any error it is about to show down with it. Once the join screen has
+// reported busy, it must stay up until it reports success or shows an
+// error, no matter what the auth store is doing underneath it.
 export function resolveApplyScreen(input: ApplyScreenInput): ApplyScreen {
   const { authLoading, isSignedIn, editMode, skipGrantCheck, joining, grantState, submitted } = input;
+  if (!editMode && joining) return "join";
   if (authLoading) return "auth-loading";
   if (!isSignedIn && editMode) return "sign-in-required";
-  if (!editMode && (!isSignedIn || joining)) return "join";
+  if (!editMode && !isSignedIn) return "join";
   if (!skipGrantCheck && grantState === "checking") return "auth-loading";
   if (!skipGrantCheck && grantState === "error") return "grant-check-failed";
   if (!skipGrantCheck && grantState === "needed") return "invite-code";

@@ -58,34 +58,59 @@ describe("resolveApplyScreen", () => {
   });
 
   // This is the join screen's whole reason for existing: the moment an
-  // account is created mid-flow, isSignedIn flips true, and the wizard's
-  // own grant check would otherwise show the code-only screen before the
-  // new account has had a chance to redeem its code. "joining" must hold
-  // the join screen up through that whole window.
-  it("never shows the code-only screen while an account is created mid-flow, even if the grant check races ahead and comes back needed", () => {
+  // account is created mid-flow, the wizard's own auth store and grant
+  // check would otherwise show a spinner and then the code-only screen
+  // before the new account has had a chance to redeem its code. "joining"
+  // must hold the join screen up through that whole window, against the
+  // exact sequence the real auth store produces (see
+  // src/stores/auth.ts:36-60): isSignedIn stays false and loading flips
+  // true the instant createUserWithEmailAndPassword resolves, and only
+  // turns isSignedIn true, loading false once the users/{uid} snapshot
+  // arrives, one network round trip later.
+  it("never shows the code-only screen or a spinner while an account is created mid-flow, even if the grant check races ahead and comes back needed", () => {
     // Before submit: signed out, not yet joining.
-    let screen = resolveApplyScreen({ ...base, isSignedIn: false, joining: false });
+    let screen = resolveApplyScreen({ ...base, isSignedIn: false, authLoading: false, joining: false });
     expect(screen).toBe("join");
 
     // The join screen reports busy just before the account is created.
-    screen = resolveApplyScreen({ ...base, isSignedIn: false, joining: true });
+    screen = resolveApplyScreen({ ...base, isSignedIn: false, authLoading: false, joining: true });
     expect(screen).toBe("join");
 
-    // The account now exists. isSignedIn flips true. The redeem call is
-    // still in flight, and joining is still true.
-    screen = resolveApplyScreen({ ...base, isSignedIn: true, joining: true, grantState: "checking" });
+    // createUserWithEmailAndPassword resolves. onAuthStateChanged fires and
+    // the store sets loading true immediately, before isSignedIn (which
+    // depends on the Firestore user doc) has any way to become true yet.
+    // This exact tuple is what C1 got wrong: authLoading true must not win
+    // over joining here.
+    screen = resolveApplyScreen({ ...base, isSignedIn: false, authLoading: true, joining: true });
+    expect(screen).toBe("join");
+
+    // The users/{uid} snapshot arrives: isSignedIn flips true, loading
+    // flips false. The redeem call is still in flight, and joining is
+    // still true.
+    screen = resolveApplyScreen({ ...base, isSignedIn: true, authLoading: false, joining: true, grantState: "checking" });
     expect(screen).toBe("join");
 
     // Even if the wizard's own /api/invites/grant poll races ahead and
     // resolves to "needed" before the redeem call finishes, joining still
     // wins: this must not flash the code-only screen.
-    screen = resolveApplyScreen({ ...base, isSignedIn: true, joining: true, grantState: "needed" });
+    screen = resolveApplyScreen({ ...base, isSignedIn: true, authLoading: false, joining: true, grantState: "needed" });
     expect(screen).toBe("join");
 
     // The redeem call lands. onGranted flips grantState to "granted" and
     // joining to false in the same update.
-    screen = resolveApplyScreen({ ...base, isSignedIn: true, joining: false, grantState: "granted" });
+    screen = resolveApplyScreen({ ...base, isSignedIn: true, authLoading: false, joining: false, grantState: "granted" });
     expect(screen).toBe("form");
+  });
+
+  // C1 regression, isolated: this single tuple is the one the fix reorders
+  // for. Under the old ordering (authLoading checked before joining) this
+  // returned "auth-loading", unmounting JoinAsCreator mid-submit and
+  // losing its typed fields, its submitting flag, and any error it was
+  // about to show.
+  it("C1: keeps the join screen up when the auth store is loading and the join screen is busy", () => {
+    expect(
+      resolveApplyScreen({ ...base, isSignedIn: false, authLoading: true, joining: true }),
+    ).toBe("join");
   });
 
   it("falls through to the code-only screen if the code could not be redeemed after all", () => {
