@@ -57,7 +57,7 @@ export function ProfileContent({ creator }: ProfileContentProps) {
             <div className="mt-2 flex flex-wrap gap-1.5">
               <ProfileSkillChip
                 discipline={creator.mainSkill.discipline}
-                specification={creator.mainSkill.specification}
+                specifications={creator.mainSkill.specifications}
                 years={creator.mainSkill.yearsOfExperience}
                 isMain
               />
@@ -65,7 +65,7 @@ export function ProfileContent({ creator }: ProfileContentProps) {
                 <ProfileSkillChip
                   key={i}
                   discipline={s.discipline}
-                  specification={s.specification}
+                  specifications={s.specifications}
                   years={s.yearsOfExperience}
                 />
               ))}

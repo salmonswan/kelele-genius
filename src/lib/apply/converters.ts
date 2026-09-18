@@ -16,11 +16,11 @@ export function creatorToApplyForm(c: PublicCreator): ApplyForm {
     photoUrl: c.profilePhotoUrl || null,
 
     mainDiscipline: c.mainSkill.discipline || null,
-    mainSpecification: c.mainSkill.specification ?? null,
+    mainSpecifications: [...c.mainSkill.specifications],
     mainYears: c.mainSkill.yearsOfExperience,
     sideSkills: c.sideSkills.map((s) => ({
       discipline: s.discipline,
-      specification: s.specification ?? null,
+      specifications: [...s.specifications],
       years: s.yearsOfExperience,
     })),
 

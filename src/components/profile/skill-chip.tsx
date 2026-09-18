@@ -2,14 +2,14 @@ import { experienceBand } from "@/types/creator";
 
 interface Props {
   discipline: string;
-  specification?: string | null;
+  specifications: string[];
   years: number;
   isMain?: boolean;
 }
 
 export function ProfileSkillChip({
   discipline,
-  specification,
+  specifications,
   years,
   isMain = false,
 }: Props) {
@@ -22,7 +22,9 @@ export function ProfileSkillChip({
         }
       >
         {discipline}
-        {specification && <> {specification}</>}
+        {specifications.length > 0 && (
+          <span className="font-normal text-kelele-gray-mid"> · {specifications.join(", ")}</span>
+        )}
       </span>
       <span className="px-1.5 py-0.5 rounded-full bg-kelele-dark text-white text-[10px] font-semibold">
         {experienceBand(years).label} yrs

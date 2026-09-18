@@ -1,6 +1,5 @@
 "use client";
 
-import { EXPERIENCE_BANDS, experienceBand } from "@/types/creator";
 
 export function FormCard({
   title,
@@ -229,41 +228,6 @@ export function SpecChip({
     >
       {children}
     </button>
-  );
-}
-
-// The four years-of-experience choices. value 0 means none picked yet. A
-// number saved before the choices existed lights up the band it falls in.
-export function ExperiencePicker({
-  value,
-  onChange,
-  labelledBy,
-}: {
-  value: number;
-  onChange: (years: number) => void;
-  labelledBy: string;
-}) {
-  const current = value > 0 ? experienceBand(value) : null;
-  return (
-    <div role="radiogroup" aria-labelledby={labelledBy} className="flex flex-wrap gap-2">
-      {EXPERIENCE_BANDS.map((b) => (
-        <button
-          key={b.label}
-          type="button"
-          role="radio"
-          aria-checked={current === b}
-          onClick={() => onChange(b.years)}
-          className={
-            "min-w-[4rem] px-3.5 py-2 rounded-full border text-[13px] font-semibold transition-colors " +
-            (current === b
-              ? "bg-kelele-dark border-kelele-dark text-white"
-              : "bg-white border-kelele-gray-border text-kelele-dark hover:bg-kelele-gray-light")
-          }
-        >
-          {b.label} yrs
-        </button>
-      ))}
-    </div>
   );
 }
 

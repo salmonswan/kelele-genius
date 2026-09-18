@@ -62,6 +62,34 @@ describe("stepProblems", () => {
     expect(fields(1, { ...emptyForm, mainDiscipline: "Photographer", mainYears: 3 })).toEqual([]);
   });
 
+  it("asks an older profile with a dropped discipline to pick from the list", () => {
+    const form = { ...emptyForm, mainDiscipline: "Scenography", mainYears: 3 };
+    expect(stepProblems(1, form)).toEqual([
+      { field: "mainDiscipline", message: "Choose a discipline from the list." },
+    ]);
+  });
+
+  it("needs years for a second skill only once it has a discipline", () => {
+    const side = (discipline: string | null, years: number) => ({ discipline, specifications: [], years });
+    const base = { ...emptyForm, mainDiscipline: "Photographer", mainYears: 3 };
+    expect(fields(1, { ...base, sideSkills: [side(null, 0)] })).toEqual([]);
+    expect(fields(1, { ...base, sideSkills: [side("Writer", 0)] })).toEqual(["side-0-years"]);
+    expect(fields(1, { ...base, sideSkills: [side("Writer", 6)] })).toEqual([]);
+  });
+
+  it("asks an older profile with four skills to clear one", () => {
+    const side = (discipline: string) => ({ discipline, specifications: [], years: 3 });
+    const form = {
+      ...emptyForm,
+      mainDiscipline: "Photographer",
+      mainYears: 3,
+      sideSkills: [side("Writer"), side("Director"), side("Actor")],
+    };
+    expect(stepProblems(1, form)).toEqual([
+      { field: "side-2-discipline", message: "You can show up to three skills. Clear this one." },
+    ]);
+  });
+
   it("says how many complete samples there are so far", () => {
     const form = {
       ...emptyForm,

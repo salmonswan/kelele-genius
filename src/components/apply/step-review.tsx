@@ -48,21 +48,21 @@ export function StepReview({ form }: { form: ApplyForm }) {
       <Divider />
 
       <Row
-        label="Main discipline"
+        label="Main skill"
         value={
           (form.mainDiscipline ?? "—") +
-          (form.mainSpecification ? ` · ${form.mainSpecification}` : "") +
+          (form.mainSpecifications.length ? ` · ${form.mainSpecifications.join(", ")}` : "") +
           (form.mainYears > 0 ? ` · ${experienceBand(form.mainYears).label} yrs` : "")
         }
       />
       {form.sideSkills.length > 0 && (
         <Row
-          label="Side skills"
+          label="Other skills"
           value={form.sideSkills
             .filter((s) => s.discipline)
             .map(
               (s) =>
-                `${s.discipline}${s.specification ? ` · ${s.specification}` : ""} · ${experienceBand(s.years).label} yrs`,
+                `${s.discipline}${s.specifications.length ? ` · ${s.specifications.join(", ")}` : ""} · ${experienceBand(s.years).label} yrs`,
             )
             .join(", ")}
         />

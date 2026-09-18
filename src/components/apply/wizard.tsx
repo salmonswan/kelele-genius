@@ -236,14 +236,14 @@ export function ApplyWizard({
 
       const mainSkill: SkillEntry = {
         discipline: form.mainDiscipline ?? "",
-        specification: form.mainSpecification ?? null,
+        specifications: form.mainSpecifications,
         yearsOfExperience: form.mainYears,
       };
       const sideSkills: SkillEntry[] = form.sideSkills
         .filter((s) => s.discipline !== null)
         .map((s) => ({
           discipline: s.discipline as string,
-          specification: s.specification ?? null,
+          specifications: s.specifications,
           yearsOfExperience: s.years,
         }));
       const clients = form.clients

@@ -1,34 +1,58 @@
 import type { Specialty } from "@/types/creator";
 
+// Each discipline and its optional specialisations, in the order the form
+// lists them. A creator picks up to two specialisations, or none to be an
+// allrounder.
 export const disciplineSpecifications: Record<string, string[]> = {
-  Photographer: ["for event", "for nature", "for studio"],
-  Cinematographer: ["for Documentary"],
+  Photographer: ["Events", "Nature", "Studio"],
+  Cinematographer: ["Documentary"],
   "Video Editor": [],
   "2D Animator": [],
   "3D Artist": [
-    "for Modelling",
-    "for Rigging",
-    "for Architecture",
-    "for Animation",
-    "for Products",
+    "Modelling",
+    "Rigging",
+    "Architecture",
+    "Animation",
+    "Products",
+    "Game Development",
   ],
-  "Motion Designer": ["for Animation", "for VFX", "for Live-Events"],
-  "Graphic Designer": ["for Branding", "for Print", "for online"],
-  Illustrator: [
-    "for Character Design",
-    "for Storyboarding",
-    "for Concept Art",
-    "for Comics",
-  ],
+  "Motion Designer": ["Animation", "VFX", "Live-Events"],
+  "Graphic Designer": ["Branding", "Print", "Online"],
+  Illustrator: ["Character Design", "Storyboarding", "Concept Art", "Comics"],
   "Set Designer": [],
-  "Audio Producer": ["for Composing", "for Sounddesign"],
-  Director: ["for Film", "for Animation", "for Documentary"],
-  "Film Producer": ["for Animation", "for Events"],
-  Writer: ["for Screen", "for Comics"],
-  "AI Specialist": [],
+  "Audio Producer": ["Composing", "Sounddesign"],
+  Director: ["Film", "Animation", "Documentary"],
+  "Film Producer": ["Animation", "Events"],
+  Writer: ["Screen", "Comics"],
+  "AI Visual Creator": [],
+  "Content Creator": [],
   Actor: [],
-  Scenography: [],
 };
+
+export const MAX_SPECIFICATIONS = 2;
+
+// Names saved before the lists above were revised. They are renamed when a
+// record is read, so old profiles show and filter under the current names.
+// A discipline that was dropped (Scenography) keeps its name until the
+// creator edits the profile and picks one from the list.
+const RENAMED_DISCIPLINES: Record<string, string> = {
+  "AI Specialist": "AI Visual Creator",
+};
+
+export function normalizeDiscipline(name: string): string {
+  return RENAMED_DISCIPLINES[name] ?? name;
+}
+
+// Old specifications read "for event", "for Branding" and so on.
+const RENAMED_SPECIFICATIONS: Record<string, string> = {
+  event: "Events",
+};
+
+export function normalizeSpecification(name: string): string {
+  if (!name.startsWith("for ")) return name;
+  const rest = name.slice(4).trim();
+  return RENAMED_SPECIFICATIONS[rest] ?? rest.charAt(0).toUpperCase() + rest.slice(1);
+}
 
 export const skillsList = Object.keys(disciplineSpecifications);
 

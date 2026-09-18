@@ -1,3 +1,5 @@
+import { normalizeDiscipline, normalizeSpecification } from "@/lib/constants";
+
 export type CreatorStatus =
   | "verified"
   | "verifiedEmerging"
@@ -26,7 +28,8 @@ export type Specialty =
 
 export interface SkillEntry {
   discipline: string;
-  specification?: string | null;
+  // Up to two. Empty means an allrounder in that discipline.
+  specifications: string[];
   yearsOfExperience: number;
 }
 
@@ -203,10 +206,16 @@ function arr<T>(v: unknown): T[] {
 
 function skillEntryFromMap(m: unknown): SkillEntry {
   const x = (m && typeof m === "object" ? m : {}) as Record<string, unknown>;
+  // Records saved before specifications became a list hold one string in
+  // `specification`. Both are read, and old names are renamed.
+  const list = Array.isArray(x.specifications)
+    ? x.specifications.filter((s): s is string => typeof s === "string")
+    : typeof x.specification === "string" && x.specification
+      ? [x.specification]
+      : [];
   return {
-    discipline: str(x.discipline),
-    specification:
-      typeof x.specification === "string" ? x.specification : null,
+    discipline: normalizeDiscipline(str(x.discipline)),
+    specifications: [...new Set(list.map(normalizeSpecification))],
     yearsOfExperience: num(x.yearsOfExperience, 1),
   };
 }
@@ -219,7 +228,7 @@ function portfolioItemFromMap(m: unknown): PortfolioItem {
   return {
     id: str(x.id),
     title: str(x.title),
-    skill: str(x.skill),
+    skill: normalizeDiscipline(str(x.skill)),
     url: str(x.url),
     coverImageUrl: str(x.coverImageUrl),
     videoUrl: typeof x.videoUrl === "string" ? x.videoUrl : null,
@@ -272,8 +281,8 @@ export function creatorFromFirestore(
   const mainSkill = data.mainSkill
     ? skillEntryFromMap(data.mainSkill)
     : {
-        discipline: primarySkillOld,
-        specification: null,
+        discipline: normalizeDiscipline(primarySkillOld),
+        specifications: [],
         yearsOfExperience: levelToYears(levelOld),
       };
 
@@ -352,6 +361,17 @@ export type CreatorDraft = Omit<
   "id" | "userId" | "status" | "isPublic" | "featured"
 >;
 
+// `specification` keeps the first specialisation as a plain string, so a
+// reader that predates the list still shows something sensible.
+function skillEntryToFirestore(s: SkillEntry) {
+  return {
+    discipline: s.discipline,
+    specifications: s.specifications,
+    specification: s.specifications[0] ?? null,
+    yearsOfExperience: s.yearsOfExperience,
+  };
+}
+
 export function creatorToFirestore(c: CreatorDraft) {
   return {
     name: c.name,
@@ -361,8 +381,8 @@ export function creatorToFirestore(c: CreatorDraft) {
 
     artistName: c.artistName ?? null,
     companyRole: c.companyRole,
-    mainSkill: c.mainSkill,
-    sideSkills: c.sideSkills,
+    mainSkill: skillEntryToFirestore(c.mainSkill),
+    sideSkills: c.sideSkills.map(skillEntryToFirestore),
     specialties: c.specialties,
     software: c.software,
     services: c.services,

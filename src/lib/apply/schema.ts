@@ -4,11 +4,12 @@ import type {
   Specialty,
 } from "@/types/creator";
 import { isUgandaDistrict } from "@/lib/uganda-districts";
+import { skillsList } from "@/lib/constants";
 
 export interface SideSkillEntry {
   discipline: string | null;
-  specification: string | null;
-  years: number;
+  specifications: string[];
+  years: number; // 0 until a choice is made
 }
 
 export interface ExternalLinkEntry {
@@ -40,7 +41,7 @@ export interface ApplyForm {
 
   // Step 1
   mainDiscipline: string | null;
-  mainSpecification: string | null;
+  mainSpecifications: string[];
   mainYears: number;
   sideSkills: SideSkillEntry[];
 
@@ -72,6 +73,9 @@ export const TOTAL_STEPS = 7;
 
 export const BIO_MAX_LENGTH = 500;
 
+// Besides the main skill. The form shows three skills in all.
+export const MAX_SIDE_SKILLS = 2;
+
 export const STEP_TITLES = [
   "About You",
   "Skills",
@@ -96,7 +100,7 @@ export const emptyForm: ApplyForm = {
   photoUrl: null,
 
   mainDiscipline: null,
-  mainSpecification: null,
+  mainSpecifications: [],
   mainYears: 0,
   sideSkills: [],
 
@@ -169,8 +173,23 @@ export function stepProblems(step: number, v: ApplyForm): StepProblem[] {
       }
       break;
     case 1:
-      need("mainDiscipline", v.mainDiscipline !== null, "Choose your main discipline.");
+      if (v.mainDiscipline === null) {
+        need("mainDiscipline", false, "Choose your main discipline.");
+      } else {
+        need("mainDiscipline", skillsList.includes(v.mainDiscipline), "Choose a discipline from the list.");
+      }
       need("mainYears", v.mainYears > 0, "Choose your years of experience.");
+      // Rows without a discipline are left out when saving, so only a
+      // filled row needs its other fields.
+      v.sideSkills.forEach((s, i) => {
+        if (s.discipline === null) return;
+        if (i >= MAX_SIDE_SKILLS) {
+          need(`side-${i}-discipline`, false, "You can show up to three skills. Clear this one.");
+          return;
+        }
+        need(`side-${i}-discipline`, skillsList.includes(s.discipline), "Choose a discipline from the list.");
+        need(`side-${i}-years`, s.years > 0, "Choose your years of experience.");
+      });
       break;
     case 5: {
       const count = completeSampleCount(v);

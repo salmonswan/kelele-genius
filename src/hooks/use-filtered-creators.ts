@@ -7,6 +7,7 @@ import {
   experienceToLevel,
   type Creator,
   type PortfolioItem,
+  type SkillEntry,
 } from "@/types/creator";
 
 // Deterministic PRNG for shuffle
@@ -65,10 +66,7 @@ export function useFilteredCreators() {
         c.bio.toLowerCase().includes(q);
       const matchDiscipline =
         !discipline || c.mainSkill.discipline === discipline;
-      const matchSkill =
-        !skill ||
-        c.mainSkill.discipline === skill ||
-        c.sideSkills.some((s) => s.discipline === skill);
+      const matchSkill = !skill || hasSkill(c, skill);
       const matchLocation = !location || c.location === location;
       const matchLevel =
         level === null ||
@@ -119,8 +117,7 @@ export function useFilteredProjects() {
         const matchSkill =
           !skill ||
           p.skill === skill ||
-          c.mainSkill.discipline === skill ||
-          c.sideSkills.some((s) => s.discipline === skill);
+          hasSkill(c, skill);
         const matchLocation = !location || c.location === location;
         const matchLevel =
           level === null ||
@@ -170,10 +167,21 @@ export function useSpecifications(discipline: string | null): string[] {
     const set = new Set<string>();
     creators.forEach((c) => {
       const matches = !discipline || c.mainSkill.discipline === discipline;
-      if (matches && c.mainSkill.specification) {
-        set.add(c.mainSkill.specification);
-      }
+      if (matches) c.mainSkill.specifications.forEach((s) => set.add(s));
     });
     return [...set].sort();
   }, [creators, discipline]);
+}
+
+// The skill filter holds either a discipline (set by the guide) or a
+// specialisation (set by the Skills dropdown, whose choices come from
+// useSpecifications). Matching only disciplines made every specialisation
+// pick come back empty.
+function hasSkill(
+  c: { mainSkill: SkillEntry; sideSkills: SkillEntry[] },
+  skill: string,
+): boolean {
+  return [c.mainSkill, ...c.sideSkills].some(
+    (s) => s.discipline === skill || s.specifications.includes(skill),
+  );
 }

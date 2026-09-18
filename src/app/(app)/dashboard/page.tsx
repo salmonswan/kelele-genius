@@ -157,8 +157,8 @@ function CreativeDashboardBody({ uid }: { uid: string }) {
             </div>
             <div className="mt-1 text-sm text-kelele-gray-mid">
               {myProfile.mainSkill.discipline}
-              {myProfile.mainSkill.specification && (
-                <> · {myProfile.mainSkill.specification}</>
+              {myProfile.mainSkill.specifications.length > 0 && (
+                <> · {myProfile.mainSkill.specifications.join(", ")}</>
               )}
               {" · "}
               {levelLabel(level)} · {priceLabel(myProfile.priceRange)}
