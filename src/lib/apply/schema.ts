@@ -70,6 +70,8 @@ export interface ApplyForm {
 
 export const TOTAL_STEPS = 7;
 
+export const BIO_MAX_LENGTH = 500;
+
 export const STEP_TITLES = [
   "About You",
   "Skills",
@@ -154,7 +156,17 @@ export function stepProblems(step: number, v: ApplyForm): StepProblem[] {
       } else {
         need("location", isUgandaDistrict(v.location), "Choose your district from the list.");
       }
-      need("bio", v.bio.trim().length > 0, "Write a short bio.");
+      if (v.bio.trim().length === 0) {
+        need("bio", false, "Write your creator statement.");
+      } else {
+        // The box stops typing at the limit, so this only catches a longer
+        // statement saved before the limit existed.
+        need(
+          "bio",
+          v.bio.trim().length <= BIO_MAX_LENGTH,
+          `Keep it to ${BIO_MAX_LENGTH} characters. It has ${v.bio.trim().length} now.`,
+        );
+      }
       break;
     case 1:
       need("mainDiscipline", v.mainDiscipline !== null, "Choose your main discipline.");

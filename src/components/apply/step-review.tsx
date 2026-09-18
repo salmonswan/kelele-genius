@@ -42,7 +42,7 @@ export function StepReview({ form }: { form: ApplyForm }) {
         />
       )}
       <Row label="District" value={form.location} />
-      <Row label="Bio" value={form.bio} multiline />
+      <Row label="Creator Statement" value={form.bio} multiline />
 
       <Divider />
 

@@ -32,6 +32,25 @@ describe("stepProblems", () => {
     expect(p).toEqual({ field: "location", message: "Choose your district from the list." });
   });
 
+  it("asks for a creator statement when it is empty", () => {
+    const form = { ...emptyForm, name: "A", email: "a@b.co", phone: "1", location: "Gulu", bio: " " };
+    expect(stepProblems(0, form)).toEqual([
+      { field: "bio", message: "Write your creator statement." },
+    ]);
+  });
+
+  it("allows a creator statement of exactly 500 characters", () => {
+    const form = { ...emptyForm, name: "A", email: "a@b.co", phone: "1", location: "Gulu", bio: "x".repeat(500) };
+    expect(stepProblems(0, form)).toEqual([]);
+  });
+
+  it("refuses a longer creator statement saved before the limit", () => {
+    const form = { ...emptyForm, name: "A", email: "a@b.co", phone: "1", location: "Gulu", bio: "x".repeat(612) };
+    expect(stepProblems(0, form)).toEqual([
+      { field: "bio", message: "Keep it to 500 characters. It has 612 now." },
+    ]);
+  });
+
   it("treats spaces as empty", () => {
     const form = { ...emptyForm, name: "  ", email: "a@b.co", phone: "1", location: "Kampala", bio: "x" };
     expect(fields(0, form)).toEqual(["name"]);

@@ -69,6 +69,7 @@ export function TextField({
   type = "text",
   multiline,
   rows = 4,
+  maxLength,
 }: {
   id?: string;
   error?: string;
@@ -80,6 +81,7 @@ export function TextField({
   type?: string;
   multiline?: boolean;
   rows?: number;
+  maxLength?: number;
 }) {
   const errorId = id ? `${id}-error` : undefined;
   const shared = {
@@ -99,6 +101,7 @@ export function TextField({
           {...shared}
           onChange={(e) => onChange(e.target.value)}
           rows={rows}
+          maxLength={maxLength}
           className={inputClass(error) + " resize-vertical"}
         />
       ) : (
@@ -109,7 +112,18 @@ export function TextField({
           className={inputClass(error)}
         />
       )}
-      {errorId && <FieldError id={errorId} message={error} />}
+      {(errorId || maxLength) && (
+        <div className="flex items-start gap-3">
+          <div className="flex-1">
+            {errorId && <FieldError id={errorId} message={error} />}
+          </div>
+          {maxLength && (
+            <span className="text-[12px] text-kelele-gray-mid tabular-nums">
+              {value.length}/{maxLength} characters
+            </span>
+          )}
+        </div>
+      )}
     </div>
   );
 }

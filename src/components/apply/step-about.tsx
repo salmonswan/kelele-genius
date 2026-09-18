@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { UserRound } from "lucide-react";
-import type { ApplyForm } from "@/lib/apply/schema";
+import { BIO_MAX_LENGTH, type ApplyForm } from "@/lib/apply/schema";
 import type { CompanyRole } from "@/types/creator";
 import { buildInitials } from "@/types/user";
 import { ChipToggle, FieldLabel, FormCard, SelectField, TextField } from "./form-primitives";
@@ -112,13 +112,14 @@ export function StepAbout({
       <TextField
         id="apply-bio"
         error={errors.bio}
-        label="Bio"
+        label="Your Creator Statement"
         required
         multiline
-        rows={4}
+        rows={3}
+        maxLength={BIO_MAX_LENGTH}
         value={form.bio}
         onChange={(v) => set({ bio: v })}
-        placeholder="Tell us what you do, your experience, and what makes your work unique. 2-3 sentences."
+        placeholder="One punchy sentence about you as a Creator, starting with your Name, like: “James is a multitalented artist and designer…”"
       />
     </FormCard>
   );
