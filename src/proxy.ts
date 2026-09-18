@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { resolveRedirectTarget } from "@/lib/redirect-target";
 
 // Next 16 "proxy" convention (the renamed middleware). Owns the coming-soon
 // gate plus session-cookie route redirects. The /coming-soon landing + waitlist
@@ -18,7 +19,12 @@ export function proxy(req: NextRequest) {
   }
 
   if (hasSession && AUTH_ROUTES.includes(pathname)) {
-    return NextResponse.redirect(new URL("/", req.url));
+    // A cookie holder never sees /login or /signup render, so the page-level
+    // redirect(next) there never runs. Send them where next actually points,
+    // or the code in an invite link is lost for anyone whose Firebase client
+    // state is signed out but whose cookie is still set.
+    const next = resolveRedirectTarget(req.nextUrl.searchParams.get("next"));
+    return NextResponse.redirect(new URL(next, req.url));
   }
 
   if (
