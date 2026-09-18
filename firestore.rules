@@ -62,6 +62,12 @@ service cloud.firestore {
             && request.resource.data.userId == request.auth.uid
             && request.resource.data.status == 'pending'
             && request.resource.data.isPublic == false
+            // Creators join by invite. The grant is written only by the
+            // server, when an invite code is used (src/lib/invites/server.ts),
+            // so an account without one cannot apply even by writing here
+            // directly. Updates are not gated: people who applied before
+            // invites existed can still edit their application.
+            && exists(/databases/$(database)/documents/applyGrants/$(request.auth.uid))
             && !('isVerified' in request.resource.data.keys())
             && !('reviewNotes' in request.resource.data.keys())
             && !('reviewedBy' in request.resource.data.keys())
@@ -99,6 +105,24 @@ service cloud.firestore {
               && get(/databases/$(database)/documents/creators/$(id)).data.userId == request.auth.uid);
         allow write: if isAdmin();
       }
+    }
+
+    // ── invites/{codeHash} ─────────────────────────────────────
+    // One document per invite, keyed by the SHA-256 of its code, so the
+    // database never holds a code that works. Only the server writes these,
+    // through the Admin SDK. Admins read them for the Invites tab.
+    match /invites/{id} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+
+    // ── applyGrants/{uid} ──────────────────────────────────────
+    // An account may apply as a creator once this exists. Written only by
+    // the server when an invite is used. The owner reads it to know whether
+    // to skip the code screen.
+    match /applyGrants/{uid} {
+      allow read: if isAdmin() || (isSignedIn() && request.auth.uid == uid);
+      allow write: if false;
     }
 
     // ── waitlist/{email} ───────────────────────────────────────
