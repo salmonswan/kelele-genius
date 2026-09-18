@@ -149,13 +149,15 @@ a message the admin page shows.
   `kelele/azure/email-connection-string`, and on the server in the app's
   env file, listed in the service's `environment:` block. It is never in
   the repo or in a build argument.
-- The email is short, plain HTML plus a text version: who invited them,
-  the code, the button, and the expiry date.
+- The email is short, plain HTML plus a text version. It comes from
+  Kelele Collective, not a named admin, and holds the code, the button,
+  and the expiry date.
 - The link uses the site's own public URL, so staging emails point at
   staging.
-- **Staging safety:** staging sends only to addresses on an allow list
-  (`INVITE_EMAIL_ALLOWLIST`). Any other address is refused with a clear
-  message, so testing cannot email a real creator.
+- **Staging safety:** sending needs `INVITE_EMAIL_ALLOWLIST` set on every
+  server. Staging lists test addresses. Production sets `*`. A missing
+  setting refuses every send, so a forgotten line cannot email a real
+  creator from staging.
 - If the connection string is missing, the Send button's route returns a
   clear "email is not configured" error. It never pretends to send.
 
@@ -238,5 +240,8 @@ reports "email is not configured" until the connection string exists.
 - Tying an invite to one email address.
 - Directus using Azure for its own emails. It is possible later through
   Azure's SMTP option.
+- The code travels in the link, so it appears in the server's access log
+  and the browser history. Accepted: it works once, expires, and the log
+  is readable by root only.
 - Removing the old public application path for people who already have a
   creator record. They are unaffected by design.
