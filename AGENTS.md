@@ -53,6 +53,17 @@ routes goes back to being prerendered.
 Local development reads the `staging` Sanity dataset. Never repoint it at
 `production`.
 
+The legal pages (`/terms`, `/privacy`) read versioned rows from the Directus
+`legal_documents` collection. A published version is never edited, only
+replaced by a new version. The rows are the record of what wording was live
+when, and an edit in place would silently make that record false. The Content
+editor's update permission in `scripts/cms-schema.mjs` is limited to rows whose
+stored status is `draft`, and editors have no delete on this collection. Do not
+widen either. `change_note` is left out of the public field list on purpose.
+Do not publish test versions on production: editors cannot remove them, and
+each one becomes part of the legal record. A missing version shows the
+unavailable message with a 200, never a 404.
+
 # Creator data
 
 Creator reads are restricted to three readers: admins, the record's owner matched on `userId`, and records that are both `isPublic` and of status `verified` or `verifiedEmerging`. A client query against `creators` must carry `where` clauses matching one of those branches because Firestore rejects a query that could return a document the caller cannot read rather than filtering it. Adding an unconstrained `onSnapshot` back will break the directory outright, not degrade it.

@@ -1,4 +1,5 @@
 import { TopNav } from "@/components/app-shell/top-nav";
+import { SiteFooter } from "@/components/app-shell/site-footer";
 
 export function AppShell({
   children,
@@ -16,6 +17,7 @@ export function AppShell({
       <div className="min-h-screen flex flex-col">
         <TopNav />
         <main className="flex-1">{children}</main>
+        <SiteFooter />
         {modal}
       </div>
     </>
