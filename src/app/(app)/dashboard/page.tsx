@@ -3,13 +3,15 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Bookmark, Compass, Pencil, Sparkles } from "lucide-react";
+import { Bookmark, Compass, Eye, Sparkles } from "lucide-react";
+import { OwnerActions } from "@/components/profile/owner-actions";
 import { useAuthStore, useCurrentUser } from "@/stores/auth";
 import { useCreators, useMyCreator } from "@/hooks/use-creators";
 import { PeopleCard } from "@/components/directory/people-card";
 import { StatusBadge } from "@/components/status-badge";
 import {
   experienceToLevel,
+  isPubliclyListed,
   levelLabel,
   priceLabel,
 } from "@/types/creator";
@@ -167,13 +169,22 @@ function CreativeDashboardBody({ uid }: { uid: string }) {
               </p>
             )}
           </div>
-          <Link
-            href={`/profile/${myProfile.id}`}
-            className="inline-flex items-center gap-1.5 shrink-0 px-4 py-2 rounded-[10px] border border-kelele-gray-border text-sm font-semibold hover:bg-kelele-gray-light"
-          >
-            <Pencil size={14} />
-            View / edit
-          </Link>
+          {/* Editing opens here rather than on /profile/{id}. That page
+              answers 404 until the profile is verified and public, so a
+              pending applicant sent there could never reach their own
+              application. */}
+          <div className="flex flex-col items-end gap-2 shrink-0">
+            <OwnerActions creator={myProfile} />
+            {isPubliclyListed(myProfile) && (
+              <Link
+                href={`/profile/${myProfile.id}`}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-[10px] border border-kelele-gray-border text-sm font-semibold hover:bg-kelele-gray-light"
+              >
+                <Eye size={14} />
+                View profile
+              </Link>
+            )}
+          </div>
         </div>
 
         {reviewLoad === "failed" ? (

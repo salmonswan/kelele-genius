@@ -143,6 +143,16 @@ export function priceLabel(p: PriceRange): string {
   return "Budget";
 }
 
+// The same test as the public branch of the creators read rule and the
+// /profile/{id} gate. Anything else is only visible to its owner and admins,
+// and /profile/{id} answers 404 for it.
+export function isPubliclyListed(c: {
+  isPublic: boolean;
+  status: CreatorStatus;
+}): boolean {
+  return c.isPublic && (c.status === "verified" || c.status === "verifiedEmerging");
+}
+
 export function statusLabel(s: CreatorStatus): string {
   switch (s) {
     case "verified":
