@@ -157,7 +157,9 @@ export function FinderAuthCard({ mode, next = "/", onBack, onToggleMode }: Props
       <p className="mt-1.5 text-center text-[13px] text-kelele-gray-mid">
         {isLogin
           ? "Welcome back! Enter your details."
-          : "Create a free account to hire talent."}
+          : next.startsWith("/apply")
+            ? "Create an account to start your creator application."
+            : "Create a free account to hire talent."}
       </p>
 
       <div className="mt-6 mx-auto max-w-[400px]">

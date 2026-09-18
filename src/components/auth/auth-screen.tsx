@@ -87,6 +87,7 @@ export function AuthScreen({
             >
               <CreatorLandingCard
                 contactEmail={contactEmail}
+                next={next}
                 onBack={() => setView("landing")}
                 onFinder={() => {
                   setMode("login");

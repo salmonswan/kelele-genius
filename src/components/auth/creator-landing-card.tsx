@@ -7,12 +7,17 @@ import { InviteOnlyNote } from "@/components/apply/invite-only-note";
 
 interface Props {
   contactEmail: string | null;
+  next?: string;
   onBack: () => void;
   onFinder: () => void;
 }
 
-export function CreatorLandingCard({ contactEmail, onBack, onFinder }: Props) {
+export function CreatorLandingCard({ contactEmail, next = "/apply", onBack, onFinder }: Props) {
   const router = useRouter();
+  // next carries an invite code (/apply?code=...) when the person arrived
+  // from an invite email. Anywhere else, next points somewhere unrelated to
+  // applying, so the button goes to a plain /apply instead.
+  const applyTarget = next.startsWith("/apply") ? next : "/apply";
 
   return (
     <div
@@ -57,7 +62,7 @@ export function CreatorLandingCard({ contactEmail, onBack, onFinder }: Props) {
 
         <button
           type="button"
-          onClick={() => router.push("/apply")}
+          onClick={() => router.push(applyTarget)}
           className="mt-6 w-full flex items-center justify-center gap-2 py-3.5 rounded-full border border-kelele-pink text-kelele-pink hover:bg-kelele-pink-glow transition-colors font-semibold text-sm"
         >
           <KeyRound size={18} />
