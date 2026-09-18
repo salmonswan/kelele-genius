@@ -113,35 +113,35 @@ describe("generateInviteCode", () => {
 
 describe("normaliseInviteCode", () => {
   it("accepts the formatted, spaced and lower case forms", () => {
-    expect(normaliseInviteCode("klx7-m4qp")).toBe("KLX7M4QP");
-    expect(normaliseInviteCode(" KLX7 M4QP ")).toBe("KLX7M4QP");
-    expect(normaliseInviteCode("KLX7M4QP")).toBe("KLX7M4QP");
+    expect(normaliseInviteCode("kmx7-h4qp")).toBe("KMX7H4QP");
+    expect(normaliseInviteCode(" KMX7 H4QP ")).toBe("KMX7H4QP");
+    expect(normaliseInviteCode("KMX7H4QP")).toBe("KMX7H4QP");
   });
 });
 
 describe("formatInviteCode", () => {
   it("puts a hyphen in the middle", () => {
-    expect(formatInviteCode("KLX7M4QP")).toBe("KLX7-M4QP");
+    expect(formatInviteCode("KMX7H4QP")).toBe("KMX7-H4QP");
   });
 });
 
 describe("hashInviteCode", () => {
   it("is the hex SHA-256 of the code", () => {
-    // echo -n KLX7M4QP | sha256sum
-    expect(hashInviteCode("KLX7M4QP")).toBe(
-      "0e1572977a3252466854285bc222f3efd2771299a678815e3ed33dffb2b9a108",
+    // echo -n KMX7H4QP | sha256sum
+    expect(hashInviteCode("KMX7H4QP")).toBe(
+      "64e2e124b7554ad82e76a67b530a443e2de94c2e37674333cef2c46d69aacd4c",
     );
   });
 
   it("gives the same hash for every typed form of one code", () => {
-    const a = hashInviteCode(normaliseInviteCode("klx7-m4qp"));
-    const b = hashInviteCode(normaliseInviteCode("KLX7 M4QP"));
+    const a = hashInviteCode(normaliseInviteCode("kmx7-h4qp"));
+    const b = hashInviteCode(normaliseInviteCode("KMX7 H4QP"));
     expect(a).toBe(b);
   });
 });
 ```
 
-The expected hash is a literal, worked out with `printf %s KLX7M4QP | sha256sum`, not a call to the function under test. So a wrong hash algorithm fails.
+The expected hash is a literal, worked out with `printf %s KMX7H4QP | sha256sum`, not a call to the function under test. So a wrong hash algorithm fails.
 
 `src/lib/invites/decide.test.ts`:
 
@@ -226,7 +226,7 @@ export const INVITE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 export const INVITE_CODE_LENGTH = 8;
 export const INVITE_LIFETIME_DAYS = 30;
 
-// Anything outside the alphabet is dropped, so "klx7-m4qp", "KLX7 M4QP" and
+// Anything outside the alphabet is dropped, so "kmx7-h4qp", "KMX7 H4QP" and
 // a pasted code with a trailing space all reach the same hash.
 export function normaliseInviteCode(input: string): string {
   return input
@@ -780,7 +780,7 @@ import { describe, expect, it } from "vitest";
 import { inviteEmailContent } from "./email-content";
 
 const args = {
-  code: "KLX7M4QP",
+  code: "KMX7H4QP",
   siteUrl: "https://genius-staging.fikia.app",
   expiresAt: new Date("2026-10-18T09:00:00Z"),
 };
@@ -789,12 +789,12 @@ describe("inviteEmailContent", () => {
   const c = inviteEmailContent(args);
 
   it("shows the code the way the creator types it", () => {
-    expect(c.plainText).toContain("KLX7-M4QP");
-    expect(c.html).toContain("KLX7-M4QP");
+    expect(c.plainText).toContain("KMX7-H4QP");
+    expect(c.html).toContain("KMX7-H4QP");
   });
 
   it("links to the apply page with the code, on the given site", () => {
-    const link = "https://genius-staging.fikia.app/apply?code=KLX7-M4QP";
+    const link = "https://genius-staging.fikia.app/apply?code=KMX7-H4QP";
     expect(c.plainText).toContain(link);
     expect(c.html).toContain(`href="${link}"`);
   });
@@ -1696,7 +1696,7 @@ export function InviteCodeStep({ initialCode, contactEmail, onGranted, onClose }
     setError(null);
     const normalised = normaliseInviteCode(code);
     if (normalised.length !== INVITE_CODE_LENGTH) {
-      setError("An invite code has 8 letters and numbers, like KLX7-M4QP.");
+      setError("An invite code has 8 letters and numbers, like KMX7-H4QP.");
       return;
     }
     setChecking(true);
@@ -1775,7 +1775,7 @@ export function InviteCodeStep({ initialCode, contactEmail, onGranted, onClose }
                 const n = normaliseInviteCode(code);
                 if (n.length === INVITE_CODE_LENGTH) setCode(formatInviteCode(n));
               }}
-              placeholder="KLX7-M4QP"
+              placeholder="KMX7-H4QP"
               className="mt-1.5 w-full rounded-[10px] border border-kelele-gray-border px-3 py-3 text-center font-mono text-lg tracking-widest uppercase"
             />
           </div>
@@ -1944,7 +1944,7 @@ Expected: both pass.
 
 Run `npm run dev` (it reads staging) and screenshot, at phone width (390) and desktop (1440):
 - `/apply` signed out, which shows sign-in required
-- `/apply?code=KLX7-M4QP` signed in without a grant, which shows the code screen with the code filled in
+- `/apply?code=KMX7-H4QP` signed in without a grant, which shows the code screen with the code filled in
 - a wrong code entered, which shows the error text under the field
 - `/login`, then the creator card
 

@@ -26,8 +26,8 @@ Anyone can still sign up and browse creators without an invite.
 ## What the creator sees
 
 1. An email saying they are invited to join Kelele as a creator. It shows
-   the code (for example `KLX7-M4QP`), a button linking to
-   `/apply?code=KLX7-M4QP`, and the expiry date.
+   the code (for example `KMX7-H4QP`), a button linking to
+   `/apply?code=KMX7-H4QP`, and the expiry date.
 2. If they are not signed in, `/apply` sends them to sign in or sign up,
    and brings them back to `/apply?code=...` afterwards.
 3. The first step is "Enter your invite code", with the code already
