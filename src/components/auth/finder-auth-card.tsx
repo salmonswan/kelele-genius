@@ -11,6 +11,8 @@ import {
 import { doc, serverTimestamp, setDoc } from "firebase/firestore";
 import { FirebaseError } from "firebase/app";
 import { auth, db } from "@/lib/firebase/client";
+import { rollbackCreatedAccount } from "@/lib/auth/rollback-signup";
+import { authErrorMessage, FALLBACK_AUTH_ERROR } from "@/lib/auth/error-message";
 import { useAuthStore } from "@/stores/auth";
 import { buildInitials } from "@/types/user";
 import { FieldLabel } from "@/components/ui/field-label";
@@ -63,14 +65,31 @@ export function FinderAuthCard({ mode, onBack, onToggleMode }: Props) {
           trimmedEmail,
           password,
         );
-        await setDoc(doc(db, "users", cred.user.uid), {
-          name: trimmedName,
-          email: trimmedEmail,
-          role: "finder",
-          initials: buildInitials(trimmedName),
-          bookmarks: [],
-          createdAt: serverTimestamp(),
-        });
+        try {
+          await setDoc(doc(db, "users", cred.user.uid), {
+            name: trimmedName,
+            email: trimmedEmail,
+            role: "finder",
+            initials: buildInitials(trimmedName),
+            bookmarks: [],
+            createdAt: serverTimestamp(),
+          });
+        } catch (writeErr) {
+          // The Auth account already exists at this point, so leaving it
+          // behind strands the person: they can sign in but have no user
+          // document, and signing up again is refused.
+          const rolledBack = await rollbackCreatedAccount(
+            cred.user,
+            auth.currentUser?.uid,
+          );
+          console.error("[signup] user document write failed", writeErr);
+          setError(
+            rolledBack
+              ? "We could not create your account. Nothing was saved, so please try again."
+              : "We could not finish creating your account. Please contact support before trying again.",
+          );
+          return;
+        }
       }
 
       const idToken = await auth.currentUser?.getIdToken();
@@ -84,13 +103,15 @@ export function FinderAuthCard({ mode, onBack, onToggleMode }: Props) {
       router.replace("/");
       router.refresh();
     } catch (err) {
-      if (err instanceof FirebaseError) {
-        setError(err.message);
-      } else if (err instanceof Error) {
-        setError(err.message);
-      } else {
-        setError("Authentication failed");
-      }
+      // Never the raw text. Firebase phrases its failures as
+      // "Firebase: Error (auth/invalid-credential)." which tells a visitor
+      // nothing about what to do next.
+      console.error("[auth] sign in or signup failed", err);
+      setError(
+        err instanceof FirebaseError
+          ? authErrorMessage(err.code)
+          : FALLBACK_AUTH_ERROR,
+      );
     } finally {
       setLoading(false);
     }
