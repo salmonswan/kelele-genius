@@ -1,0 +1,124 @@
+import "server-only";
+import { FieldValue, Timestamp } from "firebase-admin/firestore";
+import { adminDb } from "@/lib/firebase/admin";
+import { normaliseInviteCode, INVITE_CODE_LENGTH, formatInviteCode, INVITE_LIFETIME_DAYS } from "./code";
+import { hashInviteCode, generateInviteCode } from "./hash";
+import { decideRedeem, type InviteRecord, type RedeemDecision } from "./decide";
+import { isEmailAllowed } from "./allowlist";
+import { inviteEmailContent } from "./email-content";
+import { sendInviteEmail } from "./send-email";
+
+export const invitesCol = () => adminDb.collection("invites");
+export const grantsCol = () => adminDb.collection("applyGrants");
+
+export function toInviteRecord(data: FirebaseFirestore.DocumentData | undefined): InviteRecord | null {
+  if (!data) return null;
+  const status = data.status;
+  const expiresAt = data.expiresAt instanceof Timestamp ? data.expiresAt.toDate() : null;
+  if ((status !== "waiting" && status !== "used" && status !== "cancelled") || !expiresAt) {
+    // A malformed invite is treated as unknown rather than as valid.
+    return null;
+  }
+  return { status, expiresAt };
+}
+
+// The invite read, the grant read and both writes run in one transaction.
+// If two people submit the same code at the same moment, Firestore runs
+// them one after the other, so the second reads status "used" and is refused.
+export async function redeemInvite(uid: string, rawCode: string): Promise<RedeemDecision> {
+  const code = normaliseInviteCode(rawCode);
+  if (code.length !== INVITE_CODE_LENGTH) {
+    // Skip the database for input that cannot be a code, but still check
+    // the grant, so a granted account is never told its code is wrong.
+    const has = await hasApplyGrant(uid);
+    return has ? { kind: "already-granted" } : { kind: "refuse", reason: "unknown" };
+  }
+  const inviteRef = invitesCol().doc(hashInviteCode(code));
+  const grantRef = grantsCol().doc(uid);
+
+  const decision = await adminDb.runTransaction(async (tx) => {
+    const [inviteSnap, grantSnap] = await Promise.all([tx.get(inviteRef), tx.get(grantRef)]);
+    const decided = decideRedeem(toInviteRecord(inviteSnap.data()), grantSnap.exists, new Date());
+    if (decided.kind === "grant") {
+      tx.update(inviteRef, { status: "used", usedBy: uid, usedAt: FieldValue.serverTimestamp() });
+      tx.set(grantRef, { inviteId: inviteRef.id, grantedAt: FieldValue.serverTimestamp() });
+    }
+    return decided;
+  });
+
+  // The invite id is logged, never the code.
+  console.log(
+    `[invites] redeem uid=${uid} invite=${inviteRef.id.slice(0, 12)} outcome=${
+      decision.kind === "refuse" ? `refuse:${decision.reason}` : decision.kind
+    }`,
+  );
+  return decision;
+}
+
+export async function hasApplyGrant(uid: string): Promise<boolean> {
+  return (await grantsCol().doc(uid).get()).exists;
+}
+
+export class InviteRefusedError extends Error {}
+
+const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+export async function createAndSendInvite(
+  rawEmail: string,
+  adminUid: string,
+): Promise<{ id: string; code: string }> {
+  const email = rawEmail.trim().toLowerCase();
+  if (!EMAIL_SHAPE.test(email)) {
+    throw new InviteRefusedError("That does not look like an email address.");
+  }
+  if (!isEmailAllowed(email, process.env.INVITE_EMAIL_ALLOWLIST)) {
+    throw new InviteRefusedError(
+      "This site only sends invites to test addresses. Add the address to INVITE_EMAIL_ALLOWLIST first.",
+    );
+  }
+  const siteUrl = process.env.SITE_URL;
+  if (!siteUrl) {
+    throw new Error("SITE_URL is not set, so the invite link cannot be built.");
+  }
+
+  const code = generateInviteCode();
+  const id = hashInviteCode(code);
+  const now = new Date();
+  const expiresAt = new Date(now.getTime() + INVITE_LIFETIME_DAYS * 24 * 60 * 60 * 1000);
+
+  // Send first, write second. A failed send throws before anything is saved.
+  await sendInviteEmail(email, inviteEmailContent({ code, siteUrl, expiresAt }));
+
+  // create() fails if the id exists. A collision needs two equal random codes
+  // out of about 850 billion, and failing loudly is still right if it happens.
+  await invitesCol().doc(id).create({
+    email,
+    createdBy: adminUid,
+    createdAt: Timestamp.fromDate(now),
+    expiresAt: Timestamp.fromDate(expiresAt),
+    status: "waiting",
+    usedBy: null,
+    usedAt: null,
+  });
+  console.log(`[invites] sent invite=${id.slice(0, 12)} by=${adminUid}`);
+  return { id, code: formatInviteCode(code) };
+}
+
+// Conditional on the stored status, inside a transaction, so a cancel can
+// never overwrite a redeem that landed a moment earlier.
+export async function cancelInvite(id: string): Promise<"cancelled" | "not-waiting" | "missing"> {
+  const ref = invitesCol().doc(id);
+  return adminDb.runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    if (!snap.exists) return "missing";
+    if (snap.data()?.status !== "waiting") return "not-waiting";
+    tx.update(ref, { status: "cancelled", cancelledAt: FieldValue.serverTimestamp() });
+    return "cancelled";
+  });
+}
+
+export async function inviteEmailFor(id: string): Promise<string | null> {
+  const snap = await invitesCol().doc(id).get();
+  const email = snap.data()?.email;
+  return typeof email === "string" ? email : null;
+}
