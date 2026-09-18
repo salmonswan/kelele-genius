@@ -1,10 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { CheckCircle2, Info, LogIn, Loader2, X } from "lucide-react";
+import { AlertCircle, CheckCircle2, Info, LogIn, Loader2, X } from "lucide-react";
 import { toast } from "sonner";
 import {
   canProceed,
@@ -33,6 +33,7 @@ import { StepServices } from "./step-services";
 import { StepLinks } from "./step-links";
 import { StepSamples } from "./step-samples";
 import { StepReview } from "./step-review";
+import { InviteCodeStep } from "./invite-code-step";
 
 // Switches the account from "finder" to "creative" now that it has an
 // application on file, so the dashboard shows the applicant their own
@@ -67,6 +68,8 @@ interface ApplyWizardProps {
   editCreatorId?: string;
   onClose?: () => void;
   onSuccess?: () => void;
+  inviteCode?: string;
+  contactEmail?: string | null;
 }
 
 export function ApplyWizard({
@@ -74,6 +77,8 @@ export function ApplyWizard({
   editCreatorId,
   onClose,
   onSuccess,
+  inviteCode,
+  contactEmail,
 }: ApplyWizardProps = {}) {
   const router = useRouter();
   const user = useCurrentUser();
@@ -83,8 +88,36 @@ export function ApplyWizard({
   const [step, setStep] = useState(0);
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [grant, setGrant] = useState<"checking" | "granted" | "needed" | "error">(
+    editMode ? "granted" : "checking",
+  );
 
   const isSignedIn = !!user && !user.isGuest;
+
+  // Editing an existing profile never needs a code. A new application does,
+  // unless this account already used one.
+  useEffect(() => {
+    if (editMode || authLoading || !isSignedIn || grant !== "checking") return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const idToken = await auth.currentUser?.getIdToken();
+        if (!idToken) throw new Error("No ID token");
+        const res = await fetch("/api/invites/grant", {
+          headers: { Authorization: `Bearer ${idToken}` },
+        });
+        if (!res.ok) throw new Error(`${res.status}: ${await res.text()}`);
+        const data = await res.json();
+        if (!cancelled) setGrant(data.granted ? "granted" : "needed");
+      } catch (err) {
+        console.error("[invites] grant check failed", err);
+        if (!cancelled) setGrant("error");
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [editMode, authLoading, isSignedIn, grant]);
 
   function set(patch: Partial<ApplyForm>) {
     setForm((prev) => ({ ...prev, ...patch }));
@@ -217,7 +250,30 @@ export function ApplyWizard({
   // render for a guest or signed-out visitor rather than let them fill in
   // every step and only find out at submit time.
   if (authLoading) return <AuthLoadingScreen />;
-  if (!isSignedIn) return <SignInRequired onClose={onClose} />;
+  if (!isSignedIn)
+    return (
+      <SignInRequired
+        onClose={onClose}
+        next={inviteCode ? `/apply?code=${inviteCode}` : "/apply"}
+      />
+    );
+
+  if (!editMode && grant === "checking") return <AuthLoadingScreen />;
+  if (!editMode && grant === "error") {
+    return (
+      <GrantCheckFailed onRetry={() => setGrant("checking")} onClose={onClose} />
+    );
+  }
+  if (!editMode && grant === "needed") {
+    return (
+      <InviteCodeStep
+        initialCode={inviteCode ?? ""}
+        contactEmail={contactEmail ?? null}
+        onGranted={() => setGrant("granted")}
+        onClose={() => (onClose ? onClose() : router.push("/login"))}
+      />
+    );
+  }
 
   if (submitted)
     return (
@@ -375,7 +431,13 @@ function AuthLoadingScreen() {
   );
 }
 
-function SignInRequired({ onClose }: { onClose?: () => void }) {
+function SignInRequired({
+  onClose,
+  next,
+}: {
+  onClose?: () => void;
+  next: string;
+}) {
   const router = useRouter();
   return (
     <div className="min-h-screen bg-kelele-gray-light flex flex-col">
@@ -412,7 +474,7 @@ function SignInRequired({ onClose }: { onClose?: () => void }) {
             your application and come back to edit it later.
           </p>
           <Link
-            href="/login"
+            href={`/login?next=${encodeURIComponent(next)}`}
             className="mt-7 w-full py-3.5 rounded-[10px] bg-kelele-pink text-white font-semibold text-sm text-center hover:bg-kelele-pink-dark"
           >
             Sign In
@@ -420,12 +482,66 @@ function SignInRequired({ onClose }: { onClose?: () => void }) {
           <div className="mt-4 flex items-center justify-center gap-1 text-[13px] text-kelele-gray-mid">
             <span>No account?</span>
             <Link
-              href="/signup"
+              href={`/signup?next=${encodeURIComponent(next)}`}
               className="text-kelele-pink font-semibold hover:underline"
             >
               Sign up
             </Link>
           </div>
+        </div>
+      </main>
+    </div>
+  );
+}
+
+function GrantCheckFailed({
+  onRetry,
+  onClose,
+}: {
+  onRetry: () => void;
+  onClose?: () => void;
+}) {
+  const router = useRouter();
+  return (
+    <div className="min-h-screen bg-kelele-gray-light flex flex-col">
+      <header className="bg-white border-b border-kelele-gray-border">
+        <div className="mx-auto max-w-[720px] flex items-center gap-3 px-6 h-14">
+          <button
+            type="button"
+            onClick={() => (onClose ? onClose() : router.push("/login"))}
+            className="p-2 -ml-2 rounded-md text-kelele-gray-mid hover:bg-kelele-gray-light"
+            aria-label="Close"
+          >
+            <X size={20} />
+          </button>
+          <Image
+            src="/brand/k-empower-pos.png"
+            alt="Kelele"
+            width={100}
+            height={40}
+            className="h-10 w-auto object-contain"
+          />
+        </div>
+      </header>
+
+      <main className="flex-1 flex items-center justify-center px-6">
+        <div className="w-full max-w-[480px] bg-white rounded-3xl p-8 flex flex-col items-center text-center">
+          <div className="w-16 h-16 rounded-2xl bg-kelele-pink-glow flex items-center justify-center">
+            <AlertCircle size={28} className="text-kelele-pink" />
+          </div>
+          <h1 className="mt-6 font-heading font-bold text-2xl text-kelele-dark">
+            We could not check your invite
+          </h1>
+          <p className="mt-3 text-sm text-kelele-gray-mid leading-relaxed">
+            Check your connection and try again.
+          </p>
+          <button
+            type="button"
+            onClick={onRetry}
+            className="mt-7 w-full py-3.5 rounded-[10px] bg-kelele-pink text-white font-semibold text-sm hover:bg-kelele-pink-dark"
+          >
+            Try again
+          </button>
         </div>
       </main>
     </div>
