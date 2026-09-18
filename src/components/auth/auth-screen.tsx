@@ -13,11 +13,15 @@ type View = "landing" | "finder" | "creator";
 interface Props {
   initialView?: View;
   initialMode?: "login" | "signup";
+  next?: string;
+  contactEmail?: string | null;
 }
 
 export function AuthScreen({
   initialView = "landing",
   initialMode = "login",
+  next = "/",
+  contactEmail = null,
 }: Props) {
   const [view, setView] = useState<View>(initialView);
   const [mode, setMode] = useState<"login" | "signup">(initialMode);
@@ -63,6 +67,7 @@ export function AuthScreen({
             >
               <FinderAuthCard
                 mode={mode}
+                next={next}
                 onBack={() => setView("landing")}
                 onToggleMode={() =>
                   setMode((m) => (m === "login" ? "signup" : "login"))
@@ -81,6 +86,7 @@ export function AuthScreen({
               className="w-full flex justify-center"
             >
               <CreatorLandingCard
+                contactEmail={contactEmail}
                 onBack={() => setView("landing")}
                 onFinder={() => {
                   setMode("login");

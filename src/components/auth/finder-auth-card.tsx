@@ -19,11 +19,12 @@ import { FieldLabel } from "@/components/ui/field-label";
 
 interface Props {
   mode: "login" | "signup";
+  next?: string;
   onBack: () => void;
   onToggleMode: () => void;
 }
 
-export function FinderAuthCard({ mode, onBack, onToggleMode }: Props) {
+export function FinderAuthCard({ mode, next = "/", onBack, onToggleMode }: Props) {
   const router = useRouter();
   const setGuest = useAuthStore((s) => s.setGuest);
 
@@ -100,7 +101,9 @@ export function FinderAuthCard({ mode, onBack, onToggleMode }: Props) {
           body: JSON.stringify({ idToken }),
         });
       }
-      router.replace("/");
+      // next was already cleaned by resolveRedirectTarget on the server, so
+      // no second check is needed here.
+      router.replace(next);
       router.refresh();
     } catch (err) {
       // Never the raw text. Firebase phrases its failures as

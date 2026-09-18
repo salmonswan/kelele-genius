@@ -2,14 +2,16 @@
 
 import { useRouter } from "next/navigation";
 import Image from "next/image";
-import { ArrowLeft, BadgeCheck, FileText } from "lucide-react";
+import { ArrowLeft, BadgeCheck, KeyRound } from "lucide-react";
+import { InviteOnlyNote } from "@/components/apply/invite-only-note";
 
 interface Props {
+  contactEmail: string | null;
   onBack: () => void;
   onFinder: () => void;
 }
 
-export function CreatorLandingCard({ onBack, onFinder }: Props) {
+export function CreatorLandingCard({ contactEmail, onBack, onFinder }: Props) {
   const router = useRouter();
 
   return (
@@ -42,8 +44,7 @@ export function CreatorLandingCard({ onBack, onFinder }: Props) {
         Join as a Creator
       </h1>
       <p className="mt-1.5 text-center text-[13px] text-kelele-gray-mid leading-relaxed max-w-md mx-auto">
-        Kelele is invite-only. Share your work and we&apos;ll review your
-        application.
+        Creators join Kelele by invitation.
       </p>
 
       <div className="mt-5 mx-auto max-w-[400px]">
@@ -59,9 +60,13 @@ export function CreatorLandingCard({ onBack, onFinder }: Props) {
           onClick={() => router.push("/apply")}
           className="mt-6 w-full flex items-center justify-center gap-2 py-3.5 rounded-full border border-kelele-pink text-kelele-pink hover:bg-kelele-pink-glow transition-colors font-semibold text-sm"
         >
-          <FileText size={18} />
-          Start Full Application
+          <KeyRound size={18} />
+          I have an invite code
         </button>
+
+        <div className="mt-4">
+          <InviteOnlyNote contactEmail={contactEmail} />
+        </div>
 
         <div className="mt-4 flex items-center justify-center gap-1 text-[13px] text-kelele-gray-mid">
           <span>Looking to hire?</span>

@@ -1,6 +1,12 @@
-export function FieldLabel({ children }: { children: React.ReactNode }) {
+export function FieldLabel({
+  children,
+  htmlFor,
+}: {
+  children: React.ReactNode;
+  htmlFor?: string;
+}) {
   return (
-    <label className="text-sm font-semibold text-kelele-dark block">
+    <label htmlFor={htmlFor} className="text-sm font-semibold text-kelele-dark block">
       {children}
     </label>
   );
