@@ -34,6 +34,7 @@ import { StepLinks } from "./step-links";
 import { StepSamples } from "./step-samples";
 import { StepReview } from "./step-review";
 import { InviteCodeStep } from "./invite-code-step";
+import { normaliseInviteCode, formatInviteCode } from "@/lib/invites/code";
 
 // Switches the account from "finder" to "creative" now that it has an
 // application on file, so the dashboard shows the applicant their own
@@ -88,16 +89,28 @@ export function ApplyWizard({
   const [step, setStep] = useState(0);
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
-  const [grant, setGrant] = useState<"checking" | "granted" | "needed" | "error">(
-    editMode ? "granted" : "checking",
-  );
-
   const isSignedIn = !!user && !user.isGuest;
+  const isAdmin = user?.role === "admin";
+  const uid = user?.uid ?? null;
 
-  // Editing an existing profile never needs a code. A new application does,
-  // unless this account already used one.
+  // The result is tagged with the uid it was checked for. Firebase syncs
+  // auth across tabs, so a tab can go from account A to account B without
+  // remounting; a result tagged for A must never be shown as B's answer.
+  // isAdmin is not known at mount (the user loads asynchronously), so it is
+  // handled as its own bypass below rather than folded into this state.
+  type GrantState = "checking" | "granted" | "needed" | "error";
+  const [grant, setGrant] = useState<{ uid: string | null; state: GrantState }>(() => ({
+    uid,
+    state: editMode ? "granted" : "checking",
+  }));
+  const grantState: GrantState = grant.uid === uid ? grant.state : "checking";
+  const skipGrantCheck = editMode || isAdmin;
+
+  // Editing an existing profile never needs a code, and neither does an
+  // admin testing the form. A new application does, unless this account
+  // already used one.
   useEffect(() => {
-    if (editMode || authLoading || !isSignedIn || grant !== "checking") return;
+    if (skipGrantCheck || authLoading || !isSignedIn || grantState !== "checking") return;
     let cancelled = false;
     (async () => {
       try {
@@ -108,16 +121,16 @@ export function ApplyWizard({
         });
         if (!res.ok) throw new Error(`${res.status}: ${await res.text()}`);
         const data = await res.json();
-        if (!cancelled) setGrant(data.granted ? "granted" : "needed");
+        if (!cancelled) setGrant({ uid, state: data.granted ? "granted" : "needed" });
       } catch (err) {
         console.error("[invites] grant check failed", err);
-        if (!cancelled) setGrant("error");
+        if (!cancelled) setGrant({ uid, state: "error" });
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, [editMode, authLoading, isSignedIn, grant]);
+  }, [skipGrantCheck, authLoading, isSignedIn, grantState, uid]);
 
   function set(patch: Partial<ApplyForm>) {
     setForm((prev) => ({ ...prev, ...patch }));
@@ -254,22 +267,26 @@ export function ApplyWizard({
     return (
       <SignInRequired
         onClose={onClose}
-        next={inviteCode ? `/apply?code=${inviteCode}` : "/apply"}
+        next={
+          inviteCode
+            ? `/apply?code=${formatInviteCode(normaliseInviteCode(inviteCode))}`
+            : "/apply"
+        }
       />
     );
 
-  if (!editMode && grant === "checking") return <AuthLoadingScreen />;
-  if (!editMode && grant === "error") {
+  if (!skipGrantCheck && grantState === "checking") return <AuthLoadingScreen />;
+  if (!skipGrantCheck && grantState === "error") {
     return (
-      <GrantCheckFailed onRetry={() => setGrant("checking")} onClose={onClose} />
+      <GrantCheckFailed onRetry={() => setGrant({ uid, state: "checking" })} onClose={onClose} />
     );
   }
-  if (!editMode && grant === "needed") {
+  if (!skipGrantCheck && grantState === "needed") {
     return (
       <InviteCodeStep
         initialCode={inviteCode ?? ""}
         contactEmail={contactEmail ?? null}
-        onGranted={() => setGrant("granted")}
+        onGranted={() => setGrant({ uid, state: "granted" })}
         onClose={() => (onClose ? onClose() : router.push("/login"))}
       />
     );
