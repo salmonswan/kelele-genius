@@ -22,6 +22,10 @@
 //   CMS_PREVIEW_SECRET="$(pass show ...)" \
 //   node scripts/cms-schema.mjs --tokens-dir /path/to/a/private/dir
 //
+// CMS_ADMIN_TOKEN, a static admin token, can stand in for the email and the
+// password. That is how the script reaches an instance over its public HTTPS
+// address rather than through an ssh tunnel.
+//
 // Secrets are read from the environment, never from an argument, because
 // arguments are visible to every process on the host through ps.
 //
@@ -112,6 +116,10 @@ function richTextField(field, sort, { required = false, note } = {}) {
   };
 }
 
+// The kinds are also the page paths, /terms and /privacy. src/cms/legal.ts
+// holds the same list for the site.
+const LEGAL_KINDS = ["terms", "privacy"];
+
 const COLLECTIONS = [
   {
     collection: "about_page",
@@ -188,6 +196,97 @@ const COLLECTIONS = [
       textField("author_name", 9, { width: "half" }),
     ],
   },
+  {
+    // The Terms and Conditions and the Privacy Policy, versioned. Every row is
+    // one version of one document, and the site shows the newest published
+    // version of each kind.
+    //
+    // A published version is never edited, only replaced by a new one. That
+    // is what keeps these rows a true record of what wording was live when,
+    // the record git used to keep while the wording lived in code. The Content
+    // editor's permissions below enforce it: update only while the stored row
+    // is still a draft, and no delete at all.
+    collection: "legal_documents",
+    meta: {
+      icon: "gavel",
+      display_template: "{{title}} ({{status}})",
+      note:
+        "Terms and Privacy Policy. Each row is one version. Publishing is the last edit a version can receive, so to change the wording, create a new version.",
+    },
+    fields: [
+      PRIMARY_KEY,
+      {
+        field: "kind",
+        type: "string",
+        meta: {
+          sort: 1,
+          interface: "select-dropdown",
+          display: "labels",
+          required: true,
+          width: "half",
+          note: "Which document this is a version of. It is also the page address.",
+          options: {
+            choices: [
+              { text: "Terms and Conditions", value: "terms" },
+              { text: "Privacy Policy", value: "privacy" },
+            ],
+          },
+          // The dropdown only offers the two values. This makes the API refuse
+          // any other value too, since a version with an unknown kind would
+          // sit in the record without ever reaching a page.
+          validation: { kind: { _in: LEGAL_KINDS } },
+          validation_message: "Choose Terms and Conditions or Privacy Policy.",
+        },
+        schema: { is_nullable: false },
+      },
+      statusField(2),
+      textField("title", 3, { required: true, note: "The heading at the top of the page." }),
+      richTextField("body", 4, { required: true }),
+      {
+        // Required on every version, drafts included, and NOT NULL in the
+        // database. That is the only rule that holds for every writer: an
+        // editor, an administrator, the API, and an update that changes the
+        // status alone. A rule that looks only at the status would have to
+        // compare the stored row with the incoming change, and Directus
+        // validates the incoming change on its own.
+        field: "published_at",
+        type: "timestamp",
+        meta: {
+          sort: 5,
+          interface: "datetime",
+          required: true,
+          width: "half",
+          note: "Shown on the page as Last updated. Set it to the day this version takes effect, before you publish. It cannot be changed afterwards.",
+        },
+        schema: { is_nullable: false },
+      },
+      {
+        field: "change_note",
+        type: "text",
+        meta: {
+          sort: 6,
+          interface: "input-multiline",
+          note: "Internal. Why this version changed. It never appears on the site, and the public cannot read it.",
+        },
+        schema: { is_nullable: true },
+      },
+      {
+        // Set by Directus, never by hand. Preview uses date_updated to find
+        // the draft being worked on, and the public read uses date_created to
+        // break a tie between two versions with the same date.
+        field: "date_created",
+        type: "timestamp",
+        meta: { sort: 7, interface: "datetime", special: ["date-created"], readonly: true, width: "half" },
+        schema: { is_nullable: true },
+      },
+      {
+        field: "date_updated",
+        type: "timestamp",
+        meta: { sort: 8, interface: "datetime", special: ["date-updated"], readonly: true, width: "half" },
+        schema: { is_nullable: true },
+      },
+    ],
+  },
 ];
 
 // The relation behind the cover_image file field. Directus stores a file field
@@ -232,6 +331,9 @@ const PREVIEW_TARGETS = {
   faq_entries: "/about",
   team_members: "/about",
   posts: "/blog/{{slug}}",
+  // The kind is the page's path. In preview the page shows the draft saved
+  // most recently rather than the published version.
+  legal_documents: "/{{kind}}",
 };
 
 function previewUrlFor(collection, siteUrl, secret) {
@@ -249,9 +351,14 @@ function previewUrlFor(collection, siteUrl, secret) {
 // The access model
 // ---------------------------------------------------------------------------
 
-function permission(collection, action, filter) {
-  return { collection, action, fields: ["*"], permissions: filter ?? {}, validation: null, presets: null };
+function permission(collection, action, filter, fields = ["*"]) {
+  return { collection, action, fields, permissions: filter ?? {}, validation: null, presets: null };
 }
+
+// What the public may read of a legal version. change_note is left out on
+// purpose: it is internal, and leaving it off this list is what stops an
+// anonymous API call returning it, not just the page declining to show it.
+const LEGAL_PUBLIC_FIELDS = ["id", "kind", "status", "title", "body", "published_at", "date_created"];
 
 // The public gets read access and nothing else. The status filter is the
 // enforcement: the site asks for published items too, but that is convenience.
@@ -259,7 +366,8 @@ function permission(collection, action, filter) {
 // every picture on the site is a broken frame.
 const PUBLIC_PERMISSIONS = [
   permission("about_page", "read"),
-  ...WITH_STATUS.map((c) => permission(c, "read", PUBLISHED_ONLY)),
+  ...WITH_STATUS.filter((c) => c !== "legal_documents").map((c) => permission(c, "read", PUBLISHED_ONLY)),
+  permission("legal_documents", "read", PUBLISHED_ONLY, LEGAL_PUBLIC_FIELDS),
   permission("directus_files", "read"),
 ];
 
@@ -276,12 +384,22 @@ const PUBLIC_PERMISSIONS = [
 // image for every visitor. An orphaned, unused file sitting in the library is
 // a cosmetic cost; a live page silently losing its picture is not. No delete
 // on settings, users, roles or policies either.
-const DELETABLE_COLLECTIONS = CONTENT_COLLECTIONS.filter((c) => c !== "about_page");
+//
+// legal_documents is different again. Every row is a version of the Terms or
+// the Privacy Policy, and the rows together are the record of what wording was
+// live when. So an editor can create a version, read every version, and
+// update a version only while its stored status is still draft. Publishing is
+// therefore the last edit a version ever receives. There is no delete: a
+// deleted version is a hole in the record.
+const DELETABLE_COLLECTIONS = CONTENT_COLLECTIONS.filter(
+  (c) => c !== "about_page" && c !== "legal_documents",
+);
+const DRAFT_ONLY = { status: { _eq: "draft" } };
 const EDITOR_PERMISSIONS = [
   ...CONTENT_COLLECTIONS.flatMap((c) => [
     permission(c, "create"),
     permission(c, "read"),
-    permission(c, "update"),
+    permission(c, "update", c === "legal_documents" ? DRAFT_ONLY : undefined),
   ]),
   ...DELETABLE_COLLECTIONS.map((c) => permission(c, "delete")),
   permission("directus_files", "create"),
@@ -413,6 +531,12 @@ async function maybe(path) {
 }
 
 async function login() {
+  // A static admin token, when one is given, is used as it is. It lets the
+  // script reach an instance over its public address without a password.
+  if (process.env.CMS_ADMIN_TOKEN) {
+    accessToken = process.env.CMS_ADMIN_TOKEN;
+    return;
+  }
   const email = requireEnv("CMS_ADMIN_EMAIL");
   const password = requireEnv("CMS_ADMIN_PASSWORD");
   const result = await call("POST", "/auth/login", { email, password, mode: "json" });
@@ -539,8 +663,18 @@ async function findPublicPolicy() {
 }
 
 async function ensurePolicy(name, extra) {
-  const found = await must("GET", `/policies?filter[name][_eq]=${encodeURIComponent(name)}&fields=id,name&limit=1`);
+  const found = await must(
+    "GET",
+    `/policies?filter[name][_eq]=${encodeURIComponent(name)}&fields=id,name,description&limit=1`,
+  );
   if (found.length) {
+    // The description is what an administrator reads to learn what the policy
+    // allows, so it is kept in step with the permissions when they change.
+    if (extra.description !== undefined && found[0].description !== extra.description) {
+      await must("PATCH", `/policies/${found[0].id}`, { description: extra.description });
+      record("updated", `policy ${name} description`);
+      return found[0].id;
+    }
     record("found", `policy ${name}`);
     return found[0].id;
   }
@@ -795,7 +929,7 @@ async function main() {
   const editorPolicy = await ensurePolicy(EDITOR_POLICY, {
     app_access: true,
     icon: "edit",
-    description: "Writes content and can delete faq_entries, team_members and posts. No delete on about_page or directus_files, and no settings, users, roles or policies.",
+    description: "Writes content and can delete faq_entries, team_members and posts. Legal versions can be created, and edited only while still a draft. No delete on about_page, legal_documents or directus_files, and no settings, users, roles or policies.",
   });
   const editorRole = await ensureRole(EDITOR_ROLE, "edit");
   await ensureAccess(editorRole, editorPolicy, EDITOR_ROLE);

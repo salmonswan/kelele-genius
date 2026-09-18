@@ -3,7 +3,7 @@
 ## The script is the source of truth, not this snapshot
 
 `scripts/cms-schema.mjs` builds the whole model through the Directus REST API.
-It creates the four collections and their fields, the public read policy, the
+It creates the five collections and their fields, the public read policy, the
 `Content editor` role, the `Site preview` user, the preview address each
 collection shows in its split pane, and the `Revalidate the site`
 flow that calls the site when content changes. It is safe to run again: it
@@ -88,6 +88,12 @@ docker exec kelele-cms-directus-prod npx directus schema apply --dry-run /tmp/sn
 docker exec kelele-cms-directus-prod rm /tmp/snapshot-check.yaml
 rm /root/kelele_cms/snapshot-check.yaml'
 ```
+
+**The committed snapshot predates `legal_documents`.** That collection was
+added through the API while ssh to the host was failing, and
+`scripts/cms-snapshot.sh` needs ssh. Until the snapshot is refreshed, the check
+below also reports the whole `legal_documents` collection as missing. That is
+the stale file, not drift. Refresh it the next time ssh works.
 
 **It will always report four differences, and they are not drift.** This is what
 it printed against production, and it is the clean result:

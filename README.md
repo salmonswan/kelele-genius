@@ -113,10 +113,40 @@ matching the Firebase split (see the Environments table above): production
 reads the `production` dataset, staging and local development both read
 `staging`.
 
-Legal pages, `/terms` and `/privacy`, are deliberately not in the CMS. They
-stay in code and a developer changes them through the normal review process.
-They change rarely, the diff is reviewable, and git gives a defensible record
-of exactly what was published when, which a CMS edit does not.
+### Legal documents
+
+The legal pages, `/terms` and `/privacy`, are edited in Directus, in the
+`legal_documents` collection. They used to stay in code, because git kept a
+record of exactly what wording was live when. The collection keeps that record
+instead.
+
+Every row is one version of one document. `kind` is `terms` or `privacy`, and
+the site shows the newest published version of each kind, by `published_at`.
+The page's "Last updated" line is that date, shown as month and year in
+Kampala time. `change_note` says why a version changed. It is internal: the
+page never shows it, and the public API cannot read it.
+
+**A published version is never edited, only replaced.** If a published version
+could be changed in place, the list of versions would stop being a true record
+of what was live when, and nothing would show it. So the Content editor can
+edit a version only while its stored status is still `draft`. Publishing is the
+last edit a version ever gets. Editors cannot delete any version either, since
+a deleted version is a hole in the record. To change the wording, create a new
+version, set its date, and publish it. The old one stays.
+
+`published_at` is required on every version, drafts included, and the column
+is NOT NULL. That is the only rule that also holds for an administrator and for
+an update that changes the status alone.
+
+Administrators can still edit or delete a published version. Do not. Directus
+keeps a revision of every change, but a revision is not the record the site
+reads.
+
+The first version of each was moved from the code by
+`scripts/migrate-legal.mjs`, word for word, dated 1 April 2026. The HTML it
+used is kept in `scripts/legal-first-versions`. If the CMS cannot be reached,
+or holds no published version of a kind, the page says it is temporarily
+unavailable and returns 200. It never returns 404.
 
 ### CORS origins
 
