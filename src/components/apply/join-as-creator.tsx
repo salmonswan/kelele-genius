@@ -17,8 +17,21 @@ interface Props {
   contactEmail: string | null;
   onGranted: (uid: string) => void;
   onBusyChange: (busy: boolean) => void;
+  // Called whenever the flow ends with an account but no grant, carrying
+  // the code as typed, so the code-only screen the wizard falls back to
+  // opens with it already filled in instead of empty (or reset to
+  // whatever ?code= originally held).
+  onCodeAbandoned: (code: string) => void;
   onClose?: () => void;
 }
+
+// Reasons redeemInvite/decideRedeem hand back for a code that is
+// definitively no longer usable, as opposed to a request that simply
+// failed to reach or complete on the server. Only these get the brief's
+// "ask the person who invited you for a new one" wording; anything else
+// (a 5xx, a 401, a dropped connection) says the code's state is unknown
+// rather than blaming the code itself.
+const CODE_IS_DEAD: ReadonlySet<string> = new Set(["used", "cancelled", "expired"]);
 
 const inputClass =
   "mt-1.5 w-full rounded-[10px] border border-kelele-gray-border px-3.5 py-3 text-sm placeholder:text-kelele-gray-mid focus:outline-none focus:border-kelele-pink";
@@ -27,7 +40,14 @@ const inputClass =
 // together, instead of an account first and the code afterward. See
 // apply-screen.ts for how the wizard keeps this screen on show for the
 // whole time an account is being created and its code redeemed.
-export function JoinAsCreator({ initialCode, contactEmail, onGranted, onBusyChange, onClose }: Props) {
+export function JoinAsCreator({
+  initialCode,
+  contactEmail,
+  onGranted,
+  onBusyChange,
+  onCodeAbandoned,
+  onClose,
+}: Props) {
   const router = useRouter();
   const [code, setCode] = useState(initialCode);
   const [name, setName] = useState("");
@@ -68,6 +88,12 @@ export function JoinAsCreator({ initialCode, contactEmail, onGranted, onBusyChan
     }
 
     setSubmitting(true);
+    // Tracks whether the Auth account (and its user document) exist yet.
+    // Once true, a failure is never "no account was made": the account is
+    // real, and the person needs to know that rather than see a plain
+    // network-error line on a screen about to be replaced by the code-only
+    // retry screen.
+    let accountCreated = false;
     try {
       const checkRes = await fetch("/api/invites/check", {
         method: "POST",
@@ -100,6 +126,7 @@ export function JoinAsCreator({ initialCode, contactEmail, onGranted, onBusyChan
         setError(created.message);
         return;
       }
+      accountCreated = true;
 
       const idToken = await created.user.getIdToken();
       const redeemRes = await fetch("/api/invites/redeem", {
@@ -112,20 +139,34 @@ export function JoinAsCreator({ initialCode, contactEmail, onGranted, onBusyChan
         return;
       }
 
+      // The account exists either way from here on, so every remaining
+      // outcome hands the typed code back to the wizard's code-only screen
+      // rather than leaving it to reset to whatever ?code= first held.
       onBusyChange(false);
+      onCodeAbandoned(formatInviteCode(normalisedCode));
       if (redeemRes.status === 429) {
         toast.error(REFUSAL_MESSAGES["rate-limited"]);
         return;
       }
       const data = await redeemRes.json().catch(() => ({}));
       console.error("[invites] redeem refused after signup", redeemRes.status, data);
+      const reason = data.reason as string | undefined;
       toast.error(
-        "Your account was created, but that code can no longer be used. Ask the person who invited you for a new one.",
+        reason && CODE_IS_DEAD.has(reason)
+          ? "Your account was created, but that code can no longer be used. Ask the person who invited you for a new one."
+          : "Your account was created, but we could not check your code just now. Enter it again below.",
       );
     } catch (err) {
       console.error("[invites] join flow failed", err);
       onBusyChange(false);
-      setError("We could not reach the server. Check your connection and try again.");
+      if (accountCreated) {
+        onCodeAbandoned(formatInviteCode(normalisedCode));
+        toast.error(
+          "Your account was created, but we could not check your code just now. Enter it again below.",
+        );
+      } else {
+        setError("We could not reach the server. Check your connection and try again.");
+      }
     } finally {
       setSubmitting(false);
     }

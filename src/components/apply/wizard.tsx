@@ -113,6 +113,13 @@ export function ApplyWizard({
   // (fired from the join screen itself) has finished. See apply-screen.ts.
   const [joining, setJoining] = useState(false);
 
+  // Set only if the join screen created an account but could not redeem
+  // its code (the code was used up moments earlier, or the redeem call
+  // itself failed). The wizard falls back to the code-only screen in that
+  // case, and this carries the code the person actually typed into it,
+  // rather than resetting to whatever ?code= held on page load.
+  const [retryCode, setRetryCode] = useState<string | null>(null);
+
   // Editing an existing profile never needs a code, and neither does an
   // admin testing the form. A new application does, unless this account
   // already used one.
@@ -289,6 +296,7 @@ export function ApplyWizard({
         initialCode={inviteCode ?? ""}
         contactEmail={contactEmail ?? null}
         onBusyChange={setJoining}
+        onCodeAbandoned={setRetryCode}
         onGranted={(newUid) => {
           setGrant({ uid: newUid, state: "granted" });
           setJoining(false);
@@ -307,7 +315,7 @@ export function ApplyWizard({
   if (screen === "invite-code") {
     return (
       <InviteCodeStep
-        initialCode={inviteCode ?? ""}
+        initialCode={retryCode ?? inviteCode ?? ""}
         contactEmail={contactEmail ?? null}
         onGranted={() => setGrant({ uid, state: "granted" })}
         onClose={() => (onClose ? onClose() : router.push("/login"))}
