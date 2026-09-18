@@ -9,9 +9,11 @@ import { FormCard } from "./form-primitives";
 export function StepSamples({
   form,
   set,
+  errors = {},
 }: {
   form: ApplyForm;
   set: (patch: Partial<ApplyForm>) => void;
+  errors?: Record<string, string>;
 }) {
   const allDisciplines = [
     ...(form.mainDiscipline ? [form.mainDiscipline] : []),
@@ -67,6 +69,18 @@ export function StepSamples({
         >
           <Plus size={16} /> Add another sample
         </button>
+      )}
+
+      {errors.samples && (
+        <div
+          id="apply-samples"
+          tabIndex={-1}
+          role="alert"
+          className="flex items-start gap-2.5 p-3.5 rounded-[10px] bg-kelele-pink-glow text-[13px] font-medium text-kelele-pink leading-relaxed focus:outline-none"
+        >
+          <AlertCircle size={18} className="shrink-0 mt-0.5" />
+          <span>{errors.samples}</span>
+        </div>
       )}
 
       <div className="mt-2 flex items-start gap-2.5 p-3.5 rounded-[10px] bg-kelele-orange-glow border border-kelele-orange/30 text-[13px] text-kelele-orange leading-relaxed">

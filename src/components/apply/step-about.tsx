@@ -19,9 +19,11 @@ const COMPANY_ROLES: [CompanyRole, string][] = [
 export function StepAbout({
   form,
   set,
+  errors = {},
 }: {
   form: ApplyForm;
   set: (patch: Partial<ApplyForm>) => void;
+  errors?: Record<string, string>;
 }) {
   return (
     <FormCard
@@ -31,6 +33,8 @@ export function StepAbout({
       <PhotoField form={form} set={set} />
 
       <TextField
+        id="apply-name"
+        error={errors.name}
         label="Full Name"
         required
         value={form.name}
@@ -44,6 +48,8 @@ export function StepAbout({
         placeholder="e.g. DJ Esco, Nyago Arts"
       />
       <TextField
+        id="apply-email"
+        error={errors.email}
         label="Email Address"
         required
         type="email"
@@ -52,6 +58,8 @@ export function StepAbout({
         placeholder="you@example.com"
       />
       <TextField
+        id="apply-phone"
+        error={errors.phone}
         label="Phone Number"
         required
         type="tel"
@@ -98,6 +106,8 @@ export function StepAbout({
         placeholder="e.g. Kampala"
       />
       <TextField
+        id="apply-bio"
+        error={errors.bio}
         label="Bio"
         required
         multiline

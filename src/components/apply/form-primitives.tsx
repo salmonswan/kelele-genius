@@ -29,19 +29,38 @@ export function FormCard({
 export function FieldLabel({
   children,
   required,
+  htmlFor,
 }: {
   children: React.ReactNode;
   required?: boolean;
+  htmlFor?: string;
 }) {
   return (
-    <label className="text-[13px] font-semibold text-kelele-gray-mid">
+    <label htmlFor={htmlFor} className="text-[13px] font-semibold text-kelele-gray-mid">
       {children}
       {required && <span className="text-kelele-pink"> *</span>}
     </label>
   );
 }
 
+// The message under a required field the person tried to skip. Its id lets
+// the field point at it with aria-describedby.
+export function FieldError({ id, message }: { id: string; message?: string }) {
+  if (!message) return null;
+  return (
+    <p id={id} className="text-[12px] font-medium text-kelele-pink">
+      {message}
+    </p>
+  );
+}
+
+const inputClass = (error?: string) =>
+  "px-4 py-3 rounded-[10px] bg-kelele-gray-light border text-sm placeholder:text-kelele-gray-mid focus:outline-none focus:border-kelele-pink focus:border-[1.5px] " +
+  (error ? "border-kelele-pink border-[1.5px]" : "border-kelele-gray-border");
+
 export function TextField({
+  id,
+  error,
   label,
   required,
   value,
@@ -51,6 +70,8 @@ export function TextField({
   multiline,
   rows = 4,
 }: {
+  id?: string;
+  error?: string;
   label: string;
   required?: boolean;
   value: string;
@@ -60,26 +81,35 @@ export function TextField({
   multiline?: boolean;
   rows?: number;
 }) {
+  const errorId = id ? `${id}-error` : undefined;
+  const shared = {
+    id,
+    value,
+    placeholder,
+    "aria-invalid": error ? true : undefined,
+    "aria-describedby": error ? errorId : undefined,
+  };
   return (
     <div className="flex flex-col gap-1.5">
-      <FieldLabel required={required}>{label}</FieldLabel>
+      <FieldLabel required={required} htmlFor={id}>
+        {label}
+      </FieldLabel>
       {multiline ? (
         <textarea
-          value={value}
+          {...shared}
           onChange={(e) => onChange(e.target.value)}
-          placeholder={placeholder}
           rows={rows}
-          className="px-4 py-3 rounded-[10px] bg-kelele-gray-light border border-kelele-gray-border text-sm placeholder:text-kelele-gray-mid focus:outline-none focus:border-kelele-pink focus:border-[1.5px] resize-vertical"
+          className={inputClass(error) + " resize-vertical"}
         />
       ) : (
         <input
+          {...shared}
           type={type}
-          value={value}
           onChange={(e) => onChange(e.target.value)}
-          placeholder={placeholder}
-          className="px-4 py-3 rounded-[10px] bg-kelele-gray-light border border-kelele-gray-border text-sm placeholder:text-kelele-gray-mid focus:outline-none focus:border-kelele-pink focus:border-[1.5px]"
+          className={inputClass(error)}
         />
       )}
+      {errorId && <FieldError id={errorId} message={error} />}
     </div>
   );
 }

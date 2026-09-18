@@ -1,0 +1,57 @@
+import { describe, expect, it } from "vitest";
+import { canProceed, emptyForm, stepProblems, type ApplyForm } from "./schema";
+
+const sample = (title: string, withImage: boolean) => ({
+  title,
+  skill: null,
+  file: null,
+  uploadedUrl: withImage ? "https://example.com/a.jpg" : null,
+  fileName: null,
+});
+
+const fields = (step: number, form: ApplyForm) =>
+  stepProblems(step, form).map((p) => p.field);
+
+describe("stepProblems", () => {
+  it("names every empty required field on the About step, in page order", () => {
+    expect(fields(0, emptyForm)).toEqual(["name", "email", "phone", "bio"]);
+  });
+
+  it("treats spaces as empty", () => {
+    const form = { ...emptyForm, name: "  ", email: "a@b.co", phone: "1", bio: "x" };
+    expect(fields(0, form)).toEqual(["name"]);
+  });
+
+  it("asks for a main discipline on the Skills step", () => {
+    expect(fields(1, emptyForm)).toEqual(["mainDiscipline"]);
+    expect(fields(1, { ...emptyForm, mainDiscipline: "Photography" })).toEqual([]);
+  });
+
+  it("says how many complete samples there are so far", () => {
+    const form = {
+      ...emptyForm,
+      samples: [sample("One", true), sample("Two", false), sample("", true)],
+    };
+    const [p] = stepProblems(5, form);
+    expect(p.field).toBe("samples");
+    expect(p.message).toContain("You have 1 so far");
+  });
+
+  it("passes the Samples step with 3 complete samples", () => {
+    const form = {
+      ...emptyForm,
+      samples: [sample("One", true), sample("Two", true), sample("Three", true)],
+    };
+    expect(stepProblems(5, form)).toEqual([]);
+  });
+
+  it("has no problems on steps without required fields", () => {
+    for (const step of [2, 3, 4, 6]) expect(stepProblems(step, emptyForm)).toEqual([]);
+  });
+
+  it("agrees with canProceed on every step", () => {
+    for (let step = 0; step < 7; step++) {
+      expect(canProceed(step, emptyForm)).toBe(stepProblems(step, emptyForm).length === 0);
+    }
+  });
+});

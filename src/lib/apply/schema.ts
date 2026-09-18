@@ -121,26 +121,52 @@ export const emptyForm: ApplyForm = {
   ],
 };
 
-export function canProceed(step: number, v: ApplyForm): boolean {
+// A required field the person has not filled in yet, with the words to show
+// beside it. field matches the id the step gives that field, so the wizard can
+// scroll to the first one.
+export interface StepProblem {
+  field: string;
+  message: string;
+}
+
+export function completeSampleCount(v: ApplyForm): number {
+  return v.samples.filter(
+    (s) => s.title.trim().length > 0 && (s.file !== null || s.uploadedUrl),
+  ).length;
+}
+
+// Listed in the order the fields appear on the page.
+export function stepProblems(step: number, v: ApplyForm): StepProblem[] {
+  const problems: StepProblem[] = [];
+  const need = (field: string, filled: boolean, message: string) => {
+    if (!filled) problems.push({ field, message });
+  };
   switch (step) {
     case 0:
-      return (
-        v.name.trim().length > 0 &&
-        v.email.trim().length > 0 &&
-        v.phone.trim().length > 0 &&
-        v.bio.trim().length > 0
-      );
+      need("name", v.name.trim().length > 0, "Enter your full name.");
+      need("email", v.email.trim().length > 0, "Enter your email address.");
+      need("phone", v.phone.trim().length > 0, "Enter your phone number.");
+      need("bio", v.bio.trim().length > 0, "Write a short bio.");
+      break;
     case 1:
-      return v.mainDiscipline !== null && v.mainYears > 0;
+      need("mainDiscipline", v.mainDiscipline !== null, "Choose your main discipline.");
+      need("mainYears", v.mainYears > 0, "Enter your years of experience.");
+      break;
     case 5: {
-      const complete = v.samples.filter(
-        (s) => s.title.trim().length > 0 && (s.file !== null || s.uploadedUrl),
+      const count = completeSampleCount(v);
+      need(
+        "samples",
+        count >= 3,
+        `Add at least 3 samples, each with a title and a cover image. You have ${count} so far.`,
       );
-      return complete.length >= 3;
+      break;
     }
-    default:
-      return true;
   }
+  return problems;
+}
+
+export function canProceed(step: number, v: ApplyForm): boolean {
+  return stepProblems(step, v).length === 0;
 }
 
 export const SAMPLE_GRADIENT_COLORS: string[][] = [

@@ -5,6 +5,7 @@ import type { ApplyForm, SideSkillEntry } from "@/lib/apply/schema";
 import { disciplineSpecifications, skillsList } from "@/lib/constants";
 import {
   ChipToggle,
+  FieldError,
   FieldLabel,
   FormCard,
   SpecChip,
@@ -20,9 +21,11 @@ function levelFromYears(y: number) {
 export function StepSkills({
   form,
   set,
+  errors = {},
 }: {
   form: ApplyForm;
   set: (patch: Partial<ApplyForm>) => void;
+  errors?: Record<string, string>;
 }) {
   const specs = form.mainDiscipline
     ? disciplineSpecifications[form.mainDiscipline] ?? []
@@ -42,8 +45,18 @@ export function StepSkills({
       title="What do you do?"
       subtitle="Select your main discipline and experience level. Be honest — we verify these against your portfolio."
     >
-      <div className="flex flex-col gap-2">
-        <FieldLabel required>Main Discipline</FieldLabel>
+      <div
+        id="apply-mainDiscipline"
+        role="group"
+        aria-labelledby="apply-mainDiscipline-label"
+        aria-describedby={errors.mainDiscipline ? "apply-mainDiscipline-error" : undefined}
+        tabIndex={-1}
+        className="flex flex-col gap-2 focus:outline-none"
+      >
+        <span id="apply-mainDiscipline-label">
+          <FieldLabel required>Main Discipline</FieldLabel>
+        </span>
+        <FieldError id="apply-mainDiscipline-error" message={errors.mainDiscipline} />
         <div className="flex flex-wrap gap-2">
           {skillsList.map((s) => (
             <ChipToggle

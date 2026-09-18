@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import { AlertCircle, CheckCircle2, Info, LogIn, Loader2, X } from "lucide-react";
 import { toast } from "sonner";
 import {
-  canProceed,
+  stepProblems,
   emptyForm,
   SAMPLE_GRADIENT_COLORS,
   STEP_TITLES,
@@ -161,8 +161,29 @@ export function ApplyWizard({
     setForm((prev) => ({ ...prev, ...patch }));
   }
 
-  const allowContinue = canProceed(step, form);
+  // Messages appear only after the person presses Continue on a step with a
+  // required field still empty, then clear one by one as each is filled in.
+  const [checkedStep, setCheckedStep] = useState<number | null>(null);
+  const problems = checkedStep === step ? stepProblems(step, form) : [];
+  const errors = Object.fromEntries(problems.map((p) => [p.field, p.message]));
   const isLast = step === TOTAL_STEPS - 1;
+
+  function handleContinue() {
+    const found = stepProblems(step, form);
+    if (found.length > 0) {
+      setCheckedStep(step);
+      // After the messages render, so the scroll lands on the field with
+      // its message already in place.
+      requestAnimationFrame(() => {
+        const el = document.getElementById(`apply-${found[0].field}`);
+        el?.scrollIntoView({ behavior: "smooth", block: "center" });
+        el?.focus({ preventScroll: true });
+      });
+      return;
+    }
+    setCheckedStep(null);
+    setStep(step + 1);
+  }
 
   async function handleSubmit() {
     setSubmitting(true);
@@ -372,12 +393,12 @@ export function ApplyWizard({
 
       <main className="flex-1">
         <div className="mx-auto max-w-[720px] px-6 py-8">
-          {step === 0 && <StepAbout form={form} set={set} />}
-          {step === 1 && <StepSkills form={form} set={set} />}
+          {step === 0 && <StepAbout form={form} set={set} errors={errors} />}
+          {step === 1 && <StepSkills form={form} set={set} errors={errors} />}
           {step === 2 && <StepSpecialties form={form} set={set} />}
           {step === 3 && <StepServices form={form} set={set} />}
           {step === 4 && <StepLinks form={form} set={set} />}
-          {step === 5 && <StepSamples form={form} set={set} />}
+          {step === 5 && <StepSamples form={form} set={set} errors={errors} />}
           {step === 6 && <StepReview form={form} />}
         </div>
       </main>
@@ -395,9 +416,17 @@ export function ApplyWizard({
             </button>
           )}
           <div className="flex-1" />
-          <span className="text-[13px] text-kelele-gray-mid">
-            {step + 1} of {TOTAL_STEPS}
-          </span>
+          {problems.length > 0 ? (
+            <span role="status" className="text-[13px] font-medium text-kelele-pink">
+              {problems.length === 1
+                ? "1 thing to fix above"
+                : `${problems.length} things to fix above`}
+            </span>
+          ) : (
+            <span className="text-[13px] text-kelele-gray-mid">
+              {step + 1} of {TOTAL_STEPS}
+            </span>
+          )}
           {isLast ? (
             <button
               type="button"
@@ -411,9 +440,8 @@ export function ApplyWizard({
           ) : (
             <button
               type="button"
-              onClick={() => setStep(step + 1)}
-              disabled={!allowContinue}
-              className="px-6 py-2.5 rounded-[10px] bg-kelele-pink text-white text-sm font-semibold hover:bg-kelele-pink-dark disabled:opacity-40"
+              onClick={handleContinue}
+              className="px-6 py-2.5 rounded-[10px] bg-kelele-pink text-white text-sm font-semibold hover:bg-kelele-pink-dark"
             >
               Continue
             </button>
