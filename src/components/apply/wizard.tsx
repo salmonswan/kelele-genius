@@ -34,7 +34,8 @@ import { StepLinks } from "./step-links";
 import { StepSamples } from "./step-samples";
 import { StepReview } from "./step-review";
 import { InviteCodeStep } from "./invite-code-step";
-import { normaliseInviteCode, formatInviteCode } from "@/lib/invites/code";
+import { JoinAsCreator } from "./join-as-creator";
+import { currentGrantState, resolveApplyScreen } from "./apply-screen";
 
 // Switches the account from "finder" to "creative" now that it has an
 // application on file, so the dashboard shows the applicant their own
@@ -98,19 +99,25 @@ export function ApplyWizard({
   // remounting; a result tagged for A must never be shown as B's answer.
   // isAdmin is not known at mount (the user loads asynchronously), so it is
   // handled as its own bypass below rather than folded into this state.
-  type GrantState = "checking" | "granted" | "needed" | "error";
-  const [grant, setGrant] = useState<{ uid: string | null; state: GrantState }>(() => ({
+  const [grant, setGrant] = useState(() => ({
     uid,
-    state: editMode ? "granted" : "checking",
+    state: (editMode ? "granted" : "checking") as "checking" | "granted" | "needed" | "error",
   }));
-  const grantState: GrantState = grant.uid === uid ? grant.state : "checking";
+  const grantState = currentGrantState(grant, uid);
   const skipGrantCheck = editMode || isAdmin;
+
+  // Set while the join screen is turning a brand-new sign up into a
+  // redeemed invite. Creating the account flips isSignedIn to true partway
+  // through that work, and without this flag the grant check below would
+  // run ahead of it and flash the code-only screen before the redeem call
+  // (fired from the join screen itself) has finished. See apply-screen.ts.
+  const [joining, setJoining] = useState(false);
 
   // Editing an existing profile never needs a code, and neither does an
   // admin testing the form. A new application does, unless this account
   // already used one.
   useEffect(() => {
-    if (skipGrantCheck || authLoading || !isSignedIn || grantState !== "checking") return;
+    if (skipGrantCheck || joining || authLoading || !isSignedIn || grantState !== "checking") return;
     let cancelled = false;
     (async () => {
       try {
@@ -130,7 +137,7 @@ export function ApplyWizard({
     return () => {
       cancelled = true;
     };
-  }, [skipGrantCheck, authLoading, isSignedIn, grantState, uid]);
+  }, [skipGrantCheck, joining, authLoading, isSignedIn, grantState, uid]);
 
   function set(patch: Partial<ApplyForm>) {
     setForm((prev) => ({ ...prev, ...patch }));
@@ -262,26 +269,42 @@ export function ApplyWizard({
   // create rule checks isSignedIn()), so the wizard itself must refuse to
   // render for a guest or signed-out visitor rather than let them fill in
   // every step and only find out at submit time.
-  if (authLoading) return <AuthLoadingScreen />;
-  if (!isSignedIn)
+  const screen = resolveApplyScreen({
+    authLoading,
+    isSignedIn,
+    editMode,
+    skipGrantCheck,
+    joining,
+    grantState,
+    submitted,
+  });
+
+  if (screen === "auth-loading") return <AuthLoadingScreen />;
+
+  if (screen === "sign-in-required") return <SignInRequired onClose={onClose} next="/apply" />;
+
+  if (screen === "join") {
     return (
-      <SignInRequired
+      <JoinAsCreator
+        initialCode={inviteCode ?? ""}
+        contactEmail={contactEmail ?? null}
+        onBusyChange={setJoining}
+        onGranted={(newUid) => {
+          setGrant({ uid: newUid, state: "granted" });
+          setJoining(false);
+        }}
         onClose={onClose}
-        next={
-          inviteCode
-            ? `/apply?code=${formatInviteCode(normaliseInviteCode(inviteCode))}`
-            : "/apply"
-        }
       />
     );
+  }
 
-  if (!skipGrantCheck && grantState === "checking") return <AuthLoadingScreen />;
-  if (!skipGrantCheck && grantState === "error") {
+  if (screen === "grant-check-failed") {
     return (
       <GrantCheckFailed onRetry={() => setGrant({ uid, state: "checking" })} onClose={onClose} />
     );
   }
-  if (!skipGrantCheck && grantState === "needed") {
+
+  if (screen === "invite-code") {
     return (
       <InviteCodeStep
         initialCode={inviteCode ?? ""}
@@ -292,7 +315,7 @@ export function ApplyWizard({
     );
   }
 
-  if (submitted)
+  if (screen === "submitted")
     return (
       <SuccessScreen
         form={form}

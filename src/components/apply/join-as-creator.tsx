@@ -1,0 +1,270 @@
+"use client";
+
+import { useState } from "react";
+import Image from "next/image";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { Eye, EyeOff, KeyRound, Loader2, X } from "lucide-react";
+import { toast } from "sonner";
+import { createFinderAccount } from "@/lib/auth/create-account";
+import { formatInviteCode, normaliseInviteCode, INVITE_CODE_LENGTH } from "@/lib/invites/code";
+import { REFUSAL_MESSAGES } from "@/lib/invites/decide";
+import { FieldLabel } from "@/components/ui/field-label";
+import { InviteOnlyNote } from "./invite-only-note";
+
+interface Props {
+  initialCode: string;
+  contactEmail: string | null;
+  onGranted: (uid: string) => void;
+  onBusyChange: (busy: boolean) => void;
+  onClose?: () => void;
+}
+
+const inputClass =
+  "mt-1.5 w-full rounded-[10px] border border-kelele-gray-border px-3.5 py-3 text-sm placeholder:text-kelele-gray-mid focus:outline-none focus:border-kelele-pink";
+
+// One screen for a signed-out invited creator: the code and a new account
+// together, instead of an account first and the code afterward. See
+// apply-screen.ts for how the wizard keeps this screen on show for the
+// whole time an account is being created and its code redeemed.
+export function JoinAsCreator({ initialCode, contactEmail, onGranted, onBusyChange, onClose }: Props) {
+  const router = useRouter();
+  const [code, setCode] = useState(initialCode);
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [showPass, setShowPass] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const normalisedForLink = normaliseInviteCode(code);
+  const signInNext = normalisedForLink
+    ? `/apply?code=${formatInviteCode(normalisedForLink)}`
+    : "/apply";
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+
+    const normalisedCode = normaliseInviteCode(code);
+    const trimmedName = name.trim();
+    const trimmedEmail = email.trim();
+
+    if (normalisedCode.length !== INVITE_CODE_LENGTH) {
+      setError("An invite code has 8 letters and numbers, like KMX7-H4QP.");
+      return;
+    }
+    if (!trimmedName) {
+      setError("Enter your name.");
+      return;
+    }
+    if (!trimmedEmail) {
+      setError("Enter your email address.");
+      return;
+    }
+    if (password.length < 6) {
+      setError("Password must be 6+ characters.");
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const checkRes = await fetch("/api/invites/check", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code: normalisedCode }),
+      });
+      if (!checkRes.ok) {
+        if (checkRes.status === 429) {
+          setError(REFUSAL_MESSAGES["rate-limited"]);
+          return;
+        }
+        const data = await checkRes.json().catch(() => ({}));
+        console.error("[invites] check refused", checkRes.status, data);
+        const reason = data.reason as keyof typeof REFUSAL_MESSAGES | undefined;
+        setError(
+          reason && REFUSAL_MESSAGES[reason]
+            ? REFUSAL_MESSAGES[reason]
+            : "We could not check your code just now. Please try again.",
+        );
+        return;
+      }
+
+      // The account is about to exist. Report busy now, before that
+      // happens, so the wizard's own grant check never gets a chance to
+      // show the code-only screen while the redeem call below still runs.
+      onBusyChange(true);
+      const created = await createFinderAccount(trimmedName, trimmedEmail, password);
+      if (!created.ok) {
+        onBusyChange(false);
+        setError(created.message);
+        return;
+      }
+
+      const idToken = await created.user.getIdToken();
+      const redeemRes = await fetch("/api/invites/redeem", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${idToken}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ code: normalisedCode }),
+      });
+      if (redeemRes.ok) {
+        onGranted(created.user.uid);
+        return;
+      }
+
+      onBusyChange(false);
+      if (redeemRes.status === 429) {
+        toast.error(REFUSAL_MESSAGES["rate-limited"]);
+        return;
+      }
+      const data = await redeemRes.json().catch(() => ({}));
+      console.error("[invites] redeem refused after signup", redeemRes.status, data);
+      toast.error(
+        "Your account was created, but that code can no longer be used. Ask the person who invited you for a new one.",
+      );
+    } catch (err) {
+      console.error("[invites] join flow failed", err);
+      onBusyChange(false);
+      setError("We could not reach the server. Check your connection and try again.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <div className="min-h-screen bg-kelele-gray-light flex flex-col">
+      <header className="bg-white border-b border-kelele-gray-border">
+        <div className="mx-auto max-w-[720px] flex items-center gap-3 px-6 h-14">
+          <button
+            type="button"
+            onClick={() => (onClose ? onClose() : router.push("/login"))}
+            className="p-2 -ml-2 rounded-md text-kelele-gray-mid hover:bg-kelele-gray-light"
+            aria-label="Close"
+          >
+            <X size={20} />
+          </button>
+          <Image
+            src="/brand/k-empower-pos.png"
+            alt="Kelele"
+            width={100}
+            height={40}
+            className="h-10 w-auto object-contain"
+          />
+        </div>
+      </header>
+
+      <main className="flex-1 flex items-center justify-center px-6">
+        <form
+          onSubmit={handleSubmit}
+          className="w-full max-w-[480px] bg-white rounded-3xl p-8 flex flex-col items-center text-center"
+        >
+          <div className="w-16 h-16 rounded-2xl bg-kelele-pink-glow flex items-center justify-center">
+            <KeyRound size={28} className="text-kelele-pink" />
+          </div>
+          <h1 className="mt-6 font-heading font-bold text-2xl text-kelele-dark">
+            Join as a creator
+          </h1>
+          <p className="mt-3 text-sm text-kelele-gray-mid leading-relaxed">
+            Enter your invite code and set up your account in one step.
+          </p>
+
+          <div className="mt-6 w-full text-left flex flex-col gap-4">
+            <div>
+              <FieldLabel htmlFor="join-code">Invite code</FieldLabel>
+              <input
+                id="join-code"
+                autoFocus
+                autoComplete="one-time-code"
+                value={code}
+                onChange={(e) => setCode(e.target.value)}
+                onBlur={() => {
+                  const n = normaliseInviteCode(code);
+                  if (n.length === INVITE_CODE_LENGTH) setCode(formatInviteCode(n));
+                }}
+                placeholder="KMX7-H4QP"
+                className={`${inputClass} text-center font-mono tracking-widest uppercase`}
+              />
+            </div>
+
+            <div>
+              <FieldLabel htmlFor="join-name">Full name</FieldLabel>
+              <input
+                id="join-name"
+                autoComplete="name"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="Your name"
+                className={inputClass}
+              />
+            </div>
+
+            <div>
+              <FieldLabel htmlFor="join-email">Email</FieldLabel>
+              <input
+                id="join-email"
+                type="email"
+                autoComplete="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="you@example.com"
+                className={inputClass}
+              />
+            </div>
+
+            <div>
+              <FieldLabel htmlFor="join-password">Password</FieldLabel>
+              <div className="relative">
+                <input
+                  id="join-password"
+                  type={showPass ? "text" : "password"}
+                  autoComplete="new-password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Min. 6 characters"
+                  className={`${inputClass} pr-11`}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPass((v) => !v)}
+                  className="absolute inset-y-0 right-2 flex items-center justify-center w-9 text-kelele-gray-mid hover:text-kelele-dark"
+                  aria-label={showPass ? "Hide password" : "Show password"}
+                >
+                  {showPass ? <EyeOff size={18} /> : <Eye size={18} />}
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {error && (
+            <p role="alert" className="mt-4 w-full text-left text-[13px] text-kelele-red">
+              {error}
+            </p>
+          )}
+
+          <button
+            type="submit"
+            disabled={submitting}
+            className="mt-6 w-full py-3.5 rounded-[10px] bg-kelele-pink text-white font-semibold text-sm hover:bg-kelele-pink-dark disabled:opacity-60 flex items-center justify-center gap-2"
+          >
+            {submitting && <Loader2 size={16} className="animate-spin" />}
+            Continue to application
+          </button>
+
+          <div className="mt-4 flex items-center justify-center gap-1 text-[13px] text-kelele-gray-mid">
+            <span>Already have an account?</span>
+            <Link
+              href={`/login?next=${encodeURIComponent(signInNext)}`}
+              className="text-kelele-pink font-semibold hover:underline"
+            >
+              Sign in
+            </Link>
+          </div>
+
+          <div className="mt-6 w-full">
+            <InviteOnlyNote contactEmail={contactEmail} />
+          </div>
+        </form>
+      </main>
+    </div>
+  );
+}
