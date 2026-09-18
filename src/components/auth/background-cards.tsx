@@ -2,6 +2,7 @@
 
 import { useMemo } from "react";
 import { useCreators } from "@/hooks/use-creators";
+import { buildColumns } from "./background-columns";
 import { DEFAULT_COVER_GRADIENTS, gradientCss } from "@/lib/constants";
 import { resolveAssetUrl } from "@/lib/assets";
 import type { Creator } from "@/types/creator";
@@ -91,24 +92,12 @@ export function BackgroundCards() {
   const { creators } = useCreators();
 
   const columns = useMemo(() => {
-    const COLS = 6;
-    const MIN_PER_COL = 4;
-
-    let cards: Card[] =
+    const cards: Card[] =
       creators.length > 0
         ? shuffleSeed(creators, 42).map(buildCard)
         : Array.from({ length: 24 }, (_, i) => buildFallbackCard(i));
 
-    // Distribute across columns
-    const cols: Card[][] = Array.from({ length: COLS }, () => []);
-    cards.forEach((c, i) => cols[i % COLS].push(c));
-
-    // Repeat each column so it's long enough for seamless scroll
-    return cols.map((col) => {
-      const padded = [...col];
-      while (padded.length < MIN_PER_COL) padded.push(...col);
-      return padded;
-    });
+    return buildColumns(cards);
   }, [creators]);
 
   return (
