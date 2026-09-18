@@ -97,7 +97,7 @@ export const emptyForm: ApplyForm = {
 
   mainDiscipline: null,
   mainSpecification: null,
-  mainYears: 1,
+  mainYears: 0,
   sideSkills: [],
 
   specialties: [],
@@ -170,7 +170,7 @@ export function stepProblems(step: number, v: ApplyForm): StepProblem[] {
       break;
     case 1:
       need("mainDiscipline", v.mainDiscipline !== null, "Choose your main discipline.");
-      need("mainYears", v.mainYears > 0, "Enter your years of experience.");
+      need("mainYears", v.mainYears > 0, "Choose your years of experience.");
       break;
     case 5: {
       const count = completeSampleCount(v);

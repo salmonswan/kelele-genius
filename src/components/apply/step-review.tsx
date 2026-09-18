@@ -4,6 +4,7 @@ import Image from "next/image";
 import type { ApplyForm } from "@/lib/apply/schema";
 import { specialtyLabels } from "@/lib/constants";
 import { FormCard } from "./form-primitives";
+import { experienceBand } from "@/types/creator";
 
 export function StepReview({ form }: { form: ApplyForm }) {
   const completeSamples = form.samples.filter(
@@ -51,7 +52,7 @@ export function StepReview({ form }: { form: ApplyForm }) {
         value={
           (form.mainDiscipline ?? "—") +
           (form.mainSpecification ? ` · ${form.mainSpecification}` : "") +
-          ` · ${form.mainYears} yr`
+          (form.mainYears > 0 ? ` · ${experienceBand(form.mainYears).label} yrs` : "")
         }
       />
       {form.sideSkills.length > 0 && (
@@ -61,7 +62,7 @@ export function StepReview({ form }: { form: ApplyForm }) {
             .filter((s) => s.discipline)
             .map(
               (s) =>
-                `${s.discipline}${s.specification ? ` · ${s.specification}` : ""} · ${s.years}y`,
+                `${s.discipline}${s.specification ? ` · ${s.specification}` : ""} · ${experienceBand(s.years).label} yrs`,
             )
             .join(", ")}
         />

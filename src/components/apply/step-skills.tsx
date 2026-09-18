@@ -3,20 +3,15 @@
 import { Plus, X } from "lucide-react";
 import type { ApplyForm, SideSkillEntry } from "@/lib/apply/schema";
 import { disciplineSpecifications, skillsList } from "@/lib/constants";
+import { experienceToLevel, levelLabel } from "@/types/creator";
 import {
   ChipToggle,
   FieldError,
   FieldLabel,
   FormCard,
   SpecChip,
-  YearStepper,
+  ExperiencePicker,
 } from "./form-primitives";
-
-function levelFromYears(y: number) {
-  if (y <= 2) return "Emerging";
-  if (y <= 5) return "Skilled";
-  return "Expert";
-}
 
 export function StepSkills({
   form,
@@ -102,16 +97,22 @@ export function StepSkills({
       )}
 
       {form.mainDiscipline && (
-        <div className="flex flex-col gap-2">
-          <FieldLabel required>Years of Experience</FieldLabel>
-          <div className="flex items-center gap-3">
-            <YearStepper
+        <div id="apply-mainYears" tabIndex={-1} className="flex flex-col gap-2 focus:outline-none">
+          <span id="apply-mainYears-label">
+            <FieldLabel required>Years of Experience</FieldLabel>
+          </span>
+          <FieldError id="apply-mainYears-error" message={errors.mainYears} />
+          <div className="flex flex-wrap items-center gap-3">
+            <ExperiencePicker
+              labelledBy="apply-mainYears-label"
               value={form.mainYears}
               onChange={(v) => set({ mainYears: v })}
             />
-            <span className="text-[13px] font-medium text-kelele-gray-mid">
-              {levelFromYears(form.mainYears)}
-            </span>
+            {form.mainYears > 0 && (
+              <span className="text-[13px] font-medium text-kelele-gray-mid">
+                {levelLabel(experienceToLevel(form.mainYears))}
+              </span>
+            )}
           </div>
         </div>
       )}
@@ -195,11 +196,12 @@ export function StepSkills({
                   </select>
                 )}
 
-                <div className="flex items-center gap-3">
-                  <span className="text-[13px] text-kelele-gray-mid">
-                    Years:
+                <div className="flex flex-col gap-1.5">
+                  <span id={`apply-side-${i}-years`} className="text-[13px] text-kelele-gray-mid">
+                    Years of experience
                   </span>
-                  <YearStepper
+                  <ExperiencePicker
+                    labelledBy={`apply-side-${i}-years`}
                     value={sk.years}
                     onChange={(v) => updateSideSkill(i, { years: v })}
                   />

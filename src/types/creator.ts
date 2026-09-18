@@ -118,6 +118,26 @@ export function experienceToLevel(years: number): number {
   return 3;
 }
 
+// Years of experience is picked from these four choices. The number stored is
+// the first year of the band, so experienceToLevel still sorts it into
+// Emerging, Skilled or Expert. A record saved when any number could be typed
+// is shown in whichever band its number falls in.
+export const EXPERIENCE_BANDS = [
+  { label: "<3", years: 1 },
+  { label: "3+", years: 3 },
+  { label: "6+", years: 6 },
+  { label: "10+", years: 10 },
+] as const;
+
+export type ExperienceBand = (typeof EXPERIENCE_BANDS)[number];
+
+export function experienceBand(years: number): ExperienceBand {
+  if (years >= 10) return EXPERIENCE_BANDS[3];
+  if (years >= 6) return EXPERIENCE_BANDS[2];
+  if (years >= 3) return EXPERIENCE_BANDS[1];
+  return EXPERIENCE_BANDS[0];
+}
+
 function levelToYears(level: number): number {
   switch (level) {
     case 1:

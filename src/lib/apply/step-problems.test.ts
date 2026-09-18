@@ -56,9 +56,10 @@ describe("stepProblems", () => {
     expect(fields(0, form)).toEqual(["name"]);
   });
 
-  it("asks for a main discipline on the Skills step", () => {
-    expect(fields(1, emptyForm)).toEqual(["mainDiscipline"]);
-    expect(fields(1, { ...emptyForm, mainDiscipline: "Photography" })).toEqual([]);
+  it("asks for a main discipline and years of experience on the Skills step", () => {
+    expect(fields(1, emptyForm)).toEqual(["mainDiscipline", "mainYears"]);
+    expect(fields(1, { ...emptyForm, mainDiscipline: "Photographer" })).toEqual(["mainYears"]);
+    expect(fields(1, { ...emptyForm, mainDiscipline: "Photographer", mainYears: 3 })).toEqual([]);
   });
 
   it("says how many complete samples there are so far", () => {

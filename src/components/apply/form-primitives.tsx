@@ -1,6 +1,6 @@
 "use client";
 
-import { Minus, Plus } from "lucide-react";
+import { EXPERIENCE_BANDS, experienceBand } from "@/types/creator";
 
 export function FormCard({
   title,
@@ -232,39 +232,37 @@ export function SpecChip({
   );
 }
 
-export function YearStepper({
+// The four years-of-experience choices. value 0 means none picked yet. A
+// number saved before the choices existed lights up the band it falls in.
+export function ExperiencePicker({
   value,
   onChange,
-  min = 1,
-  max = 40,
+  labelledBy,
 }: {
   value: number;
-  onChange: (v: number) => void;
-  min?: number;
-  max?: number;
+  onChange: (years: number) => void;
+  labelledBy: string;
 }) {
+  const current = value > 0 ? experienceBand(value) : null;
   return (
-    <div className="inline-flex items-center gap-2 rounded-full border border-kelele-gray-border bg-white">
-      <button
-        type="button"
-        onClick={() => onChange(Math.max(min, value - 1))}
-        className="w-9 h-9 flex items-center justify-center text-kelele-dark hover:bg-kelele-gray-light rounded-l-full"
-        aria-label="Decrease"
-      >
-        <Minus size={16} />
-      </button>
-      <span className="min-w-[2.5rem] text-center text-sm font-semibold">
-        {value}
-        <span className="text-kelele-gray-mid font-normal text-[12px]"> yr</span>
-      </span>
-      <button
-        type="button"
-        onClick={() => onChange(Math.min(max, value + 1))}
-        className="w-9 h-9 flex items-center justify-center text-kelele-dark hover:bg-kelele-gray-light rounded-r-full"
-        aria-label="Increase"
-      >
-        <Plus size={16} />
-      </button>
+    <div role="radiogroup" aria-labelledby={labelledBy} className="flex flex-wrap gap-2">
+      {EXPERIENCE_BANDS.map((b) => (
+        <button
+          key={b.label}
+          type="button"
+          role="radio"
+          aria-checked={current === b}
+          onClick={() => onChange(b.years)}
+          className={
+            "min-w-[4rem] px-3.5 py-2 rounded-full border text-[13px] font-semibold transition-colors " +
+            (current === b
+              ? "bg-kelele-dark border-kelele-dark text-white"
+              : "bg-white border-kelele-gray-border text-kelele-dark hover:bg-kelele-gray-light")
+          }
+        >
+          {b.label} yrs
+        </button>
+      ))}
     </div>
   );
 }
