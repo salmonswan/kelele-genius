@@ -4,17 +4,12 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { ArrowLeft, ChevronRight, Eye, EyeOff, Loader2 } from "lucide-react";
-import {
-  signInWithEmailAndPassword,
-  createUserWithEmailAndPassword,
-} from "firebase/auth";
-import { doc, serverTimestamp, setDoc } from "firebase/firestore";
+import { signInWithEmailAndPassword } from "firebase/auth";
 import { FirebaseError } from "firebase/app";
-import { auth, db } from "@/lib/firebase/client";
-import { rollbackCreatedAccount } from "@/lib/auth/rollback-signup";
+import { auth } from "@/lib/firebase/client";
+import { createFinderAccount } from "@/lib/auth/create-account";
 import { authErrorMessage, FALLBACK_AUTH_ERROR } from "@/lib/auth/error-message";
 import { useAuthStore } from "@/stores/auth";
-import { buildInitials } from "@/types/user";
 import { FieldLabel } from "@/components/ui/field-label";
 
 interface Props {
@@ -59,47 +54,20 @@ export function FinderAuthCard({ mode, next = "/", onBack, onToggleMode }: Props
     try {
       if (isLogin) {
         await signInWithEmailAndPassword(auth, trimmedEmail, password);
-      } else {
-        const trimmedName = name.trim();
-        const cred = await createUserWithEmailAndPassword(
-          auth,
-          trimmedEmail,
-          password,
-        );
-        try {
-          await setDoc(doc(db, "users", cred.user.uid), {
-            name: trimmedName,
-            email: trimmedEmail,
-            role: "finder",
-            initials: buildInitials(trimmedName),
-            bookmarks: [],
-            createdAt: serverTimestamp(),
+        const idToken = await auth.currentUser?.getIdToken();
+        if (idToken) {
+          await fetch("/api/auth/session", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ idToken }),
           });
-        } catch (writeErr) {
-          // The Auth account already exists at this point, so leaving it
-          // behind strands the person: they can sign in but have no user
-          // document, and signing up again is refused.
-          const rolledBack = await rollbackCreatedAccount(
-            cred.user,
-            auth.currentUser?.uid,
-          );
-          console.error("[signup] user document write failed", writeErr);
-          setError(
-            rolledBack
-              ? "We could not create your account. Nothing was saved, so please try again."
-              : "We could not finish creating your account. Please contact support before trying again.",
-          );
+        }
+      } else {
+        const result = await createFinderAccount(name, trimmedEmail, password);
+        if (!result.ok) {
+          setError(result.message);
           return;
         }
-      }
-
-      const idToken = await auth.currentUser?.getIdToken();
-      if (idToken) {
-        await fetch("/api/auth/session", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ idToken }),
-        });
       }
       // next was already cleaned by resolveRedirectTarget on the server, so
       // no second check is needed here.
