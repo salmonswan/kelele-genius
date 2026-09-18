@@ -8,6 +8,7 @@ import { signInWithEmailAndPassword } from "firebase/auth";
 import { FirebaseError } from "firebase/app";
 import { auth } from "@/lib/firebase/client";
 import { createFinderAccount } from "@/lib/auth/create-account";
+import { startSession } from "@/lib/auth/start-session";
 import { authErrorMessage, FALLBACK_AUTH_ERROR } from "@/lib/auth/error-message";
 import { useAuthStore } from "@/stores/auth";
 import { FieldLabel } from "@/components/ui/field-label";
@@ -53,15 +54,8 @@ export function FinderAuthCard({ mode, next = "/", onBack, onToggleMode }: Props
     setLoading(true);
     try {
       if (isLogin) {
-        await signInWithEmailAndPassword(auth, trimmedEmail, password);
-        const idToken = await auth.currentUser?.getIdToken();
-        if (idToken) {
-          await fetch("/api/auth/session", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ idToken }),
-          });
-        }
+        const cred = await signInWithEmailAndPassword(auth, trimmedEmail, password);
+        await startSession(cred.user);
       } else {
         const result = await createFinderAccount(name, trimmedEmail, password);
         if (!result.ok) {

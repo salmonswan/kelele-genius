@@ -6,6 +6,8 @@ import { FirebaseError } from "firebase/app";
 import { auth, db } from "@/lib/firebase/client";
 import { rollbackCreatedAccount } from "@/lib/auth/rollback-signup";
 import { authErrorMessage, FALLBACK_AUTH_ERROR } from "@/lib/auth/error-message";
+import { startSession } from "@/lib/auth/start-session";
+import { useAuthStore } from "@/stores/auth";
 import { buildInitials } from "@/types/user";
 
 export type CreateAccountResult =
@@ -63,19 +65,15 @@ export async function createFinderAccount(
     };
   }
 
-  try {
-    const idToken = await user.getIdToken();
-    await fetch("/api/auth/session", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ idToken }),
-    });
-  } catch (err) {
-    // The account and its user document both exist at this point, so this
-    // is not fatal: the caller can still proceed, and the person simply
-    // signs in again later if the session cookie never landed.
-    console.error("[auth] session cookie request failed", err);
-  }
+  // A guest who signs up gets a real account, not a guest one riding on top
+  // of it. Without this, useCurrentUser() keeps returning guestUser (isGuest
+  // stays true across the sign-up), so isSignedIn never becomes true for
+  // this new account: on /apply, that leaves the join screen showing the
+  // wizard's own form as if nobody had signed up, even after the invite
+  // code has already been spent.
+  useAuthStore.getState().setGuest(false);
+
+  await startSession(user);
 
   return { ok: true, user };
 }
