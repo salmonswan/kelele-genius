@@ -44,9 +44,12 @@ is never printed. A user that already has a token keeps it.
 
 ## What the snapshot is
 
-`snapshot.yaml` is a record of the result, taken from staging with
+**`snapshot.yaml` is a record, not the source of truth.**
+`scripts/cms-schema.mjs` is the source of truth, and that includes the preview
+addresses. The snapshot is taken from staging with
 `npx directus schema snapshot`. It is here so a change to the model shows up in
-a diff and so the shape of the database is readable without signing in.
+a diff, so the shape of the database is readable without signing in, and so
+`schema apply --dry-run` can answer whether the two instances still agree.
 
 It is not the way the model gets built, for one reason that matters: a snapshot
 carries collections, fields and relations, and carries no policies, no roles, no
@@ -65,7 +68,48 @@ npx directus schema apply --yes snapshot.yaml
 `--dry-run` in place of `--yes` prints the difference instead of writing it, and
 is the quickest way to check that two instances agree.
 
-## Refreshing the snapshot, and the secret it can carry
+**Applying it sets a broken preview address.** The preview addresses in the
+committed file are redacted, so an apply writes
+`?key=REDACTED-run-cms-schema.mjs` onto every collection and the preview pane
+stops working. The file is also taken from staging, so it carries the staging
+site address whichever instance you apply it to. Anyone restoring a model from
+the snapshot runs `scripts/cms-schema.mjs` afterwards, which sets the real
+address and the right site for that instance.
+
+## The drift check, and the difference you should expect
+
+The snapshot is what answers "do staging and production still have the same
+model". Copy the file into the instance you are checking and dry run it:
+
+```bash
+rsync -az deploy/cms/schema/snapshot.yaml root@62.169.31.146:/root/kelele_cms/snapshot-check.yaml
+ssh newvps 'docker cp /root/kelele_cms/snapshot-check.yaml kelele-cms-directus-prod:/tmp/snapshot-check.yaml
+docker exec kelele-cms-directus-prod npx directus schema apply --dry-run /tmp/snapshot-check.yaml
+docker exec kelele-cms-directus-prod rm /tmp/snapshot-check.yaml
+rm /root/kelele_cms/snapshot-check.yaml'
+```
+
+**It will always report four differences, and they are not drift.** This is what
+it printed against production, and it is the clean result:
+
+```
+Collections:
+  - Update about_page
+    - Set preview_url to https://genius-staging.fikia.app/api/preview/enable?key=REDACTED-run-cms-schema.mjs&redirect=/about
+  - Update faq_entries
+    - Set preview_url to https://genius-staging.fikia.app/api/preview/enable?key=REDACTED-run-cms-schema.mjs&redirect=/about
+  - Update posts
+    - Set preview_url to https://genius-staging.fikia.app/api/preview/enable?key=REDACTED-run-cms-schema.mjs&redirect=/blog/{{slug}}
+  - Update team_members
+    - Set preview_url to https://genius-staging.fikia.app/api/preview/enable?key=REDACTED-run-cms-schema.mjs&redirect=/about
+```
+
+Four `preview_url` lines and nothing else. The redacted value cannot match what
+is really on either instance, and the site address in the file is staging's, so
+those four lines will differ for ever. Anything beyond those four lines is real
+drift and worth reading.
+
+## Refreshing the snapshot, and the secret it carries
 
 Refresh it after any change to the model, with:
 
@@ -73,24 +117,30 @@ Refresh it after any change to the model, with:
 scripts/cms-snapshot.sh
 ```
 
-**A re-export carries a live secret into the repository, and it will refuse.**
-Each collection has a `preview_url`, and every one of the four now holds a
-preview address ending in `?key=<preview secret>`. So an export written into
-`snapshot.yaml`, which is a committed file, would commit the secret.
+**Every export carries four live secrets, and the script redacts them.** Each
+collection's `preview_url` ends in `?key=<preview secret>`, and `snapshot.yaml`
+is committed. So the script fetches the export to a temporary path, replaces the
+value of every secret-bearing query parameter with a fixed placeholder, and only
+then moves it into place. It prints how many it redacted, because a run that
+redacted zero means the export came back without the preview addresses, which is
+a wrong export rather than a clean one.
 
-That is why the refresh goes through the script rather than by hand. It fetches
-the new file to a temporary path, then refuses to install it if `key=` appears
-anywhere in it. It reports how many lines matched and where, never the lines
-themselves, and leaves the committed snapshot untouched.
+An earlier version refused the export outright instead. That was right while the
+alternative was committing a secret, but once every collection had a preview
+address the refusal became permanent, and a snapshot that can never be refreshed
+stops answering the drift question above. Redacting keeps the record and keeps
+the secret out.
 
-This refusal is now the normal outcome, not an exception. `scripts/cms-schema.mjs`
-is the source of truth for the model; change it there and leave the committed
-snapshot as it stands.
+The guard is still there and it now guards the redaction. After redacting, the
+script asserts that no secret-bearing parameter survived with a real value, and
+refuses if one did, so a field added later carrying a credential in a shape the
+pattern does not know stops the export rather than riding through it. It reports
+counts and line numbers, never the lines themselves.
 
 Check by hand before committing an export made any other way:
 
 ```bash
-grep -n 'key=' deploy/cms/schema/snapshot.yaml
+grep -n 'key=' deploy/cms/schema/snapshot.yaml | grep -v 'key=REDACTED'
 ```
 
 Nothing printed means the file is safe to commit.

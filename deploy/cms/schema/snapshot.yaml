@@ -19,7 +19,8 @@ collections:
       note: >-
         The About page copy. There is one row and saving it publishes it, so
         there is no draft state here.
-      preview_url: null
+      preview_url: >-
+        https://genius-staging.fikia.app/api/preview/enable?key=REDACTED-run-cms-schema.mjs&redirect=/about
       singleton: true
       sort: null
       sort_field: null
@@ -43,7 +44,8 @@ collections:
       icon: help
       item_duplication_fields: null
       note: Questions and answers on the About page.
-      preview_url: null
+      preview_url: >-
+        https://genius-staging.fikia.app/api/preview/enable?key=REDACTED-run-cms-schema.mjs&redirect=/about
       singleton: false
       sort: null
       sort_field: sort_order
@@ -67,7 +69,8 @@ collections:
       icon: article
       item_duplication_fields: null
       note: Blog posts.
-      preview_url: null
+      preview_url: >-
+        https://genius-staging.fikia.app/api/preview/enable?key=REDACTED-run-cms-schema.mjs&redirect=/blog/{{slug}}
       singleton: false
       sort: null
       sort_field: null
@@ -91,7 +94,8 @@ collections:
       icon: groups
       item_duplication_fields: null
       note: People shown on the About page.
-      preview_url: null
+      preview_url: >-
+        https://genius-staging.fikia.app/api/preview/enable?key=REDACTED-run-cms-schema.mjs&redirect=/about
       singleton: false
       sort: null
       sort_field: sort_order
