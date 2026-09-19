@@ -27,7 +27,7 @@ export function StepReview({ form }: { form: ApplyForm }) {
       subtitle="Double-check everything below. You can go back to any step to edit."
     >
       <Row label="Name" value={form.name} />
-      {form.artistName && <Row label="Artist name" value={form.artistName} />}
+      {form.artistName && <Row label="Also known as" value={form.artistName} />}
       <Row label="Email" value={form.email} />
       <Row label="Phone" value={form.phone} />
       {form.whatsapp && <Row label="WhatsApp" value={form.whatsapp} />}

@@ -43,10 +43,11 @@ export function StepAbout({
         placeholder="e.g. Amara Nakato"
       />
       <TextField
-        label="Artist / Stage Name"
+        id="apply-artistName"
+        label="Also known as"
         value={form.artistName}
         onChange={(v) => set({ artistName: v })}
-        placeholder="e.g. DJ Esco, Nyago Arts"
+        placeholder="Your nickname or artist name, e.g. DJ Esco"
       />
       <TextField
         id="apply-email"
