@@ -5,6 +5,7 @@ import Image from "next/image";
 import { AlertCircle, Plus, UploadCloud, X } from "lucide-react";
 import type { ApplyForm, WorkSampleEntry } from "@/lib/apply/schema";
 import { FormCard } from "./form-primitives";
+import { PhotoField } from "./photo-field";
 
 export function StepSamples({
   form,
@@ -37,6 +38,8 @@ export function StepSamples({
       title="Show us your best work"
       subtitle="Add at least 3 work samples. Each needs a title, the skill it demonstrates, and a cover image. This is what we review during vetting."
     >
+      <PhotoField form={form} set={set} />
+
       {form.samples.map((s, i) => (
         <SampleCard
           key={i}
