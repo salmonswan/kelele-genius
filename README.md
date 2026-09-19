@@ -41,8 +41,10 @@ Both run on the shared Contabo host (`62.169.31.146`), bound to loopback and
 reverse-proxied by the shared nginx. Neither container is reachable from the
 internet directly.
 
-Staging is behind HTTP basic auth, username `kelele`. Ask Solomon for the
-password.
+Staging is behind HTTP basic auth, username `kelele`. The password is in
+`pass` as `fikia/kelele-staging/basic-auth` (changed 2026-09-19). To change
+it, rewrite `/etc/nginx/.htpasswd-genius-staging` on the server and update
+that entry in the same step.
 
 Local development points at the staging Firebase project. Nothing you do
 locally can reach production data, and it should stay that way.
