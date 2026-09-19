@@ -1,7 +1,7 @@
 "use client";
 
 import { Plus, X } from "lucide-react";
-import type { ApplyForm } from "@/lib/apply/schema";
+import { SERVICES_MAX_LENGTH, type ApplyForm } from "@/lib/apply/schema";
 import type { PriceRange } from "@/types/creator";
 import {
   FieldLabel,
@@ -19,9 +19,11 @@ const PRICE_OPTIONS: [PriceRange, string, string][] = [
 export function StepServices({
   form,
   set,
+  errors = {},
 }: {
   form: ApplyForm;
   set: (patch: Partial<ApplyForm>) => void;
+  errors?: Record<string, string>;
 }) {
   function updateClient(index: number, value: string) {
     const next = [...form.clients];
@@ -38,9 +40,13 @@ export function StepServices({
       subtitle="Describe your services and the clients you've worked with. This helps us match you with the right opportunities."
     >
       <TextField
-        label="Services"
+        id="apply-services"
+        error={errors.services}
+        label={`Services (${SERVICES_MAX_LENGTH} Characters max)`}
         multiline
         rows={4}
+        maxLength={SERVICES_MAX_LENGTH}
+        hint="🚀 Let people know what you are offering. Are you mainly doing freelance gigs or do you represent a full production house? Do you have a dream client? Are you specialised in music videos or VFX for film? You get?"
         value={form.services}
         onChange={(v) => set({ services: v })}
         placeholder="e.g. Full-service motion design and 3D animation for commercials, explainers, and brand identity."

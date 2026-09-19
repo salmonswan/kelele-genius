@@ -73,6 +73,8 @@ export const TOTAL_STEPS = 7;
 
 export const BIO_MAX_LENGTH = 500;
 
+export const SERVICES_MAX_LENGTH = 500;
+
 // Besides the main skill. The form shows three skills in all.
 export const MAX_SIDE_SKILLS = 2;
 
@@ -214,6 +216,15 @@ export function stepProblems(step: number, v: ApplyForm): StepProblem[] {
       );
       break;
     }
+    case 3:
+      // The box stops typing at the limit, so this only catches longer
+      // services saved before the limit existed.
+      need(
+        "services",
+        v.services.trim().length <= SERVICES_MAX_LENGTH,
+        `Keep it to ${SERVICES_MAX_LENGTH} characters. It has ${v.services.trim().length} now.`,
+      );
+      break;
     case 5: {
       const count = completeSampleCount(v);
       need(

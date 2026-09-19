@@ -69,6 +69,7 @@ export function TextField({
   multiline,
   rows = 4,
   maxLength,
+  hint,
 }: {
   id?: string;
   error?: string;
@@ -81,14 +82,17 @@ export function TextField({
   multiline?: boolean;
   rows?: number;
   maxLength?: number;
+  hint?: string;
 }) {
   const errorId = id ? `${id}-error` : undefined;
+  const hintId = id && hint ? `${id}-hint` : undefined;
+  const describedBy = [hintId, error ? errorId : undefined].filter(Boolean).join(" ");
   const shared = {
     id,
     value,
     placeholder,
     "aria-invalid": error ? true : undefined,
-    "aria-describedby": error ? errorId : undefined,
+    "aria-describedby": describedBy || undefined,
   };
   return (
     <div className="flex flex-col gap-1.5">
@@ -110,6 +114,11 @@ export function TextField({
           onChange={(e) => onChange(e.target.value)}
           className={inputClass(error)}
         />
+      )}
+      {hint && (
+        <p id={hintId} className="text-[12px] text-kelele-gray-mid">
+          {hint}
+        </p>
       )}
       {(errorId || maxLength) && (
         <div className="flex items-start gap-3">

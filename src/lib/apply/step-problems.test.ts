@@ -122,6 +122,16 @@ describe("stepProblems", () => {
     expect(fields(2, { ...emptyForm, software, customSoftware: "Krita, tool 0" })).toEqual([]);
   });
 
+  it("allows services of exactly 500 characters", () => {
+    expect(stepProblems(3, { ...emptyForm, services: "x".repeat(500) })).toEqual([]);
+  });
+
+  it("refuses longer services saved before the limit", () => {
+    expect(stepProblems(3, { ...emptyForm, services: "x".repeat(530) })).toEqual([
+      { field: "services", message: "Keep it to 500 characters. It has 530 now." },
+    ]);
+  });
+
   it("says how many complete samples there are so far", () => {
     const form = {
       ...emptyForm,
