@@ -1,4 +1,4 @@
-import { experienceBand } from "@/types/creator";
+import { experienceBand, skillLabel } from "@/types/creator";
 
 interface Props {
   discipline: string;
@@ -21,10 +21,7 @@ export function ProfileSkillChip({
           (isMain ? "font-bold" : "font-medium")
         }
       >
-        {discipline}
-        {specifications.length > 0 && (
-          <span className="font-normal text-kelele-gray-mid"> · {specifications.join(", ")}</span>
-        )}
+        {skillLabel(discipline, specifications)}
       </span>
       <span className="px-1.5 py-0.5 rounded-full bg-kelele-dark text-white text-[10px] font-semibold">
         {experienceBand(years).label} yrs

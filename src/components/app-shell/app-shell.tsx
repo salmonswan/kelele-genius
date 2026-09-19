@@ -1,5 +1,6 @@
 import { TopNav } from "@/components/app-shell/top-nav";
 import { SiteFooter } from "@/components/app-shell/site-footer";
+import { GrainBackground } from "@/components/app-shell/grain-background";
 
 export function AppShell({
   children,
@@ -10,10 +11,7 @@ export function AppShell({
 }) {
   return (
     <>
-      <div
-        className="fixed inset-0 -z-10 pointer-events-none opacity-[0.35] bg-[url('/images/noise-light3.png')] bg-cover bg-center"
-        aria-hidden
-      />
+      <GrainBackground />
       <div className="min-h-screen flex flex-col">
         <TopNav />
         <main className="flex-1">{children}</main>

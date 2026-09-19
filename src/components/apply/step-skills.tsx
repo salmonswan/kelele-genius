@@ -41,10 +41,12 @@ export function StepSkills({
   form,
   set,
   errors = {},
+  contactEmail = null,
 }: {
   form: ApplyForm;
   set: (patch: Partial<ApplyForm>) => void;
   errors?: Record<string, string>;
+  contactEmail?: string | null;
 }) {
   // Three rows, or more if a profile saved before the limit has more, so
   // nothing it holds is hidden and silently dropped on save.
@@ -101,6 +103,27 @@ export function StepSkills({
         <Lightbulb size={18} className="shrink-0 mt-0.5" />
         <span>Remember: Less is more - Position yourself clearly!</span>
       </div>
+
+      {/* Asked for in the March feedback. The contact address comes from the
+          CMS and can be empty, so the fallback points at the Comments box on
+          Review, which reviewers read anyway. */}
+      <p className="text-[13px] text-kelele-gray-mid">
+        Is your discipline missing?{" "}
+        {contactEmail ? (
+          <>
+            Pick the closest one and{" "}
+            <a
+              href={`mailto:${contactEmail}?subject=${encodeURIComponent("Missing discipline")}`}
+              className="font-semibold text-kelele-pink underline"
+            >
+              write to us
+            </a>
+            .
+          </>
+        ) : (
+          <>Pick the closest one and tell us in the Comments box on the Review step.</>
+        )}
+      </p>
     </FormCard>
   );
 }

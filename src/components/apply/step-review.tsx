@@ -7,7 +7,7 @@ import { APPLICATION_TEXT_MAX } from "@/types/creator-application";
 import { specialtyLabels } from "@/lib/constants";
 import { FieldError, FormCard, TextField } from "./form-primitives";
 import { useObjectUrl } from "./use-object-url";
-import { experienceBand } from "@/types/creator";
+import { experienceBand, skillLabel } from "@/types/creator";
 
 export function StepReview({
   form,
@@ -62,8 +62,7 @@ export function StepReview({
       <Row
         label="Main skill"
         value={
-          (form.mainDiscipline ?? "Not given") +
-          (form.mainSpecifications.length ? ` · ${form.mainSpecifications.join(", ")}` : "") +
+          (form.mainDiscipline ? skillLabel(form.mainDiscipline, form.mainSpecifications) : "Not given") +
           (form.mainYears > 0 ? ` · ${experienceBand(form.mainYears).label} yrs` : "")
         }
       />
@@ -74,7 +73,7 @@ export function StepReview({
             .filter((s) => s.discipline)
             .map(
               (s) =>
-                `${s.discipline}${s.specifications.length ? ` · ${s.specifications.join(", ")}` : ""} · ${experienceBand(s.years).label} yrs`,
+                `${skillLabel(s.discipline ?? "", s.specifications)} · ${experienceBand(s.years).label} yrs`,
             )
             .join(", ")}
         />

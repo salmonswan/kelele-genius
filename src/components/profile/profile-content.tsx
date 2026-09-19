@@ -9,8 +9,6 @@ import { LinkUpCard } from "./link-up-card";
 import { ClientsCard } from "./clients-card";
 import { InfoColumn } from "./info-column";
 import { PortfolioGallery } from "./portfolio-gallery";
-import { ProfileVideos } from "./profile-videos";
-import { ProfileProjects } from "./profile-projects";
 
 interface ProfileContentProps {
   creator: PublicCreator;
@@ -94,10 +92,8 @@ export function ProfileContent({ creator }: ProfileContentProps) {
           <InfoColumn creator={creator} />
         </div>
 
-        <div className="mt-6 flex flex-col gap-6">
+        <div className="mt-6">
           <PortfolioGallery creator={creator} />
-          <ProfileVideos urls={creator.featuredVideoUrls} />
-          <ProfileProjects projects={creator.projects} />
         </div>
       </div>
     </div>

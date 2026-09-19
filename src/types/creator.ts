@@ -152,6 +152,14 @@ export const EXPERIENCE_BANDS = [
 
 export type ExperienceBand = (typeof EXPERIENCE_BANDS)[number];
 
+// How a skill reads everywhere it is shown: "3D Artist for Products", or
+// "Photographer for Studio & Events" with two specialisations (the Notion
+// onboarding concept, docs/notion/skills-example.png).
+export function skillLabel(discipline: string, specifications: readonly string[]): string {
+  const specs = specifications.filter((s) => s.trim());
+  return specs.length ? `${discipline} for ${specs.join(" & ")}` : discipline;
+}
+
 export function experienceBand(years: number): ExperienceBand {
   if (years >= 10) return EXPERIENCE_BANDS[3];
   if (years >= 6) return EXPERIENCE_BANDS[2];

@@ -178,7 +178,7 @@ export function JoinAsCreator({
   }
 
   return (
-    <div className="min-h-screen bg-kelele-gray-light flex flex-col">
+    <div className="min-h-screen flex flex-col">
       <header className="bg-white border-b border-kelele-gray-border">
         <div className="mx-auto max-w-[720px] flex items-center gap-3 px-6 h-14">
           <button

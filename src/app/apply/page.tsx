@@ -1,5 +1,6 @@
 import { ApplyWizard } from "@/components/apply/wizard";
 import { getCreatorContactEmail } from "@/cms/site-settings";
+import { GrainBackground } from "@/components/app-shell/grain-background";
 
 export default async function ApplyPage({
   searchParams,
@@ -9,5 +10,10 @@ export default async function ApplyPage({
   const { code } = await searchParams;
   const inviteCode = typeof code === "string" ? code.slice(0, 32) : undefined;
   const contactEmail = await getCreatorContactEmail();
-  return <ApplyWizard inviteCode={inviteCode} contactEmail={contactEmail} />;
+  return (
+    <>
+      <GrainBackground />
+      <ApplyWizard inviteCode={inviteCode} contactEmail={contactEmail} />
+    </>
+  );
 }

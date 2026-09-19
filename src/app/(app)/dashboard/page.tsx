@@ -14,6 +14,7 @@ import {
   isPubliclyListed,
   levelLabel,
   priceLabel,
+  skillLabel,
 } from "@/types/creator";
 import {
   fetchCreatorReview,
@@ -156,10 +157,7 @@ function CreativeDashboardBody({ uid }: { uid: string }) {
               )}
             </div>
             <div className="mt-1 text-sm text-kelele-gray-mid">
-              {myProfile.mainSkill.discipline}
-              {myProfile.mainSkill.specifications.length > 0 && (
-                <> · {myProfile.mainSkill.specifications.join(", ")}</>
-              )}
+              {skillLabel(myProfile.mainSkill.discipline, myProfile.mainSkill.specifications)}
               {" · "}
               {levelLabel(level)} · {priceLabel(myProfile.priceRange)}
             </div>

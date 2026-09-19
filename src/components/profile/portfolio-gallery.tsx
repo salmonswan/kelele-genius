@@ -1,30 +1,33 @@
 import Image from "next/image";
 import { resolveAssetUrl } from "@/lib/assets";
-import {
-  DEFAULT_COVER_GRADIENTS,
-  gradientCss,
-} from "@/lib/constants";
-import type { PublicCreator, PortfolioItem } from "@/types/creator";
+import { collageSlots } from "@/lib/collage";
+import { DEFAULT_COVER_GRADIENTS, gradientCss } from "@/lib/constants";
+import type { PortfolioItem, PublicCreator } from "@/types/creator";
+import { ProjectTile, VideoTile } from "./gallery-media";
 
 interface Props {
   creator: PublicCreator;
 }
 
+type Entry =
+  | { kind: "picture"; item: PortfolioItem }
+  | { kind: "video"; url: string; index: number }
+  | { kind: "project"; project: PublicCreator["projects"][number] };
+
+// The profile's work as one collage, shaped like the directory card: the
+// three hero pictures on top, then the gallery pictures, videos and projects.
 export function PortfolioGallery({ creator }: Props) {
-  // The hero images come first, then the rest of the gallery.
-  const items: PortfolioItem[] = [
-    ...creator.portfolio,
+  const entries: Entry[] = [
+    ...creator.portfolio.map((item) => ({ kind: "picture" as const, item })),
     ...creator.gallery.map((g) => ({
-      id: g.id,
-      title: "",
-      skill: "",
-      url: "",
-      coverImageUrl: g.imageUrl,
-      videoUrl: null,
-      coverColors: [],
+      kind: "picture" as const,
+      item: { id: g.id, title: "", skill: "", url: "", coverImageUrl: g.imageUrl, videoUrl: null, coverColors: [] },
     })),
+    ...creator.featuredVideoUrls.map((url, index) => ({ kind: "video" as const, url, index })),
+    ...creator.projects.map((project) => ({ kind: "project" as const, project })),
   ];
-  if (items.length === 0) return null;
+  if (entries.length === 0) return null;
+  const slots = collageSlots(entries.length);
 
   return (
     <div>
@@ -33,16 +36,37 @@ export function PortfolioGallery({ creator }: Props) {
           Gallery
         </h2>
         <span className="text-[13px] text-kelele-gray-mid">
-          {items.length} item
-          {items.length !== 1 ? "s" : ""}
+          {entries.length} item
+          {entries.length !== 1 ? "s" : ""}
         </span>
       </div>
-      <div className="mt-3 rounded-xl bg-kelele-gray-light p-1.5">
-        <div className="grid gap-1.5 grid-cols-3">
-          {items.map((item, i) => (
-            <Tile key={`${item.id}-${i}`} item={item} fallbackIdx={i} alt={item.title || `${creator.name}, work ${i + 1}`} />
-          ))}
-        </div>
+      <div className="mt-3 grid grid-cols-6 gap-[2px] rounded-xl overflow-hidden">
+        {entries.map((e, i) => {
+          // Full width is wide and low; a pair is a little lower than the
+          // hero row, as on the directory card; rows of three are 4:3.
+          const { span } = slots[i];
+          return (
+            <div
+              key={i}
+              className={
+                "relative " +
+                (span === 6
+                  ? "col-span-6 aspect-[5/2]"
+                  : span === 3
+                    ? "col-span-3 aspect-video"
+                    : "col-span-2 aspect-[4/3]")
+              }
+            >
+              {e.kind === "picture" ? (
+                <Tile item={e.item} fallbackIdx={i} alt={e.item.title || `${creator.name}, work ${i + 1}`} />
+              ) : e.kind === "video" ? (
+                <VideoTile url={e.url} index={e.index} />
+              ) : (
+                <ProjectTile project={e.project} />
+              )}
+            </div>
+          );
+        })}
       </div>
     </div>
   );
@@ -66,16 +90,13 @@ function Tile({
   const resolved = resolveAssetUrl(item.coverImageUrl);
 
   const Body = (
-    <div
-      className="relative aspect-[4/3] rounded-lg overflow-hidden"
-      style={{ background: gradient }}
-    >
+    <div className="absolute inset-0 overflow-hidden" style={{ background: gradient }}>
       {resolved && (
         <Image
           src={resolved}
           alt={alt}
           fill
-          sizes="(max-width:640px) 50vw, 250px"
+          sizes="(max-width:640px) 100vw, 1200px"
           className="object-cover"
           unoptimized
         />
@@ -88,7 +109,7 @@ function Tile({
       href={item.url}
       target="_blank"
       rel="noopener noreferrer"
-      className="block hover:opacity-90 transition-opacity"
+      className="block absolute inset-0 hover:opacity-90 transition-opacity"
     >
       {Body}
     </a>

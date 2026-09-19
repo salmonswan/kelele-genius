@@ -452,7 +452,7 @@ export function ApplyWizard({
     );
 
   return (
-    <div className="min-h-screen bg-kelele-gray-light flex flex-col">
+    <div className="min-h-screen flex flex-col">
       <header className="bg-white border-b border-kelele-gray-border">
         <div className="mx-auto max-w-[720px] flex items-center gap-3 px-6 h-14">
           <button
@@ -480,7 +480,7 @@ export function ApplyWizard({
       <main className="flex-1">
         <div className="mx-auto max-w-[720px] px-6 py-8">
           {step === 0 && <StepAbout form={form} set={set} errors={errors} />}
-          {step === 1 && <StepSkills form={form} set={set} errors={errors} />}
+          {step === 1 && <StepSkills form={form} set={set} errors={errors} contactEmail={contactEmail ?? null} />}
           {step === 2 && <StepSpecialties form={form} set={set} errors={errors} />}
           {step === 3 && <StepServices form={form} set={set} errors={errors} />}
           {step === 4 && <StepLinks form={form} set={set} />}
@@ -616,7 +616,7 @@ function StepIndicator({
 // the sign-in prompt flash before their auth state finishes resolving.
 function AuthLoadingScreen() {
   return (
-    <div className="min-h-screen flex items-center justify-center bg-white">
+    <div className="min-h-screen flex items-center justify-center">
       <div className="h-8 w-8 border-2 border-kelele-pink border-t-transparent rounded-full animate-spin" />
     </div>
   );
@@ -631,7 +631,7 @@ function SignInRequired({
 }) {
   const router = useRouter();
   return (
-    <div className="min-h-screen bg-kelele-gray-light flex flex-col">
+    <div className="min-h-screen flex flex-col">
       <header className="bg-white border-b border-kelele-gray-border">
         <div className="mx-auto max-w-[720px] flex items-center gap-3 px-6 h-14">
           <button
@@ -694,7 +694,7 @@ function GrantCheckFailed({
 }) {
   const router = useRouter();
   return (
-    <div className="min-h-screen bg-kelele-gray-light flex flex-col">
+    <div className="min-h-screen flex flex-col">
       <header className="bg-white border-b border-kelele-gray-border">
         <div className="mx-auto max-w-[720px] flex items-center gap-3 px-6 h-14">
           <button
@@ -752,7 +752,7 @@ function SuccessScreen({
 }) {
   const firstName = form.name.trim().split(" ")[0] || "there";
   return (
-    <div className="min-h-screen bg-kelele-gray-light flex items-center justify-center px-6">
+    <div className="min-h-screen flex items-center justify-center px-6">
       <div className="w-full max-w-[480px] bg-white rounded-3xl p-8 flex flex-col items-center">
         <div className="w-22 h-22 rounded-2xl bg-kelele-green-glow flex items-center justify-center">
           <CheckCircle2 size={52} className="text-kelele-green" />

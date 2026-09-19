@@ -91,6 +91,11 @@ export function StepServices({
 
       <div className="mt-2 flex flex-col gap-2">
         <FieldLabel>Price Range</FieldLabel>
+        {/* Not "private": the gallery's price filter and budget guide use it. */}
+        <p className="-mt-1 text-[12px] text-kelele-gray-mid">
+          Not shown on your profile. We only use it to match you with a
+          client&apos;s budget.
+        </p>
         <div className="grid grid-cols-3 gap-2">
           {PRICE_OPTIONS.map(([key, label, desc]) => (
             <OptionCard

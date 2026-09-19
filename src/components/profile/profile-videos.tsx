@@ -1,12 +1,13 @@
 import { ExternalLink } from "lucide-react";
 import { videoEmbedUrl } from "@/lib/video-embed";
 
-// YouTube and Vimeo links play in the page. Any other link is shown as a
-// link, so a video on another site is still reachable.
+// A project's videos, in its window on the profile. YouTube and Vimeo links
+// play in the page. Any other link is shown as a link, so a video on another
+// site is still reachable.
 export function VideoList({ urls }: { urls: string[] }) {
   if (urls.length === 0) return null;
   return (
-    <div className="grid gap-3 md:grid-cols-2">
+    <div className={"grid gap-3" + (urls.length > 1 ? " md:grid-cols-2" : "")}>
       {urls.map((url, i) => {
         const embed = videoEmbedUrl(url);
         return embed ? (
@@ -32,18 +33,6 @@ export function VideoList({ urls }: { urls: string[] }) {
           </a>
         );
       })}
-    </div>
-  );
-}
-
-export function ProfileVideos({ urls }: { urls: string[] }) {
-  if (urls.length === 0) return null;
-  return (
-    <div>
-      <h2 className="font-heading font-bold text-[17px] text-kelele-dark">Videos</h2>
-      <div className="mt-3">
-        <VideoList urls={urls} />
-      </div>
     </div>
   );
 }
