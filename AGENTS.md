@@ -26,9 +26,9 @@ The studio lives at `/studio` and must stay excluded from the matcher in
 `src/proxy.ts`. Without that exclusion the coming-soon gate redirects editors
 to `/coming-soon` and they cannot reach the CMS at all.
 
-`/api/revalidate` is exempt from basic auth in the staging nginx vhost on
-purpose. The route verifies the webhook signature itself, so it doesn't need
-the basic auth layer in front of it.
+`/api/revalidate` verifies the webhook signature itself. The staging nginx
+vhost exempts it from basic auth, which matters only if the staging password
+wall (off since 2026-09-19) is ever put back.
 
 The content routes (`/about`, `/blog`, `/blog/[slug]`) render per request on
 purpose. Do not add caching back to `src/sanity/lib/fetch.ts` or make those

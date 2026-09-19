@@ -100,9 +100,7 @@ Always deploy to staging and verify before deploying to prod.
 Blog posts, the About page copy, FAQ entries and team members are edited in
 Sanity, not in code. The studio is embedded in this app at `/studio`:
 https://genius.kelelecollective.org/studio in production and
-https://genius-staging.fikia.app/studio in staging (staging also sits behind
-the HTTP basic auth described above, so an editor needs both that password
-and a Sanity login to reach it there).
+https://genius-staging.fikia.app/studio in staging.
 
 Editors sign in with their own Sanity account. That login has nothing to do
 with Firebase Auth and nothing to do with the staging basic-auth password;
