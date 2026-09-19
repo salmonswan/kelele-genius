@@ -24,6 +24,7 @@ import { useAllCreators } from "@/hooks/use-creators";
 import { StatusBadge } from "@/components/status-badge";
 import { InvitesPanel } from "@/components/admin/invites-panel";
 import { ApplicationDetails } from "@/components/admin/application-details";
+import { ScorePanel } from "@/components/admin/score-panel";
 import { updateCreator, togglePublic } from "@/lib/firestore/creators";
 import {
   EMPTY_REVIEW,
@@ -32,6 +33,17 @@ import {
   saveCreatorReview,
   type CreatorReview,
 } from "@/lib/firestore/creator-review";
+import {
+  fetchCreatorScore,
+  saveCreatorScore,
+} from "@/lib/firestore/creator-scores";
+import {
+  MINIMUM_LABELS,
+  RED_FLAG_LABELS,
+  emptyScore,
+  type CreatorScore,
+} from "@/types/creator-score";
+import { scoreResult } from "@/lib/review/scoring";
 import type { Creator, CreatorStatus } from "@/types/creator";
 
 type Filter =
@@ -51,11 +63,14 @@ const FILTERS: [Filter, string][] = [
   ["rejected", "Rejected"],
 ];
 
-const VETTING_STAGES = [
-  "Authenticity & Legitimacy: Real person, real work, no AI-generated content",
-  "Portfolio Quality & Skill Accuracy: Work matches claimed skill level",
-  "Recency: Work produced within the last 2 years",
-  "Network Connection: Known in the community (bonus signal)",
+const SCORE_LABELS = { minimums: MINIMUM_LABELS, redFlags: RED_FLAG_LABELS };
+
+// The "What's missing" lines from the Genius Evaluation page, word for word.
+const MISSING_OPTIONS = [
+  "We'd need to see more work samples (minimum 3 pieces)",
+  "Your samples don't clearly demonstrate the skill you claimed",
+  "We'd like to see more recent work (ideally from the last 2 years)",
+  "The work isn't quite at the quality level we're verifying for yet",
 ];
 
 interface NotYetFeedback {
@@ -80,13 +95,32 @@ function notYetTemplate(
   name: string,
   notes: string,
   withSubject: boolean,
+  missing: string[] = [],
+  wouldHelp = "",
 ): string {
-  const feedback = notes.trim() ? notes.trim() : "[Add specific feedback here]";
+  const picked = missing.filter((m) => m.trim());
+  const missingBlock = picked.length
+    ? `What's missing:\n${picked.map((m) => `- ${m}`).join("\n")}\n\n`
+    : "";
+  const helpBlock = wouldHelp.trim()
+    ? `What would help:\n${wouldHelp
+        .trim()
+        .split("\n")
+        .filter((l) => l.trim())
+        .map((l) => `- ${l.trim().replace(/^[-•]\s*/, "")}`)
+        .join("\n")}\n\n`
+    : "";
+  const feedback =
+    notes.trim() || picked.length || wouldHelp.trim()
+      ? notes.trim()
+      : "[Add specific feedback here]";
   const body =
     `Hi ${name},\n\n` +
     `Thanks for applying to be listed on Kelele Collective. We're glad you want to be part of this.\n\n` +
     `After reviewing your profile, we're not able to verify you just yet. Here's why:\n\n` +
-    `${feedback}\n\n` +
+    (feedback ? `${feedback}\n\n` : "") +
+    missingBlock +
+    helpBlock +
     `This isn't a "no", it's a "not yet." You're welcome to reapply in 3-6 months with updated work. In the meantime, keep creating.\n\n` +
     `If you'd like feedback or mentorship, join us at our next Multimedia Meetup. Details at kelelecollective.org.\n\n` +
     `Best,\nTobi / Kelele Collective`;
@@ -113,10 +147,16 @@ export default function AdminPage() {
     );
   }
 
-  return <AdminBody reviewerName={user.name} />;
+  return <AdminBody reviewerName={user.name} reviewerUid={user.uid} />;
 }
 
-function AdminBody({ reviewerName }: { reviewerName: string }) {
+function AdminBody({
+  reviewerName,
+  reviewerUid,
+}: {
+  reviewerName: string;
+  reviewerUid: string;
+}) {
   const { creators, isLoading } = useAllCreators();
   const [filter, setFilter] = useState<Filter>("all");
   const [expandedId, setExpandedId] = useState<string | null>(null);
@@ -258,6 +298,7 @@ function AdminBody({ reviewerName }: { reviewerName: string }) {
                 <ReviewPanel
                   creator={c}
                   reviewerName={reviewerName}
+                  reviewerUid={reviewerUid}
                   onDone={() => setExpandedId(null)}
                   onNotYet={setNotYetFeedback}
                 />
@@ -350,11 +391,13 @@ function RowHeader({
 function ReviewPanel({
   creator,
   reviewerName,
+  reviewerUid,
   onDone,
   onNotYet,
 }: {
   creator: Creator;
   reviewerName: string;
+  reviewerUid: string;
   onDone: () => void;
   onNotYet: (feedback: NotYetFeedback) => void;
 }) {
@@ -363,8 +406,13 @@ function ReviewPanel({
   const [review, setReview] = useState<CreatorReview>(EMPTY_REVIEW);
   const [notes, setNotes] = useState("");
   const [reviewLoad, setReviewLoad] = useState<ReviewLoadState>("loading");
-  const [checks, setChecks] = useState<Set<number>>(new Set());
+  const [score, setScore] = useState<CreatorScore>(() =>
+    emptyScore(reviewerUid, reviewerName),
+  );
   const [saving, setSaving] = useState<string | null>(null);
+
+  const result = scoreResult(score, SCORE_LABELS);
+  const canVerify = result.blockers.length === 0;
 
   useEffect(() => {
     let cancelled = false;
@@ -375,11 +423,22 @@ function ReviewPanel({
       // notes arrive.
       setReviewLoad("loading");
       try {
-        const stored = await fetchCreatorReview(creator.id);
+        // The score sheet loads in the same breath as the notes, and its
+        // failure is the same kind of failure: saving on top of scores that
+        // did not arrive would wipe them.
+        const [stored, storedScore] = await Promise.all([
+          fetchCreatorReview(creator.id),
+          fetchCreatorScore(creator.id, reviewerUid),
+        ]);
         const resolved = stored ?? reviewFromCreator({ ...creator });
         if (cancelled) return;
         setReview(resolved);
         setNotes(resolved.reviewNotes);
+        setScore(
+          storedScore
+            ? { ...storedScore, reviewerUid, reviewerName }
+            : emptyScore(reviewerUid, reviewerName),
+        );
         setReviewLoad("ready");
       } catch (err) {
         if (cancelled) return;
@@ -387,7 +446,7 @@ function ReviewPanel({
         // reviewer to overwrite notes they simply could not see.
         // eslint-disable-next-line no-console
         console.error("failed to load review notes", err);
-        toast.error("Could not load review notes for this creator");
+        toast.error("Could not load the review notes and scores for this creator");
         setReviewLoad("failed");
       }
     })();
@@ -416,6 +475,13 @@ function ReviewPanel({
       // second toast here would just repeat it, so refuse without one.
       return;
     }
+    // The minimums and a clear set of red flags are a condition of passing in
+    // the evaluation spec, so verifying past them is refused here as well as
+    // greyed out on the button, which a keyboard or a stale click can reach.
+    if ((status === "verified" || status === "verifiedEmerging") && !canVerify) {
+      toast.error(`Cannot verify yet: ${result.blockers.join(", ")}.`);
+      return;
+    }
     setSaving(status);
     try {
       const now = new Date().toISOString().slice(0, 10);
@@ -424,10 +490,12 @@ function ReviewPanel({
       const patch: Record<string, unknown> = { status };
       if (opts.publish !== undefined) patch.isPublic = opts.publish;
 
-      // Soft reject → reapply in 30 days; hard reject → 90 days.
+      // "Not Yet" invites a reapplication in 3 to 6 months, so the earliest
+      // date matches the letter rather than undercutting it. A hard reject
+      // waits the same 90 days it always has.
       const reapplyAfter =
         status === "notYet"
-          ? addDaysIso(30)
+          ? addDaysIso(90)
           : status === "rejected"
             ? addDaysIso(90)
             : review.reapplyAfter;
@@ -440,9 +508,10 @@ function ReviewPanel({
       };
 
       // The creator document carries no reviewer fields any more. Write the
-      // subcollection first: if the status update then fails, the notes are
-      // still saved rather than lost.
+      // subcollections first: if the status update then fails, the notes and
+      // the scores are still saved rather than lost.
       await saveCreatorReview(creator.id, nextReview);
+      await saveCreatorScore(creator.id, score);
       await updateCreator(creator.id, patch);
       setReview(nextReview);
       toast.success(`Marked ${creator.name} as ${status}`);
@@ -475,11 +544,21 @@ function ReviewPanel({
     }
   }
 
-  function toggleCheck(i: number) {
-    const next = new Set(checks);
-    if (next.has(i)) next.delete(i);
-    else next.add(i);
-    setChecks(next);
+  async function saveScores() {
+    if (reviewLoad !== "ready") {
+      toast.error("The score sheet is still loading. Wait a moment, then try again.");
+      return;
+    }
+    setSaving("scores");
+    try {
+      await saveCreatorScore(creator.id, score);
+      toast.success("Scores saved");
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Save failed";
+      toast.error(`Could not save the scores: ${msg}`);
+    } finally {
+      setSaving(null);
+    }
   }
 
   return (
@@ -540,27 +619,14 @@ function ReviewPanel({
         </div>
 
         <div className="flex-1 min-w-[320px]">
-          <div>
-            <div className="text-[11px] font-semibold uppercase tracking-widest text-kelele-gray-mid">
-              Vetting checklist
-            </div>
-            <div className="mt-2 flex flex-col gap-1.5">
-              {VETTING_STAGES.map((stage, i) => (
-                <label
-                  key={i}
-                  className="flex items-start gap-2 text-[13px] text-kelele-dark cursor-pointer"
-                >
-                  <input
-                    type="checkbox"
-                    checked={checks.has(i)}
-                    onChange={() => toggleCheck(i)}
-                    className="mt-0.5 accent-kelele-pink"
-                  />
-                  <span>{stage}</span>
-                </label>
-              ))}
-            </div>
-          </div>
+          <ScorePanel
+            score={score}
+            result={result}
+            discipline={creator.mainSkill.discipline}
+            saving={saving === "scores"}
+            onChange={(patch) => setScore((prev) => ({ ...prev, ...patch }))}
+            onSave={saveScores}
+          />
 
           <div className="mt-5">
             <label className="text-[11px] font-semibold uppercase tracking-widest text-kelele-gray-mid">
@@ -571,6 +637,7 @@ function ReviewPanel({
               onChange={(e) => setNotes(e.target.value)}
               disabled={reviewLoad !== "ready"}
               placeholder="Notes visible to the creator after review…"
+              aria-label="Review notes"
               rows={3}
               className="mt-1.5 w-full px-3 py-2.5 rounded-[10px] bg-white border border-kelele-gray-border text-sm focus:outline-none focus:border-kelele-pink focus:border-[1.5px] disabled:opacity-50 disabled:cursor-not-allowed"
             />
@@ -584,11 +651,18 @@ function ReviewPanel({
             </div>
           )}
 
+          {reviewLoad === "ready" && !canVerify && (
+            <div className="mt-5 text-sm font-semibold text-kelele-red">
+              Verify and Emerging are off until these are settled:{" "}
+              {result.blockers.join(", ")}.
+            </div>
+          )}
+
           <div className="mt-5 grid grid-cols-2 gap-2">
             <ActionButton
               onClick={() => setStatus("verified", { publish: true })}
               busy={saving === "verified"}
-              disabled={reviewLoad !== "ready"}
+              disabled={reviewLoad !== "ready" || !canVerify}
               tone="green"
               icon={<Check size={15} />}
               label="Verify & publish"
@@ -596,7 +670,7 @@ function ReviewPanel({
             <ActionButton
               onClick={() => setStatus("verifiedEmerging", { publish: true })}
               busy={saving === "verifiedEmerging"}
-              disabled={reviewLoad !== "ready"}
+              disabled={reviewLoad !== "ready" || !canVerify}
               tone="teal"
               icon={<TrendingUp size={15} />}
               label="Emerging & publish"
@@ -695,11 +769,19 @@ function NotYetTemplate({
   feedback: NotYetFeedback;
   onClose: () => void;
 }) {
-  const full = notYetTemplate(feedback.name, feedback.notes, true);
-  const bodyOnly = notYetTemplate(feedback.name, feedback.notes, false);
+  const [missing, setMissing] = useState<string[]>([]);
+  const [wouldHelp, setWouldHelp] = useState("");
+  const full = notYetTemplate(feedback.name, feedback.notes, true, missing, wouldHelp);
+  const bodyOnly = notYetTemplate(feedback.name, feedback.notes, false, missing, wouldHelp);
   const mailto = `mailto:${feedback.email}?subject=${encodeURIComponent(
     "Your Kelele Collective Application",
   )}&body=${encodeURIComponent(bodyOnly)}`;
+
+  function toggleMissing(line: string) {
+    setMissing((prev) =>
+      prev.includes(line) ? prev.filter((x) => x !== line) : [...prev, line],
+    );
+  }
 
   async function copyTemplate() {
     try {
@@ -726,6 +808,45 @@ function NotYetTemplate({
           <X size={18} />
         </button>
       </div>
+      <div className="mt-4 grid gap-4 md:grid-cols-2">
+        <div>
+          <div className="text-[11px] font-semibold uppercase tracking-widest text-kelele-orange">
+            What&rsquo;s missing
+          </div>
+          <div className="mt-2 flex flex-col gap-1.5">
+            {MISSING_OPTIONS.map((line) => (
+              <label
+                key={line}
+                className="flex items-start gap-2 text-[13px] text-kelele-dark cursor-pointer"
+              >
+                <input
+                  type="checkbox"
+                  checked={missing.includes(line)}
+                  onChange={() => toggleMissing(line)}
+                  className="mt-0.5 accent-kelele-pink"
+                />
+                <span>{line}</span>
+              </label>
+            ))}
+          </div>
+        </div>
+        <div>
+          <label className="text-[11px] font-semibold uppercase tracking-widest text-kelele-orange">
+            What would help
+          </label>
+          <textarea
+            value={wouldHelp}
+            onChange={(e) => setWouldHelp(e.target.value)}
+            aria-label="What would help"
+            rows={4}
+            placeholder={
+              "One suggestion per line, for example:\nStronger motion graphics with more complex animation"
+            }
+            className="mt-2 w-full px-3 py-2.5 rounded-[10px] bg-white border border-kelele-gray-border text-sm focus:outline-none focus:border-kelele-pink focus:border-[1.5px]"
+          />
+        </div>
+      </div>
+
       <div className="mt-3 w-full rounded-lg bg-white p-4 text-[13px] leading-relaxed text-kelele-dark whitespace-pre-wrap select-text">
         {full}
       </div>
