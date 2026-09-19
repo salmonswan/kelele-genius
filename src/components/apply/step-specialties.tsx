@@ -117,7 +117,7 @@ export function StepSpecialties({
             </button>
           </div>
           <p id="apply-custom-tools-hint" className="text-[12px] text-kelele-gray-mid">
-            Separate tools with commas. Each one is added on its own.
+            Separate tools with commas.
           </p>
         </div>
 
