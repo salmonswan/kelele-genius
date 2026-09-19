@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Search, X } from "lucide-react";
-import { addTools, MAX_TOOLS, type ApplyForm } from "@/lib/apply/schema";
+import { addTools, MAX_INDUSTRIES, MAX_TOOLS, type ApplyForm } from "@/lib/apply/schema";
 import { softwareList, specialtyLabels } from "@/lib/constants";
 import type { Specialty } from "@/types/creator";
 import {
@@ -28,13 +28,17 @@ export function StepSpecialties({
   // Says why typed tools were not added. It stays until the box changes.
   const [addRefusal, setAddRefusal] = useState("");
 
+  const industriesFull = form.specialties.length >= MAX_INDUSTRIES;
+  const industriesError = errors.specialties;
+
   function toggleSpecialty(sp: Specialty) {
     const has = form.specialties.includes(sp);
-    if (has) {
-      set({ specialties: form.specialties.filter((x) => x !== sp) });
-    } else if (form.specialties.length < 5) {
-      set({ specialties: [...form.specialties, sp] });
-    }
+    if (!has && industriesFull) return;
+    set({
+      specialties: has
+        ? form.specialties.filter((x) => x !== sp)
+        : [...form.specialties, sp],
+    });
   }
 
   const atLimit = form.software.length >= MAX_TOOLS;
@@ -79,20 +83,35 @@ export function StepSpecialties({
         <div className="flex items-center gap-2">
           <FieldLabel>Specialties</FieldLabel>
           <span className="text-xs text-kelele-gray-mid">
-            {form.specialties.length}/5
+            {form.specialties.length}/{MAX_INDUSTRIES}
           </span>
         </div>
-        <div className="flex flex-wrap gap-2">
-          {ALL_SPECIALTIES.map((sp) => (
-            <ChipToggle
-              key={sp}
-              active={form.specialties.includes(sp)}
-              onClick={() => toggleSpecialty(sp)}
-            >
-              {specialtyLabels[sp]}
-            </ChipToggle>
-          ))}
+        <div
+          id="apply-specialties"
+          tabIndex={-1}
+          aria-describedby={industriesError ? "apply-specialties-error" : undefined}
+          className="flex flex-wrap gap-2 focus:outline-none"
+        >
+          {ALL_SPECIALTIES.map((sp) => {
+            const active = form.specialties.includes(sp);
+            return (
+              <ChipToggle
+                key={sp}
+                active={active}
+                disabled={!active && industriesFull}
+                onClick={() => toggleSpecialty(sp)}
+              >
+                {specialtyLabels[sp]}
+              </ChipToggle>
+            );
+          })}
         </div>
+        {industriesFull && !industriesError && (
+          <p className="text-[12px] text-kelele-gray-mid">
+            You have picked {MAX_INDUSTRIES}. Remove one to pick another.
+          </p>
+        )}
+        <FieldError id="apply-specialties-error" message={industriesError} />
       </div>
 
       <div className="mt-4 flex flex-col gap-2">

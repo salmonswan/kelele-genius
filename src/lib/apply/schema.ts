@@ -76,6 +76,8 @@ export const BIO_MAX_LENGTH = 500;
 // Besides the main skill. The form shows three skills in all.
 export const MAX_SIDE_SKILLS = 2;
 
+export const MAX_INDUSTRIES = 5;
+
 // Listed tools and tools typed in by hand count together.
 export const MAX_TOOLS = 10;
 
@@ -195,6 +197,12 @@ export function stepProblems(step: number, v: ApplyForm): StepProblem[] {
       });
       break;
     case 2: {
+      const industries = v.specialties.length;
+      need(
+        "specialties",
+        industries <= MAX_INDUSTRIES,
+        `You can pick up to ${MAX_INDUSTRIES} industries. You have ${industries}, so remove ${industries - MAX_INDUSTRIES}.`,
+      );
       // Tools still sitting in the other-tools box are added on Continue,
       // so they count too. A profile saved before the limit may also have
       // more than ten.

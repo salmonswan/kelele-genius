@@ -90,6 +90,18 @@ describe("stepProblems", () => {
     ]);
   });
 
+  it("allows up to five industries", () => {
+    const specialties = ["art", "fashion", "gaming", "comic", "editorial"] as const;
+    expect(stepProblems(2, { ...emptyForm, specialties: [...specialties] })).toEqual([]);
+  });
+
+  it("asks an older profile with more than five industries to remove some", () => {
+    const specialties = ["art", "fashion", "gaming", "comic", "editorial", "filmTv", "documentary"] as const;
+    expect(stepProblems(2, { ...emptyForm, specialties: [...specialties] })).toEqual([
+      { field: "specialties", message: "You can pick up to 5 industries. You have 7, so remove 2." },
+    ]);
+  });
+
   it("allows up to ten tools", () => {
     const software = Array.from({ length: 10 }, (_, i) => `Tool ${i}`);
     expect(stepProblems(2, { ...emptyForm, software })).toEqual([]);
