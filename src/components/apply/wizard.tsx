@@ -405,7 +405,7 @@ export function ApplyWizard({
         <div className="mx-auto max-w-[720px] px-6 py-8">
           {step === 0 && <StepAbout form={form} set={set} errors={errors} />}
           {step === 1 && <StepSkills form={form} set={set} errors={errors} />}
-          {step === 2 && <StepSpecialties form={form} set={set} />}
+          {step === 2 && <StepSpecialties form={form} set={set} errors={errors} />}
           {step === 3 && <StepServices form={form} set={set} />}
           {step === 4 && <StepLinks form={form} set={set} />}
           {step === 5 && <StepSamples form={form} set={set} errors={errors} />}

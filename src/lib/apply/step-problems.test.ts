@@ -90,6 +90,26 @@ describe("stepProblems", () => {
     ]);
   });
 
+  it("allows up to ten tools", () => {
+    const software = Array.from({ length: 10 }, (_, i) => `Tool ${i}`);
+    expect(stepProblems(2, { ...emptyForm, software })).toEqual([]);
+  });
+
+  it("asks an older profile with more than ten tools to remove some", () => {
+    const software = Array.from({ length: 12 }, (_, i) => `Tool ${i}`);
+    expect(stepProblems(2, { ...emptyForm, software })).toEqual([
+      { field: "software", message: "You can pick up to 10 tools. You have 12, so remove 2." },
+    ]);
+  });
+
+  it("counts tools still typed in the other-tools box", () => {
+    const software = Array.from({ length: 9 }, (_, i) => `Tool ${i}`);
+    expect(fields(2, { ...emptyForm, software, customSoftware: "Krita" })).toEqual([]);
+    expect(fields(2, { ...emptyForm, software, customSoftware: "Krita, Figma" })).toEqual(["software"]);
+    // A typed tool already picked is not counted twice.
+    expect(fields(2, { ...emptyForm, software, customSoftware: "Krita, tool 0" })).toEqual([]);
+  });
+
   it("says how many complete samples there are so far", () => {
     const form = {
       ...emptyForm,

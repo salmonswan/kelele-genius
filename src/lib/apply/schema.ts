@@ -4,7 +4,7 @@ import type {
   Specialty,
 } from "@/types/creator";
 import { isUgandaDistrict } from "@/lib/uganda-districts";
-import { skillsList } from "@/lib/constants";
+import { skillsList, softwareList } from "@/lib/constants";
 
 export interface SideSkillEntry {
   discipline: string | null;
@@ -75,6 +75,9 @@ export const BIO_MAX_LENGTH = 500;
 
 // Besides the main skill. The form shows three skills in all.
 export const MAX_SIDE_SKILLS = 2;
+
+// Listed tools and tools typed in by hand count together.
+export const MAX_TOOLS = 10;
 
 export const STEP_TITLES = [
   "About You",
@@ -191,6 +194,18 @@ export function stepProblems(step: number, v: ApplyForm): StepProblem[] {
         need(`side-${i}-years`, s.years > 0, "Choose your years of experience.");
       });
       break;
+    case 2: {
+      // Tools still sitting in the other-tools box are added on Continue,
+      // so they count too. A profile saved before the limit may also have
+      // more than ten.
+      const total = addTools(v.software, v.customSoftware, softwareList).length;
+      need(
+        "software",
+        total <= MAX_TOOLS,
+        `You can pick up to ${MAX_TOOLS} tools. You have ${total}, so remove ${total - MAX_TOOLS}.`,
+      );
+      break;
+    }
     case 5: {
       const count = completeSampleCount(v);
       need(

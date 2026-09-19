@@ -182,9 +182,11 @@ export function ChipToggle({
   onClick,
   children,
   tone = "dark",
+  disabled = false,
 }: {
   active: boolean;
   onClick: () => void;
+  disabled?: boolean;
   children: React.ReactNode;
   tone?: "dark" | "pink";
 }) {
@@ -194,8 +196,10 @@ export function ChipToggle({
     <button
       type="button"
       onClick={onClick}
+      disabled={disabled}
+      aria-pressed={active}
       className={
-        "px-3.5 py-2 rounded-full border text-[13px] font-medium transition-colors " +
+        "px-3.5 py-2 rounded-full border text-[13px] font-medium transition-colors disabled:opacity-40 disabled:cursor-not-allowed " +
         (active
           ? `${activeBg} text-white`
           : "bg-white border-kelele-gray-border text-kelele-dark hover:bg-kelele-gray-light")

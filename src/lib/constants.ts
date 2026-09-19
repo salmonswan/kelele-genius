@@ -63,6 +63,7 @@ export const softwareList = [
   "DaVinci Resolve",
   "Final Cut Pro",
   "Capcut",
+  "Instagram Edit",
   "Toon Boom Harmony",
   "Adobe Animate",
   "Moho Pro (Anime Studio)",
