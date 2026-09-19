@@ -56,11 +56,14 @@ jobs:
 
       # 401 proves nginx, TLS and the auth wall are all alive, without putting
       # the staging password into GitHub secrets.
-      - name: Verify public endpoint is gated
+      # Staging has no password wall since 2026-09-19 (the owner removed it:
+      # it blocked the invite flow's own sign-in header). What keeps it out
+      # of search results is the noindex header, so that is what is checked.
+      - name: Verify staging is kept out of search results
         run: |
-          code=$(curl -s -o /dev/null -w "%{http_code}" https://genius-staging.fikia.app/)
-          echo "public endpoint returned $code"
-          test "$code" = "401"
+          headers=$(curl -s -D - -o /dev/null https://genius-staging.fikia.app/apply)
+          echo "$headers" | head -1
+          echo "$headers" | grep -i "^x-robots-tag: noindex"
 
       # Staging must never be built against the production Firebase project.
       # The project id is inlined into the client bundle at build time, so the
