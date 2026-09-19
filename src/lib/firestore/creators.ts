@@ -5,10 +5,9 @@ import {
   onSnapshot,
   query,
   serverTimestamp,
-  setDoc,
   updateDoc,
   where,
-  addDoc,
+  writeBatch,
 } from "firebase/firestore";
 import { db } from "@/lib/firebase/client";
 import {
@@ -17,6 +16,10 @@ import {
   type Creator,
   type CreatorDraft,
 } from "@/types/creator";
+import {
+  applicationFromMap,
+  type CreatorApplication,
+} from "@/types/creator-application";
 
 export const creatorsCol = collection(db, "creators");
 
@@ -82,17 +85,45 @@ export async function fetchCreator(id: string): Promise<Creator | null> {
   return creatorFromFirestore(snap.id, snap.data() as Record<string, unknown>);
 }
 
+// The answers only reviewers see. What the form sends: the terms time is
+// stamped by the server when the record is saved.
+export type ApplicationAnswers = Omit<CreatorApplication, "termsAcceptedAt">;
+
+function applicationRef(creatorId: string) {
+  return doc(db, "creators", creatorId, "application", "current");
+}
+
+function applicationWrite(answers: ApplicationAnswers) {
+  return {
+    ...answers,
+    termsAcceptedAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  };
+}
+
+export async function fetchCreatorApplication(
+  creatorId: string,
+): Promise<CreatorApplication | null> {
+  const snap = await getDoc(applicationRef(creatorId));
+  if (!snap.exists()) return null;
+  return applicationFromMap(snap.data() ?? {});
+}
+
 /**
  * A brand new application. userId, status and isPublic are set here, not by
  * the caller: a fresh application always starts owned by the submitting
  * user, pending, and unpublished, which is also what the Firestore create
- * rule requires the document to look like.
+ * rule requires the document to look like. The private answers are written
+ * in the same batch, so an application is never saved without them.
  */
 export async function addCreator(
   ownerUid: string,
   data: CreatorDraft,
+  answers: ApplicationAnswers,
 ): Promise<string> {
-  const ref = await addDoc(creatorsCol, {
+  const ref = doc(creatorsCol);
+  const batch = writeBatch(db);
+  batch.set(ref, {
     ...creatorToFirestore(data),
     userId: ownerUid,
     status: "pending",
@@ -100,6 +131,8 @@ export async function addCreator(
     featured: false,
     createdAt: serverTimestamp(),
   });
+  batch.set(applicationRef(ref.id), applicationWrite(answers));
+  await batch.commit();
   return ref.id;
 }
 
@@ -112,8 +145,10 @@ export async function addCreator(
 export async function upsertCreator(
   id: string,
   data: CreatorDraft,
+  answers: ApplicationAnswers,
 ): Promise<void> {
-  await setDoc(
+  const batch = writeBatch(db);
+  batch.set(
     doc(db, "creators", id),
     {
       ...creatorToFirestore(data),
@@ -121,6 +156,8 @@ export async function upsertCreator(
     },
     { merge: true },
   );
+  batch.set(applicationRef(id), applicationWrite(answers));
+  await batch.commit();
 }
 
 export async function updateCreator(

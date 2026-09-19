@@ -1,15 +1,27 @@
 "use client";
 
-import Image from "next/image";
-import type { ApplyForm } from "@/lib/apply/schema";
+import Link from "next/link";
+import { useState } from "react";
+import { hasImage, projectHasContent, type ApplyForm, type ImageEntry } from "@/lib/apply/schema";
+import { APPLICATION_TEXT_MAX } from "@/types/creator-application";
 import { specialtyLabels } from "@/lib/constants";
-import { FormCard } from "./form-primitives";
+import { FieldError, FormCard, TextField } from "./form-primitives";
+import { useObjectUrl } from "./use-object-url";
 import { experienceBand } from "@/types/creator";
 
-export function StepReview({ form }: { form: ApplyForm }) {
-  const completeSamples = form.samples.filter(
-    (s) => s.title.trim().length > 0 && (s.file || s.uploadedUrl),
-  );
+export function StepReview({
+  form,
+  set,
+  errors = {},
+}: {
+  form: ApplyForm;
+  set: (patch: Partial<ApplyForm>) => void;
+  errors?: Record<string, string>;
+}) {
+  const heroes = form.heroImages.filter(hasImage);
+  const videos = form.videoUrls.map((u) => u.trim()).filter(Boolean);
+  const gallery = form.gallery.filter(hasImage);
+  const projects = form.projects.filter(projectHasContent);
   const clients = form.clients.filter((c) => c.trim().length > 0);
   const extLinks = form.externalLinks.filter(
     (e) => e.label.trim().length > 0 && e.url.trim().length > 0,
@@ -50,7 +62,7 @@ export function StepReview({ form }: { form: ApplyForm }) {
       <Row
         label="Main skill"
         value={
-          (form.mainDiscipline ?? "—") +
+          (form.mainDiscipline ?? "Not given") +
           (form.mainSpecifications.length ? ` · ${form.mainSpecifications.join(", ")}` : "") +
           (form.mainYears > 0 ? ` · ${experienceBand(form.mainYears).label} yrs` : "")
         }
@@ -96,7 +108,6 @@ export function StepReview({ form }: { form: ApplyForm }) {
         form.linkedin ||
         form.website ||
         form.otherLink ||
-        form.featuredVideo ||
         extLinks.length > 0) && <Divider />}
       {form.behance && <Row label="Behance" value={form.behance} />}
       {form.instagram && <Row label="Instagram" value={form.instagram} />}
@@ -104,9 +115,6 @@ export function StepReview({ form }: { form: ApplyForm }) {
       {form.linkedin && <Row label="LinkedIn" value={form.linkedin} />}
       {form.website && <Row label="Website" value={form.website} />}
       {form.otherLink && <Row label="Other" value={form.otherLink} />}
-      {form.featuredVideo && (
-        <Row label="Featured video" value={form.featuredVideo} />
-      )}
       {extLinks.length > 0 && (
         <Row
           label="Resources"
@@ -117,17 +125,108 @@ export function StepReview({ form }: { form: ApplyForm }) {
 
       <Divider />
 
-      <div>
-        <div className="text-[13px] font-semibold text-kelele-gray-mid mb-2">
-          Work samples ({completeSamples.length})
+      <div className="flex flex-col gap-3">
+        <div className="flex items-center gap-3">
+          <Thumb entry={{ file: form.photoFile, uploadedUrl: form.photoUrl, fileName: null }} round label="Profile picture" />
+          <span className="text-[13px] font-semibold text-kelele-gray-mid">Profile picture</span>
         </div>
-        <div className="grid grid-cols-3 gap-3">
-          {completeSamples.map((s, i) => (
-            <SamplePreview key={i} sample={s} />
-          ))}
+        <ThumbRow label={`Hero images (${heroes.length})`} entries={heroes} />
+        {videos.length > 0 && <Row label="Videos" value={videos.join("\n")} multiline />}
+        {gallery.length > 0 && (
+          <ThumbRow
+            label={`Gallery (${gallery.length})`}
+            entries={gallery}
+            marks={gallery.map((g) => (g.ai ? "AI" : ""))}
+          />
+        )}
+        {projects.map((p, i) => (
+          <div key={i} className="flex flex-col gap-1.5">
+            <Row label={`Project: ${p.title.trim() || "Untitled"}`} value={p.videoUrls.filter((u) => u.trim()).join("\n") || "No video links"} multiline />
+            {p.images.some(hasImage) && <ThumbRow entries={p.images.filter(hasImage)} />}
+          </div>
+        ))}
+      </div>
+
+      <Divider />
+
+      <div className="flex flex-col gap-4">
+        <div>
+          <div className="font-heading font-bold text-[15px] text-kelele-dark">
+            Not public, for application purposes
+          </div>
+          <p className="mt-0.5 text-[13px] text-kelele-gray-mid">
+            Only our review team sees these answers.
+          </p>
         </div>
+        <TextField id="apply-references" label="References?" multiline rows={2} maxLength={APPLICATION_TEXT_MAX}
+          value={form.references} onChange={(references) => set({ references })} />
+        <TextField id="apply-comments" label="Comments?" multiline rows={2} maxLength={APPLICATION_TEXT_MAX}
+          value={form.comments} onChange={(comments) => set({ comments })} />
+        <TextField id="apply-certificates" label="Certificates?" multiline rows={2} maxLength={APPLICATION_TEXT_MAX}
+          value={form.certificates} onChange={(certificates) => set({ certificates })}
+          hint="Name them, or paste links to them." />
+        <TextField id="apply-heardAbout" label="How did you hear about the platform?" multiline rows={2}
+          maxLength={APPLICATION_TEXT_MAX} value={form.heardAbout} onChange={(heardAbout) => set({ heardAbout })} />
+      </div>
+
+      <Divider />
+
+      <div className="flex flex-col gap-2">
+        <Link href="/terms" target="_blank" rel="noopener noreferrer"
+          className="self-start text-sm font-semibold text-kelele-pink hover:underline">
+          Read the Terms and Conditions
+        </Link>
+        <label className="flex items-start gap-2.5 text-sm text-kelele-dark">
+          <input
+            id="apply-terms"
+            type="checkbox"
+            checked={form.termsAccepted}
+            onChange={(e) => set({ termsAccepted: e.target.checked })}
+            aria-invalid={errors.terms ? true : undefined}
+            aria-describedby={errors.terms ? "apply-terms-error" : undefined}
+            className="mt-0.5 w-4 h-4 shrink-0 accent-kelele-pink"
+          />
+          <span>
+            I confirm everything is correct and truthful, and I accept the Terms and Conditions.
+            <span className="text-kelele-pink"> *</span>
+          </span>
+        </label>
+        <FieldError id="apply-terms-error" message={errors.terms} />
       </div>
     </FormCard>
+  );
+}
+
+function ThumbRow({ label, entries, marks }: { label?: string; entries: ImageEntry[]; marks?: string[] }) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      {label && <div className="text-[13px] font-semibold text-kelele-gray-mid">{label}</div>}
+      <div className="grid grid-cols-3 gap-2">
+        {entries.map((e, i) => (
+          <Thumb key={i} entry={e} mark={marks?.[i]} label={`${label ?? "Image"} ${i + 1}`} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function Thumb({ entry, round, mark, label }: { entry: ImageEntry; round?: boolean; mark?: string; label: string }) {
+  const local = useObjectUrl(entry.file);
+  const src = local ?? entry.uploadedUrl;
+  const [broken, setBroken] = useState<string | null>(null);
+  const shape = round ? "w-12 h-12 rounded-full" : "w-full h-20 rounded-lg";
+  return (
+    <div className={`relative overflow-hidden bg-kelele-gray-light border border-kelele-gray-border ${shape}`}>
+      {src && broken !== src && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={src} alt={label} className="w-full h-full object-cover" onError={() => setBroken(src)} />
+      )}
+      {mark && (
+        <span className="absolute bottom-1 left-1 px-1.5 py-0.5 rounded bg-black/60 text-white text-[10px] font-semibold">
+          {mark}
+        </span>
+      )}
+    </div>
   );
 }
 
@@ -150,7 +249,7 @@ function Row({
           "text-sm text-kelele-dark " + (multiline ? "whitespace-pre-line" : "")
         }
       >
-        {value || "—"}
+        {value || "Not given"}
       </div>
     </div>
   );
@@ -158,35 +257,6 @@ function Row({
 
 function Divider() {
   return <div className="h-px bg-kelele-gray-border my-2" />;
-}
-
-function SamplePreview({
-  sample,
-}: {
-  sample: import("@/lib/apply/schema").WorkSampleEntry;
-}) {
-  const url = sample.file
-    ? URL.createObjectURL(sample.file)
-    : sample.uploadedUrl;
-  return (
-    <div className="rounded-lg overflow-hidden border border-kelele-gray-border bg-white">
-      {url ? (
-        <Image
-          src={url}
-          alt={sample.title}
-          width={200}
-          height={120}
-          unoptimized
-          className="w-full h-20 object-cover"
-        />
-      ) : (
-        <div className="h-20 bg-kelele-gray-light" />
-      )}
-      <div className="p-2 text-[12px] font-medium text-kelele-dark truncate">
-        {sample.title}
-      </div>
-    </div>
-  );
 }
 
 function companyRoleLabel(r: import("@/types/creator").CompanyRole) {

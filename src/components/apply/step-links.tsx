@@ -23,7 +23,7 @@ export function StepLinks({
   return (
     <FormCard
       title="Where can we find your work?"
-      subtitle="Add links to your online portfolios and featured videos. All fields are optional."
+      subtitle="Add links to your online portfolios. Your videos go on the Uploads step. All fields are optional."
     >
       <TextField
         label="Behance"
@@ -60,12 +60,6 @@ export function StepLinks({
         value={form.otherLink}
         onChange={(v) => set({ otherLink: v })}
         placeholder="ArtStation, Vimeo, SoundCloud, etc."
-      />
-      <TextField
-        label="Featured Video"
-        value={form.featuredVideo}
-        onChange={(v) => set({ featuredVideo: v })}
-        placeholder="YouTube or Vimeo URL for your showreel"
       />
 
       <div className="mt-4 flex flex-col gap-2">

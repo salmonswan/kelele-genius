@@ -17,12 +17,22 @@ export interface ExternalLinkEntry {
   url: string;
 }
 
-export interface WorkSampleEntry {
-  title: string;
-  skill: string | null;
-  file: File | null;
+// A picture slot: a newly picked (and already shrunk) file waiting to be
+// uploaded, or the address of one saved earlier.
+export interface ImageEntry {
+  file: Blob | null;
   uploadedUrl: string | null;
   fileName: string | null;
+}
+
+export interface GalleryEntry extends ImageEntry {
+  ai: boolean;
+}
+
+export interface ProjectEntry {
+  title: string;
+  videoUrls: string[];
+  images: ImageEntry[];
 }
 
 export interface ApplyForm {
@@ -62,12 +72,28 @@ export interface ApplyForm {
   linkedin: string;
   website: string;
   otherLink: string;
-  featuredVideo: string;
   externalLinks: ExternalLinkEntry[];
 
   // Step 5
-  samples: WorkSampleEntry[];
+  heroImages: ImageEntry[]; // always HERO_COUNT slots
+  videoUrls: string[];
+  gallery: GalleryEntry[];
+  projects: ProjectEntry[];
+
+  // Step 6. Only reviewers see these.
+  references: string;
+  comments: string;
+  certificates: string;
+  heardAbout: string;
+  termsAccepted: boolean;
 }
+
+// Steps change the form through this. A picture can finish shrinking after
+// the person has changed something else, so changes that build on a list
+// pass a function of the latest form rather than a copy taken earlier.
+export type SetForm = (
+  patch: Partial<ApplyForm> | ((prev: ApplyForm) => Partial<ApplyForm>),
+) => void;
 
 export const TOTAL_STEPS = 7;
 
@@ -83,13 +109,25 @@ export const MAX_INDUSTRIES = 5;
 // Listed tools and tools typed in by hand count together.
 export const MAX_TOOLS = 10;
 
+export const HERO_COUNT = 3;
+export const MAX_VIDEOS = 3;
+export const MAX_GALLERY = 9;
+export const MAX_PROJECTS = 5;
+export const MAX_PROJECT_VIDEOS = 3;
+export const MAX_PROJECT_IMAGES = 6;
+
+// Pictures bigger than this are made smaller in the browser before upload.
+export const IMAGE_MAX_BYTES = 2 * 1024 * 1024;
+
+export const emptyImage = (): ImageEntry => ({ file: null, uploadedUrl: null, fileName: null });
+
 export const STEP_TITLES = [
   "About You",
   "Skills",
   "Specialties",
   "Services",
   "Links",
-  "Samples",
+  "Uploads",
   "Review",
 ] as const;
 
@@ -125,14 +163,18 @@ export const emptyForm: ApplyForm = {
   linkedin: "",
   website: "",
   otherLink: "",
-  featuredVideo: "",
   externalLinks: [],
 
-  samples: [
-    { title: "", skill: null, file: null, uploadedUrl: null, fileName: null },
-    { title: "", skill: null, file: null, uploadedUrl: null, fileName: null },
-    { title: "", skill: null, file: null, uploadedUrl: null, fileName: null },
-  ],
+  heroImages: [emptyImage(), emptyImage(), emptyImage()],
+  videoUrls: [""],
+  gallery: [],
+  projects: [],
+
+  references: "",
+  comments: "",
+  certificates: "",
+  heardAbout: "",
+  termsAccepted: false,
 };
 
 // A required field the person has not filled in yet, with the words to show
@@ -143,10 +185,26 @@ export interface StepProblem {
   message: string;
 }
 
-export function completeSampleCount(v: ApplyForm): number {
-  return v.samples.filter(
-    (s) => s.title.trim().length > 0 && (s.file !== null || s.uploadedUrl),
-  ).length;
+export const hasImage = (e: ImageEntry) => e.file !== null || !!e.uploadedUrl;
+
+export function heroCount(v: ApplyForm): number {
+  return v.heroImages.filter(hasImage).length;
+}
+
+// A full address, so the profile can link to it or play it.
+export function isWebLink(s: string): boolean {
+  return /^https?:\/\/[^\s/]+\.[^\s]+$/i.test(s.trim());
+}
+
+const LINK_MESSAGE = "Paste the full link, starting with https://";
+
+// A project the person added but left completely empty is dropped on save.
+export function projectHasContent(p: ProjectEntry): boolean {
+  return (
+    p.title.trim().length > 0 ||
+    p.videoUrls.some((u) => u.trim().length > 0) ||
+    p.images.some(hasImage)
+  );
 }
 
 // Listed in the order the fields appear on the page.
@@ -226,14 +284,32 @@ export function stepProblems(step: number, v: ApplyForm): StepProblem[] {
       );
       break;
     case 5: {
-      const count = completeSampleCount(v);
+      need("photo", !!(v.photoFile || v.photoUrl), "Add a profile picture.");
+      const heroes = heroCount(v);
       need(
-        "samples",
-        count >= 3,
-        `Add at least 3 samples, each with a title and a cover image. You have ${count} so far.`,
+        "heroImages",
+        heroes === HERO_COUNT,
+        `Add all three hero images. You have ${heroes} so far.`,
       );
+      v.videoUrls.forEach((u, i) => {
+        if (u.trim()) need(`video-${i}`, isWebLink(u), LINK_MESSAGE);
+      });
+      v.projects.forEach((p, i) => {
+        if (!projectHasContent(p)) return;
+        need(`project-${i}-title`, p.title.trim().length > 0, "Give this project a title.");
+        p.videoUrls.forEach((u, j) => {
+          if (u.trim()) need(`project-${i}-video-${j}`, isWebLink(u), LINK_MESSAGE);
+        });
+      });
       break;
     }
+    case 6:
+      need(
+        "terms",
+        v.termsAccepted,
+        "Tick the box to confirm your details and accept the Terms and Conditions.",
+      );
+      break;
   }
   return problems;
 }

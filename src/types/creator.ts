@@ -49,6 +49,20 @@ export interface PortfolioItem {
   coverColors: string[];
 }
 
+// A gallery picture. Whether it was made with AI is kept in the private
+// application record (creator-application.ts), because only reviewers see it.
+export interface GalleryImage {
+  id: string;
+  imageUrl: string;
+}
+
+export interface CreatorProject {
+  id: string;
+  title: string;
+  videoUrls: string[];
+  imageUrls: string[];
+}
+
 export interface Creator {
   id: string;
   userId?: string | null;
@@ -82,7 +96,10 @@ export interface Creator {
   phone: string;
   whatsapp: string;
   status: CreatorStatus;
+  // The first three are the hero images at the top of the profile.
   portfolio: PortfolioItem[];
+  gallery: GalleryImage[];
+  projects: CreatorProject[];
   behance: string;
   instagram: string;
   youtube: string;
@@ -239,6 +256,23 @@ function portfolioItemFromMap(m: unknown): PortfolioItem {
   };
 }
 
+function galleryImageFromMap(m: unknown): GalleryImage {
+  const x = (m && typeof m === "object" ? m : {}) as Record<string, unknown>;
+  return { id: str(x.id), imageUrl: str(x.imageUrl) };
+}
+function strings(v: unknown): string[] {
+  return arr<unknown>(v).filter((s): s is string => typeof s === "string");
+}
+function projectFromMap(m: unknown): CreatorProject {
+  const x = (m && typeof m === "object" ? m : {}) as Record<string, unknown>;
+  return {
+    id: str(x.id),
+    title: str(x.title),
+    videoUrls: strings(x.videoUrls),
+    imageUrls: strings(x.imageUrls),
+  };
+}
+
 const STATUSES: CreatorStatus[] = [
   "verified",
   "verifiedEmerging",
@@ -339,6 +373,10 @@ export function creatorFromFirestore(
     whatsapp: str(data.whatsapp),
     status,
     portfolio: arr<unknown>(data.portfolio).map(portfolioItemFromMap),
+    gallery: arr<unknown>(data.gallery)
+      .map(galleryImageFromMap)
+      .filter((g) => g.imageUrl),
+    projects: arr<unknown>(data.projects).map(projectFromMap),
     behance: str(data.behance),
     instagram: str(data.instagram),
     youtube: str(data.youtube),
@@ -403,6 +441,8 @@ export function creatorToFirestore(c: CreatorDraft) {
     phone: c.phone,
     whatsapp: c.whatsapp,
     portfolio: c.portfolio,
+    gallery: c.gallery,
+    projects: c.projects,
     behance: c.behance,
     instagram: c.instagram,
     youtube: c.youtube,

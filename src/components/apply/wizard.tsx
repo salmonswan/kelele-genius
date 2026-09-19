@@ -10,21 +10,33 @@ import {
   stepProblems,
   addTools,
   emptyForm,
+  hasImage,
+  projectHasContent,
   SAMPLE_GRADIENT_COLORS,
   STEP_TITLES,
   TOTAL_STEPS,
   prefillFromAccount,
   type ApplyForm,
+  type ImageEntry,
+  type SetForm,
 } from "@/lib/apply/schema";
+import { applicationToForm } from "@/lib/apply/converters";
 import { softwareList } from "@/lib/constants";
-import { addCreator, upsertCreator } from "@/lib/firestore/creators";
+import {
+  addCreator,
+  fetchCreatorApplication,
+  upsertCreator,
+  type ApplicationAnswers,
+} from "@/lib/firestore/creators";
 import { uploadImage } from "@/lib/firebase/storage";
 import { auth } from "@/lib/firebase/client";
 import { buildInitials } from "@/types/user";
 import {
   experienceToLevel,
   type CreatorDraft,
+  type CreatorProject,
   type ExternalLink,
+  type GalleryImage,
   type PortfolioItem,
   type SkillEntry,
 } from "@/types/creator";
@@ -34,7 +46,7 @@ import { StepSkills } from "./step-skills";
 import { StepSpecialties } from "./step-specialties";
 import { StepServices } from "./step-services";
 import { StepLinks } from "./step-links";
-import { StepSamples } from "./step-samples";
+import { StepUploads } from "./step-uploads";
 import { StepReview } from "./step-review";
 import { InviteCodeStep } from "./invite-code-step";
 import { JoinAsCreator } from "./join-as-creator";
@@ -159,9 +171,36 @@ export function ApplyWizard({
     };
   }, [skipGrantCheck, joining, authLoading, isSignedIn, grantState, uid]);
 
-  function set(patch: Partial<ApplyForm>) {
-    setForm((prev) => ({ ...prev, ...patch }));
-  }
+  // Editing loads the private answers (references, certificates, which
+  // gallery pictures were made with AI) separately from the profile. Saving
+  // rewrites them, so saving before they have loaded would wipe them.
+  const [answersLoad, setAnswersLoad] = useState<"loading" | "ready" | "failed">(
+    editCreatorId ? "loading" : "ready",
+  );
+  useEffect(() => {
+    if (!editCreatorId || answersLoad !== "loading") return;
+    let cancelled = false;
+    fetchCreatorApplication(editCreatorId)
+      .then((a) => {
+        console.info("[apply] private answers", a ? "loaded" : "not found", editCreatorId);
+        if (cancelled) return;
+        if (a) setForm((prev) => applicationToForm(prev, a));
+        setAnswersLoad("ready");
+      })
+      .catch((err) => {
+        console.error("[apply] could not load the private answers", err);
+        if (cancelled) return;
+        setAnswersLoad("failed");
+        toast.error("Could not load your application answers. Check your connection and try again.");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [editCreatorId, answersLoad]);
+
+  const set: SetForm = (patch) => {
+    setForm((prev) => ({ ...prev, ...(typeof patch === "function" ? patch(prev) : patch) }));
+  };
 
   // Messages appear only after the person presses Continue on a step with a
   // required field still empty, then clear one by one as each is filled in.
@@ -170,7 +209,9 @@ export function ApplyWizard({
   const errors = Object.fromEntries(problems.map((p) => [p.field, p.message]));
   const isLast = step === TOTAL_STEPS - 1;
 
-  function handleContinue() {
+  // Shows the step's problems and moves to the first one. Returns false if
+  // there were any.
+  function checkStep(): boolean {
     const found = stepProblems(step, form);
     if (found.length > 0) {
       setCheckedStep(step);
@@ -181,9 +222,14 @@ export function ApplyWizard({
         el?.scrollIntoView({ behavior: "smooth", block: "center" });
         el?.focus({ preventScroll: true });
       });
-      return;
+      return false;
     }
     setCheckedStep(null);
+    return true;
+  }
+
+  function handleContinue() {
+    if (!checkStep()) return;
     // Tools typed into the other-tools box but not added with the Add
     // button would otherwise be dropped without a word.
     if (form.customSoftware.trim()) {
@@ -196,6 +242,8 @@ export function ApplyWizard({
   }
 
   async function handleSubmit() {
+    if (answersLoad !== "ready") return;
+    if (!checkStep()) return;
     setSubmitting(true);
     try {
       // The storage path is keyed by the uploader's own auth uid (the rule
@@ -212,27 +260,49 @@ export function ApplyWizard({
         ? await uploadImage(form.photoFile, uid)
         : (form.photoUrl ?? "");
 
-      const completeSamples = form.samples.filter(
-        (s) => s.title.trim().length > 0 && (s.file || s.uploadedUrl),
-      );
+      // Each picked picture is uploaded, and each saved one keeps its address.
+      const upload = async (e: ImageEntry) =>
+        e.file ? await uploadImage(e.file, uid) : (e.uploadedUrl ?? "");
 
-      const portfolio: PortfolioItem[] = [];
-      for (let i = 0; i < completeSamples.length; i++) {
-        const s = completeSamples[i];
-        let url = s.uploadedUrl ?? "";
-        if (s.file) {
-          url = await uploadImage(s.file, uid);
-        }
-        portfolio.push({
-          id: `sample_${i}`,
-          title: s.title.trim(),
-          skill: s.skill ?? form.mainDiscipline ?? "",
-          url: "",
-          coverImageUrl: url,
-          videoUrl: null,
-          coverColors: SAMPLE_GRADIENT_COLORS[i % SAMPLE_GRADIENT_COLORS.length],
+      const heroUrls: string[] = [];
+      for (const h of form.heroImages.filter(hasImage)) heroUrls.push(await upload(h));
+      const portfolio: PortfolioItem[] = heroUrls.map((url, i) => ({
+        id: `hero_${i}`,
+        title: "",
+        skill: form.mainDiscipline ?? "",
+        url: "",
+        coverImageUrl: url,
+        videoUrl: null,
+        coverColors: SAMPLE_GRADIENT_COLORS[i % SAMPLE_GRADIENT_COLORS.length],
+      }));
+
+      const gallery: GalleryImage[] = [];
+      const aiImageUrls: string[] = [];
+      for (const g of form.gallery.filter(hasImage)) {
+        const imageUrl = await upload(g);
+        gallery.push({ id: `gallery_${gallery.length}`, imageUrl });
+        if (g.ai) aiImageUrls.push(imageUrl);
+      }
+
+      const projects: CreatorProject[] = [];
+      for (const p of form.projects.filter(projectHasContent)) {
+        const imageUrls: string[] = [];
+        for (const img of p.images.filter(hasImage)) imageUrls.push(await upload(img));
+        projects.push({
+          id: `project_${projects.length}`,
+          title: p.title.trim(),
+          videoUrls: p.videoUrls.map((u) => u.trim()).filter(Boolean),
+          imageUrls,
         });
       }
+
+      const answers: ApplicationAnswers = {
+        references: form.references.trim(),
+        comments: form.comments.trim(),
+        certificates: form.certificates.trim(),
+        heardAbout: form.heardAbout.trim(),
+        aiImageUrls,
+      };
 
       const mainSkill: SkillEntry = {
         discipline: form.mainDiscipline ?? "",
@@ -268,9 +338,7 @@ export function ApplyWizard({
         software: form.software,
         services: form.services.trim(),
         externalLinks,
-        featuredVideoUrls: form.featuredVideo.trim()
-          ? [form.featuredVideo.trim()]
-          : [],
+        featuredVideoUrls: form.videoUrls.map((u) => u.trim()).filter(Boolean),
         clients,
         primarySkill: mainSkill.discipline,
         skills: [
@@ -285,6 +353,8 @@ export function ApplyWizard({
         phone: form.phone.trim(),
         whatsapp: form.whatsapp.trim(),
         portfolio,
+        gallery,
+        projects,
         behance: form.behance.trim(),
         instagram: form.instagram.trim(),
         youtube: form.youtube.trim(),
@@ -298,9 +368,9 @@ export function ApplyWizard({
       };
 
       if (editMode && editCreatorId) {
-        await upsertCreator(editCreatorId, creatorData);
+        await upsertCreator(editCreatorId, creatorData, answers);
       } else {
-        await addCreator(uid, creatorData);
+        await addCreator(uid, creatorData, answers);
         await switchToCreativeRole();
       }
       setSubmitted(true);
@@ -408,8 +478,8 @@ export function ApplyWizard({
           {step === 2 && <StepSpecialties form={form} set={set} errors={errors} />}
           {step === 3 && <StepServices form={form} set={set} errors={errors} />}
           {step === 4 && <StepLinks form={form} set={set} />}
-          {step === 5 && <StepSamples form={form} set={set} errors={errors} />}
-          {step === 6 && <StepReview form={form} />}
+          {step === 5 && <StepUploads form={form} set={set} errors={errors} />}
+          {step === 6 && <StepReview form={form} set={set} errors={errors} />}
         </div>
       </main>
 
@@ -426,7 +496,13 @@ export function ApplyWizard({
             </button>
           )}
           <div className="flex-1" />
-          {problems.length > 0 ? (
+          {isLast && answersLoad !== "ready" ? (
+            <span role="status" className="text-[13px] font-medium text-kelele-pink">
+              {answersLoad === "loading"
+                ? "Loading your answers..."
+                : "Your answers could not load, so saving is off. Close and open the editor again."}
+            </span>
+          ) : problems.length > 0 ? (
             <span role="status" className="text-[13px] font-medium text-kelele-pink">
               {problems.length === 1
                 ? "1 thing to fix above"
@@ -441,7 +517,7 @@ export function ApplyWizard({
             <button
               type="button"
               onClick={handleSubmit}
-              disabled={submitting}
+              disabled={submitting || answersLoad !== "ready"}
               className="px-6 py-2.5 rounded-[10px] bg-kelele-green text-white text-sm font-semibold hover:opacity-90 disabled:opacity-60 flex items-center gap-2"
             >
               {submitting && <Loader2 size={16} className="animate-spin" />}

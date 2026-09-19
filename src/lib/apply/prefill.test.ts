@@ -25,6 +25,6 @@ describe("prefillFromAccount", () => {
   it("leaves the rest of the form alone", () => {
     const out = prefillFromAccount({ ...emptyForm, bio: "b" }, account);
     expect(out.bio).toBe("b");
-    expect(out.samples).toBe(emptyForm.samples);
+    expect(out.heroImages).toBe(emptyForm.heroImages);
   });
 });

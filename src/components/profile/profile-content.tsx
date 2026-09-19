@@ -9,6 +9,8 @@ import { LinkUpCard } from "./link-up-card";
 import { ClientsCard } from "./clients-card";
 import { InfoColumn } from "./info-column";
 import { PortfolioGallery } from "./portfolio-gallery";
+import { ProfileVideos } from "./profile-videos";
+import { ProfileProjects } from "./profile-projects";
 
 interface ProfileContentProps {
   creator: PublicCreator;
@@ -27,8 +29,8 @@ export function ProfileContent({ creator }: ProfileContentProps) {
       <div className="px-6 pt-4 pb-6">
         {pending && (
           <div className="mb-4 px-4 py-3 rounded-[10px] bg-kelele-orange-glow border border-kelele-orange/30 text-[13px] text-kelele-orange">
-            This profile is {statusLabel(creator.status).toLowerCase()} —
-            only you and reviewers can see it until it&apos;s published.
+            This profile is {statusLabel(creator.status).toLowerCase()}. Only
+            you and reviewers can see it until it&apos;s published.
           </div>
         )}
 
@@ -92,8 +94,10 @@ export function ProfileContent({ creator }: ProfileContentProps) {
           <InfoColumn creator={creator} />
         </div>
 
-        <div className="mt-6">
+        <div className="mt-6 flex flex-col gap-6">
           <PortfolioGallery creator={creator} />
+          <ProfileVideos urls={creator.featuredVideoUrls} />
+          <ProfileProjects projects={creator.projects} />
         </div>
       </div>
     </div>

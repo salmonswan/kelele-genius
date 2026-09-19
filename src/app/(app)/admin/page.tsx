@@ -23,6 +23,7 @@ import { useAuthStore, useCurrentUser } from "@/stores/auth";
 import { useAllCreators } from "@/hooks/use-creators";
 import { StatusBadge } from "@/components/status-badge";
 import { InvitesPanel } from "@/components/admin/invites-panel";
+import { ApplicationDetails } from "@/components/admin/application-details";
 import { updateCreator, togglePublic } from "@/lib/firestore/creators";
 import {
   EMPTY_REVIEW,
@@ -507,26 +508,7 @@ function ReviewPanel({
             )}
           </p>
 
-          {creator.portfolio.length > 0 && (
-            <div className="mt-5">
-              <div className="text-[11px] font-semibold uppercase tracking-widest text-kelele-gray-mid">
-                Portfolio ({creator.portfolio.length})
-              </div>
-              <div className="mt-2 flex flex-wrap gap-2">
-                {creator.portfolio.map((p) => (
-                  <span
-                    key={p.id}
-                    className="px-2.5 py-1 rounded-md bg-white border border-kelele-gray-border text-[12px] text-kelele-dark"
-                  >
-                    {p.title || "Untitled"}
-                    {p.skill && (
-                      <span className="text-kelele-gray-mid"> · {p.skill}</span>
-                    )}
-                  </span>
-                ))}
-              </div>
-            </div>
-          )}
+          <ApplicationDetails creator={creator} />
 
           {(creator.website ||
             creator.behance ||

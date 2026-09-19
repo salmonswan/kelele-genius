@@ -89,3 +89,14 @@ production, deploy the app before these rules: rules first would refuse
 uninvited applications with a raw Firestore error, because the code screen
 would not exist yet. `scripts/check-invite-rules.mjs` checks the rules against
 staging and refuses any other project.
+
+Answers only reviewers see live at `creators/{id}/application/current`:
+references, comments, certificates, how the applicant heard about the
+platform, which gallery pictures were made with AI, and when the terms were
+accepted (`termsAcceptedAt`, stamped by the server). Owner and admins read
+it. It is written in the same batch as the creator document, so the rule
+checks ownership with `getAfter`. Do not move these fields onto the creator
+document, for the same reason as reviewer notes. `scripts/check-application-rules.mjs`
+checks this rule against staging. On production, deploy these rules BEFORE the
+app: the app writes this document on every submit, and without the rule every
+application would fail to save.

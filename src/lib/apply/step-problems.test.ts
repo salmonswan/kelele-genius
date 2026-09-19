@@ -1,14 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { canProceed, emptyForm, stepProblems, type ApplyForm } from "./schema";
 
-const sample = (title: string, withImage: boolean) => ({
-  title,
-  skill: null,
-  file: null,
-  uploadedUrl: withImage ? "https://example.com/a.jpg" : null,
-  fileName: null,
-});
-
 const fields = (step: number, form: ApplyForm) =>
   stepProblems(step, form).map((p) => p.field);
 
@@ -132,26 +124,52 @@ describe("stepProblems", () => {
     ]);
   });
 
-  it("says how many complete samples there are so far", () => {
-    const form = {
-      ...emptyForm,
-      samples: [sample("One", true), sample("Two", false), sample("", true)],
-    };
-    const [p] = stepProblems(5, form);
-    expect(p.field).toBe("samples");
-    expect(p.message).toContain("You have 1 so far");
+  const img = (url: string | null) => ({ file: null, uploadedUrl: url, fileName: null });
+  const uploads = {
+    ...emptyForm,
+    photoUrl: "https://example.com/me.jpg",
+    heroImages: [img("https://example.com/1.jpg"), img("https://example.com/2.jpg"), img("https://example.com/3.jpg")],
+  };
+
+  it("passes the Uploads step with a picture and three hero images", () => {
+    expect(stepProblems(5, uploads)).toEqual([]);
   });
 
-  it("passes the Samples step with 3 complete samples", () => {
-    const form = {
-      ...emptyForm,
-      samples: [sample("One", true), sample("Two", true), sample("Three", true)],
-    };
-    expect(stepProblems(5, form)).toEqual([]);
+  it("asks for the profile picture and all three hero images, in page order", () => {
+    const form = { ...uploads, photoUrl: null, heroImages: [img("https://example.com/1.jpg"), img(null), img(null)] };
+    expect(stepProblems(5, form)).toEqual([
+      { field: "photo", message: "Add a profile picture." },
+      { field: "heroImages", message: "Add all three hero images. You have 1 so far." },
+    ]);
+  });
+
+  it("refuses a video link that is not a full address, and allows an empty box", () => {
+    const form = { ...uploads, videoUrls: ["youtube.com/watch?v=x", "", "https://youtu.be/abc"] };
+    expect(stepProblems(5, form)).toEqual([
+      { field: "video-0", message: "Paste the full link, starting with https://" },
+    ]);
+  });
+
+  it("asks a project with content for a title, and ignores an untouched project", () => {
+    const touched = { title: "", videoUrls: ["https://vimeo.com/1"], images: [] };
+    const untouched = { title: "", videoUrls: [""], images: [] };
+    expect(fields(5, { ...uploads, projects: [untouched, touched] })).toEqual(["project-1-title"]);
+  });
+
+  it("checks project video links", () => {
+    const p = { title: "Campaign", videoUrls: ["not a link"], images: [] };
+    expect(fields(5, { ...uploads, projects: [p] })).toEqual(["project-0-video-0"]);
+  });
+
+  it("needs the terms box ticked on the Review step", () => {
+    expect(stepProblems(6, emptyForm)).toEqual([
+      { field: "terms", message: "Tick the box to confirm your details and accept the Terms and Conditions." },
+    ]);
+    expect(stepProblems(6, { ...emptyForm, termsAccepted: true })).toEqual([]);
   });
 
   it("has no problems on steps without required fields", () => {
-    for (const step of [2, 3, 4, 6]) expect(stepProblems(step, emptyForm)).toEqual([]);
+    for (const step of [2, 3, 4]) expect(stepProblems(step, emptyForm)).toEqual([]);
   });
 
   it("agrees with canProceed on every step", () => {

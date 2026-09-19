@@ -105,6 +105,38 @@ service cloud.firestore {
               && get(/databases/$(database)/documents/creators/$(id)).data.userId == request.auth.uid);
         allow write: if isAdmin();
       }
+
+      // Answers only reviewers see (references, certificates, how they heard
+      // about the platform, which gallery pictures were made with AI) and the
+      // time the terms were accepted. Kept off the creator document for the
+      // same reason as reviewer notes above. The owner writes it together
+      // with the creator document in one batch, so the owner check reads the
+      // creator as it will be after the batch (getAfter): on a first
+      // application the creator does not exist yet when the rule runs.
+      match /application/{doc} {
+        allow read: if isAdmin()
+          || (isSignedIn()
+              && get(/databases/$(database)/documents/creators/$(id)).data.userId is string
+              && get(/databases/$(database)/documents/creators/$(id)).data.userId == request.auth.uid);
+        allow create, update: if doc == 'current'
+          && request.resource.data.keys().hasOnly(['references', 'comments',
+              'certificates', 'heardAbout', 'aiImageUrls', 'termsAcceptedAt', 'updatedAt'])
+          && request.resource.data.references is string
+          && request.resource.data.references.size() <= 1000
+          && request.resource.data.comments is string
+          && request.resource.data.comments.size() <= 1000
+          && request.resource.data.certificates is string
+          && request.resource.data.certificates.size() <= 1000
+          && request.resource.data.heardAbout is string
+          && request.resource.data.heardAbout.size() <= 1000
+          && request.resource.data.aiImageUrls is list
+          && request.resource.data.aiImageUrls.size() <= 9
+          && request.resource.data.termsAcceptedAt == request.time
+          && (isAdmin()
+              || (isSignedIn()
+                  && getAfter(/databases/$(database)/documents/creators/$(id)).data.userId == request.auth.uid));
+        allow delete: if isAdmin();
+      }
     }
 
     // ── invites/{codeHash} ─────────────────────────────────────

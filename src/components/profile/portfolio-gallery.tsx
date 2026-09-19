@@ -11,8 +11,20 @@ interface Props {
 }
 
 export function PortfolioGallery({ creator }: Props) {
-  if (creator.portfolio.length === 0 && creator.featuredVideoUrls.length === 0)
-    return null;
+  // The hero images come first, then the rest of the gallery.
+  const items: PortfolioItem[] = [
+    ...creator.portfolio,
+    ...creator.gallery.map((g) => ({
+      id: g.id,
+      title: "",
+      skill: "",
+      url: "",
+      coverImageUrl: g.imageUrl,
+      videoUrl: null,
+      coverColors: [],
+    })),
+  ];
+  if (items.length === 0) return null;
 
   return (
     <div>
@@ -21,14 +33,14 @@ export function PortfolioGallery({ creator }: Props) {
           Gallery
         </h2>
         <span className="text-[13px] text-kelele-gray-mid">
-          {creator.portfolio.length} item
-          {creator.portfolio.length !== 1 ? "s" : ""}
+          {items.length} item
+          {items.length !== 1 ? "s" : ""}
         </span>
       </div>
       <div className="mt-3 rounded-xl bg-kelele-gray-light p-1.5">
         <div className="grid gap-1.5 grid-cols-3">
-          {creator.portfolio.map((item, i) => (
-            <Tile key={item.id} item={item} fallbackIdx={i} />
+          {items.map((item, i) => (
+            <Tile key={`${item.id}-${i}`} item={item} fallbackIdx={i} alt={item.title || `${creator.name}, work ${i + 1}`} />
           ))}
         </div>
       </div>
@@ -39,9 +51,11 @@ export function PortfolioGallery({ creator }: Props) {
 function Tile({
   item,
   fallbackIdx,
+  alt,
 }: {
   item: PortfolioItem;
   fallbackIdx: number;
+  alt: string;
 }) {
   const gradient =
     item.coverColors.length > 0
@@ -59,7 +73,7 @@ function Tile({
       {resolved && (
         <Image
           src={resolved}
-          alt={item.title}
+          alt={alt}
           fill
           sizes="(max-width:640px) 50vw, 250px"
           className="object-cover"
