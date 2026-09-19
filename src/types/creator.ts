@@ -24,7 +24,8 @@ export type Specialty =
   | "architecture"
   | "documentary"
   | "educational"
-  | "mediaForKids";
+  | "mediaForKids"
+  | "ngoCommunication";
 
 export interface SkillEntry {
   discipline: string;
@@ -266,6 +267,7 @@ const SPECIALTIES: Specialty[] = [
   "documentary",
   "educational",
   "mediaForKids",
+  "ngoCommunication",
 ];
 
 export function creatorFromFirestore(

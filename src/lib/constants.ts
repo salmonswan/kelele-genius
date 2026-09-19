@@ -104,6 +104,7 @@ export const specialtyLabels: Record<Specialty, string> = {
   documentary: "Documentary",
   educational: "Educational",
   mediaForKids: "Media for Kids",
+  ngoCommunication: "NGO Communication",
 };
 
 export const DEFAULT_COVER_GRADIENTS: string[][] = [
