@@ -198,6 +198,12 @@ export function ApplyWizard({
     };
   }, [editCreatorId, answersLoad]);
 
+  // Each step starts at its top. Without this a long step (Uploads) opens
+  // the next one scrolled halfway down, past its title.
+  useEffect(() => {
+    window.scrollTo({ top: 0 });
+  }, [step]);
+
   const set: SetForm = (patch) => {
     setForm((prev) => ({ ...prev, ...(typeof patch === "function" ? patch(prev) : patch) }));
   };

@@ -81,7 +81,7 @@ export function StepSpecialties({
     >
       <div className="flex flex-col gap-2">
         <div className="flex items-center gap-2">
-          <FieldLabel>Specialties</FieldLabel>
+          <FieldLabel>Industries</FieldLabel>
           <span className="text-xs text-kelele-gray-mid">
             {form.specialties.length}/{MAX_INDUSTRIES}
           </span>

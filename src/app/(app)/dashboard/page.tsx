@@ -209,7 +209,7 @@ function CreativeDashboardBody({ uid }: { uid: string }) {
               </p>
               {review.reviewedBy && (
                 <p className="mt-1.5 text-[12px] text-kelele-pink-dark/70">
-                  — {review.reviewedBy}
+                  From {review.reviewedBy}
                   {review.reviewedAt && ` · ${review.reviewedAt}`}
                 </p>
               )}

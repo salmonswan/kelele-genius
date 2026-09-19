@@ -9,8 +9,9 @@ import { toast } from "sonner";
 import { createFinderAccount } from "@/lib/auth/create-account";
 import { formatInviteCode, normaliseInviteCode, INVITE_CODE_LENGTH } from "@/lib/invites/code";
 import { REFUSAL_MESSAGES } from "@/lib/invites/decide";
-import { FieldLabel } from "@/components/ui/field-label";
+import { FieldLabel, inputClass as fieldClass } from "./form-primitives";
 import { InviteOnlyNote } from "./invite-only-note";
+import { EMAIL_MESSAGE, isEmail } from "@/lib/apply/schema";
 
 interface Props {
   initialCode: string;
@@ -33,8 +34,8 @@ interface Props {
 // rather than blaming the code itself.
 const CODE_IS_DEAD: ReadonlySet<string> = new Set(["used", "cancelled", "expired"]);
 
-const inputClass =
-  "mt-1.5 w-full rounded-[10px] border border-kelele-gray-border px-3.5 py-3 text-sm placeholder:text-kelele-gray-mid focus:outline-none focus:border-kelele-pink";
+// The same label and box style as the application steps that follow.
+const inputClass = fieldClass() + " w-full";
 
 // One screen for a signed-out invited creator: the code and a new account
 // together, instead of an account first and the code afterward. See
@@ -80,6 +81,10 @@ export function JoinAsCreator({
     }
     if (!trimmedEmail) {
       setError("Enter your email address.");
+      return;
+    }
+    if (!isEmail(trimmedEmail)) {
+      setError(EMAIL_MESSAGE);
       return;
     }
     if (password.length < 6) {
@@ -196,6 +201,7 @@ export function JoinAsCreator({
 
       <main className="flex-1 flex items-center justify-center px-6">
         <form
+          noValidate
           onSubmit={handleSubmit}
           className="w-full max-w-[480px] bg-white rounded-3xl p-8 flex flex-col items-center text-center"
         >
@@ -210,7 +216,7 @@ export function JoinAsCreator({
           </p>
 
           <div className="mt-6 w-full text-left flex flex-col gap-4">
-            <div>
+            <div className="flex flex-col gap-1.5">
               <FieldLabel htmlFor="join-code">Invite code</FieldLabel>
               <input
                 id="join-code"
@@ -227,7 +233,7 @@ export function JoinAsCreator({
               />
             </div>
 
-            <div>
+            <div className="flex flex-col gap-1.5">
               <FieldLabel htmlFor="join-name">Full name</FieldLabel>
               <input
                 id="join-name"
@@ -239,7 +245,7 @@ export function JoinAsCreator({
               />
             </div>
 
-            <div>
+            <div className="flex flex-col gap-1.5">
               <FieldLabel htmlFor="join-email">Email</FieldLabel>
               <input
                 id="join-email"
@@ -252,7 +258,7 @@ export function JoinAsCreator({
               />
             </div>
 
-            <div>
+            <div className="flex flex-col gap-1.5">
               <FieldLabel htmlFor="join-password">Password</FieldLabel>
               <div className="relative">
                 <input

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canProceed, emptyForm, stepProblems, type ApplyForm } from "./schema";
+import { canProceed, EMAIL_MESSAGE, emptyForm, isEmail, stepProblems, type ApplyForm } from "./schema";
 
 const fields = (step: number, form: ApplyForm) =>
   stepProblems(step, form).map((p) => p.field);
@@ -16,6 +16,19 @@ describe("stepProblems", () => {
   it("accepts a district from the list", () => {
     const form = { ...emptyForm, name: "A", email: "a@b.co", phone: "1", location: "Gulu", bio: "x" };
     expect(fields(0, form)).toEqual([]);
+  });
+
+  it("refuses an email address that is not one", () => {
+    for (const email of ["amina", "amina@", "amina@gmail", "0772 123456", "a b@c.co"]) {
+      const form = { ...emptyForm, name: "A", email, phone: "1", location: "Gulu", bio: "x" };
+      expect(stepProblems(0, form), email).toEqual([{ field: "email", message: EMAIL_MESSAGE }]);
+    }
+  });
+
+  it("accepts ordinary email addresses, spaces around them included", () => {
+    for (const email of ["a@b.co", "amina.nakato+kelele@gmail.com", " amina@studio.co.ug "]) {
+      expect(isEmail(email), email).toBe(true);
+    }
   });
 
   it("asks an older profile to pick a district from the list", () => {

@@ -124,7 +124,7 @@ export const emptyImage = (): ImageEntry => ({ file: null, uploadedUrl: null, fi
 export const STEP_TITLES = [
   "About You",
   "Skills",
-  "Specialties",
+  "Industries",
   "Services",
   "Links",
   "Uploads",
@@ -198,6 +198,14 @@ export function isWebLink(s: string): boolean {
 
 const LINK_MESSAGE = "Paste the full link, starting with https://";
 
+// Something, an @, something, a dot, something. Enough to catch a typo or
+// a phone number typed into the email box; the real check is the account.
+export function isEmail(s: string): boolean {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s.trim());
+}
+
+export const EMAIL_MESSAGE = "Check your email address. It should look like name@example.com.";
+
 // A project the person added but left completely empty is dropped on save.
 export function projectHasContent(p: ProjectEntry): boolean {
   return (
@@ -234,7 +242,11 @@ export function stepProblems(step: number, v: ApplyForm): StepProblem[] {
       } else {
         need("location", isUgandaDistrict(v.location), "Choose your district from the list.");
       }
-      need("email", v.email.trim().length > 0, "Enter your email address.");
+      if (v.email.trim().length === 0) {
+        need("email", false, "Enter your email address.");
+      } else {
+        need("email", isEmail(v.email), EMAIL_MESSAGE);
+      }
       need("phone", v.phone.trim().length > 0, "Enter your phone number.");
       break;
     case 1:

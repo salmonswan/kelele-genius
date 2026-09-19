@@ -10,9 +10,9 @@ export async function generateMetadata(props: {
 }): Promise<Metadata> {
   const { id } = await props.params;
   const creator = await fetchPublicCreatorServer(id);
-  if (!creator) return { title: "Profile not found — Kelele" };
+  if (!creator) return { title: "Profile not found · Kelele" };
 
-  const title = `${creator.name} — ${creator.mainSkill.discipline} · Kelele`;
+  const title = `${creator.name} · ${creator.mainSkill.discipline} · Kelele`;
   const description =
     creator.bio.slice(0, 160) ||
     `${creator.mainSkill.discipline} based in ${creator.location}, vetted by Kelele Collective.`;

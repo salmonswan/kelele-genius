@@ -6,7 +6,7 @@ import { KeyRound, Loader2, X } from "lucide-react";
 import { auth } from "@/lib/firebase/client";
 import { formatInviteCode, normaliseInviteCode, INVITE_CODE_LENGTH } from "@/lib/invites/code";
 import { REFUSAL_MESSAGES } from "@/lib/invites/decide";
-import { FieldLabel } from "@/components/ui/field-label";
+import { FieldLabel, inputClass } from "./form-primitives";
 import { InviteOnlyNote } from "./invite-only-note";
 
 interface Props {
@@ -93,7 +93,7 @@ export function InviteCodeStep({ initialCode, contactEmail, onGranted, onClose }
             You will find it in your invitation email.
           </p>
 
-          <div className="mt-6 w-full text-left">
+          <div className="mt-6 w-full text-left flex flex-col gap-1.5">
             <FieldLabel htmlFor="invite-code">Invite code</FieldLabel>
             <input
               id="invite-code"
@@ -106,7 +106,7 @@ export function InviteCodeStep({ initialCode, contactEmail, onGranted, onClose }
                 if (n.length === INVITE_CODE_LENGTH) setCode(formatInviteCode(n));
               }}
               placeholder="KMX7-H4QP"
-              className="mt-1.5 w-full rounded-[10px] border border-kelele-gray-border px-3 py-3 text-center font-mono text-lg tracking-widest uppercase"
+              className={inputClass() + " w-full text-center font-mono text-lg tracking-widest uppercase"}
             />
           </div>
 

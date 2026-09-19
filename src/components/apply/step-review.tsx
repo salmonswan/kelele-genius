@@ -80,11 +80,12 @@ export function StepReview({
         />
       )}
 
-      <Divider />
+      {/* No divider for an empty section, or two lines sit around nothing. */}
+      {(form.specialties.length > 0 || form.software.length > 0) && <Divider />}
 
       {form.specialties.length > 0 && (
         <Row
-          label="Specialties"
+          label="Industries"
           value={form.specialties.map((s) => specialtyLabels[s]).join(", ")}
         />
       )}

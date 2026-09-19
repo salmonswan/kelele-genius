@@ -52,10 +52,10 @@ const FILTERS: [Filter, string][] = [
 ];
 
 const VETTING_STAGES = [
-  "Authenticity & Legitimacy — Real person, real work, no AI-generated content",
-  "Portfolio Quality & Skill Accuracy — Work matches claimed skill level",
-  "Recency — Work produced within the last 2 years",
-  "Network Connection — Known in the community (bonus signal)",
+  "Authenticity & Legitimacy: Real person, real work, no AI-generated content",
+  "Portfolio Quality & Skill Accuracy: Work matches claimed skill level",
+  "Recency: Work produced within the last 2 years",
+  "Network Connection: Known in the community (bonus signal)",
 ];
 
 interface NotYetFeedback {
@@ -84,11 +84,11 @@ function notYetTemplate(
   const feedback = notes.trim() ? notes.trim() : "[Add specific feedback here]";
   const body =
     `Hi ${name},\n\n` +
-    `Thanks for applying to be listed on Kelele Collective — we're glad you want to be part of this.\n\n` +
+    `Thanks for applying to be listed on Kelele Collective. We're glad you want to be part of this.\n\n` +
     `After reviewing your profile, we're not able to verify you just yet. Here's why:\n\n` +
     `${feedback}\n\n` +
-    `This isn't a "no" — it's a "not yet." You're welcome to reapply in 3-6 months with updated work. In the meantime, keep creating.\n\n` +
-    `If you'd like feedback or mentorship, join us at our next Multimedia Meetup — details at kelelecollective.org.\n\n` +
+    `This isn't a "no", it's a "not yet." You're welcome to reapply in 3-6 months with updated work. In the meantime, keep creating.\n\n` +
+    `If you'd like feedback or mentorship, join us at our next Multimedia Meetup. Details at kelelecollective.org.\n\n` +
     `Best,\nTobi / Kelele Collective`;
   return withSubject
     ? `Subject: Your Kelele Collective Application\n\n${body}`
@@ -329,7 +329,7 @@ function RowHeader({
           {creator.name}
         </div>
         <div className="text-[13px] text-kelele-gray-mid truncate">
-          {creator.mainSkill.discipline} · {creator.location || "—"}
+          {creator.mainSkill.discipline} · {creator.location || "No district"}
         </div>
       </div>
       <StatusBadge status={creator.status} />
@@ -706,7 +706,7 @@ function NotYetTemplate({
       await navigator.clipboard.writeText(full);
       toast.success("Template copied to clipboard");
     } catch {
-      toast.error("Could not copy — select the text and copy manually");
+      toast.error("Could not copy. Select the text and copy it by hand.");
     }
   }
 

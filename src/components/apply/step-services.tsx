@@ -57,6 +57,8 @@ export function StepServices({
         {form.clients.map((c, i) => (
           <div key={i} className="flex items-center gap-2">
             <input
+              id={`apply-client-${i}`}
+              aria-label={`Client ${i + 1}`}
               value={c}
               onChange={(e) => updateClient(i, e.target.value)}
               placeholder="e.g. MTN Uganda"
@@ -66,7 +68,7 @@ export function StepServices({
               type="button"
               onClick={() => removeClient(i)}
               className="text-kelele-gray-mid hover:text-kelele-dark"
-              aria-label="Remove client"
+              aria-label={`Remove client ${i + 1}`}
             >
               <X size={18} />
             </button>
