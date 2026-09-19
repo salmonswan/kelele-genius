@@ -24,7 +24,7 @@ export function StepAbout({
   return (
     <FormCard
       title="Tell us about yourself"
-      subtitle="This information helps clients understand who you are. Be authentic — your personality matters."
+      subtitle="This information helps clients understand who you are. Be authentic. Your personality matters."
     >
       <TextField
         id="apply-name"
@@ -40,36 +40,10 @@ export function StepAbout({
         label="Also known as"
         value={form.artistName}
         onChange={(v) => set({ artistName: v })}
-        placeholder="Your nickname or artist name, e.g. DJ Esco"
+        placeholder="Your nickname, e.g. DJ Esco"
       />
       <TextField
-        id="apply-email"
-        error={errors.email}
-        label="Email Address"
-        required
-        type="email"
-        value={form.email}
-        onChange={(v) => set({ email: v })}
-        placeholder="you@example.com"
-      />
-      <TextField
-        id="apply-phone"
-        error={errors.phone}
-        label="Phone Number"
-        required
-        type="tel"
-        value={form.phone}
-        onChange={(v) => set({ phone: v })}
-        placeholder="+256 700 123 456"
-      />
-      <TextField
-        label="WhatsApp (if different)"
-        type="tel"
-        value={form.whatsapp}
-        onChange={(v) => set({ whatsapp: v })}
-        placeholder="+256 700 123 456"
-      />
-      <TextField
+        id="apply-company"
         label="Company Name"
         value={form.company}
         onChange={(v) => set({ company: v })}
@@ -93,6 +67,18 @@ export function StepAbout({
         </div>
       )}
 
+      <TextField
+        id="apply-bio"
+        error={errors.bio}
+        label={`Your Creator Statement (${BIO_MAX_LENGTH} Characters max)`}
+        required
+        multiline
+        rows={3}
+        maxLength={BIO_MAX_LENGTH}
+        value={form.bio}
+        onChange={(v) => set({ bio: v })}
+        hint="One punchy sentence about you as a Creator, starting with your Name, like: “James is a multitalented artist and designer…”"
+      />
       <SelectField
         id="apply-location"
         error={errors.location}
@@ -104,16 +90,32 @@ export function StepAbout({
         options={UGANDA_DISTRICTS}
       />
       <TextField
-        id="apply-bio"
-        error={errors.bio}
-        label="Your Creator Statement"
+        id="apply-email"
+        error={errors.email}
+        label="Email Address"
         required
-        multiline
-        rows={3}
-        maxLength={BIO_MAX_LENGTH}
-        value={form.bio}
-        onChange={(v) => set({ bio: v })}
-        placeholder="One punchy sentence about you as a Creator, starting with your Name, like: “James is a multitalented artist and designer…”"
+        type="email"
+        value={form.email}
+        onChange={(v) => set({ email: v })}
+        placeholder="you@example.com"
+      />
+      <TextField
+        id="apply-phone"
+        error={errors.phone}
+        label="Phone Number"
+        required
+        type="tel"
+        value={form.phone}
+        onChange={(v) => set({ phone: v })}
+        placeholder="+256 700 123 456"
+      />
+      <TextField
+        id="apply-whatsapp"
+        label="WhatsApp (Repeat if it's the same as phone)"
+        type="tel"
+        value={form.whatsapp}
+        onChange={(v) => set({ whatsapp: v })}
+        placeholder="+256 700 123 456"
       />
     </FormCard>
   );

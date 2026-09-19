@@ -14,7 +14,7 @@ const fields = (step: number, form: ApplyForm) =>
 
 describe("stepProblems", () => {
   it("names every empty required field on the About step, in page order", () => {
-    expect(fields(0, emptyForm)).toEqual(["name", "email", "phone", "location", "bio"]);
+    expect(fields(0, emptyForm)).toEqual(["name", "bio", "location", "email", "phone"]);
   });
 
   it("starts with no district chosen", () => {

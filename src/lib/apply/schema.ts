@@ -158,15 +158,6 @@ export function stepProblems(step: number, v: ApplyForm): StepProblem[] {
   switch (step) {
     case 0:
       need("name", v.name.trim().length > 0, "Enter your full name.");
-      need("email", v.email.trim().length > 0, "Enter your email address.");
-      need("phone", v.phone.trim().length > 0, "Enter your phone number.");
-      // A profile saved before the district list keeps its old free text
-      // until someone edits it, and then has to pick from the list.
-      if (v.location.trim().length === 0) {
-        need("location", false, "Choose your district.");
-      } else {
-        need("location", isUgandaDistrict(v.location), "Choose your district from the list.");
-      }
       if (v.bio.trim().length === 0) {
         need("bio", false, "Write your creator statement.");
       } else {
@@ -178,6 +169,15 @@ export function stepProblems(step: number, v: ApplyForm): StepProblem[] {
           `Keep it to ${BIO_MAX_LENGTH} characters. It has ${v.bio.trim().length} now.`,
         );
       }
+      // A profile saved before the district list keeps its old free text
+      // until someone edits it, and then has to pick from the list.
+      if (v.location.trim().length === 0) {
+        need("location", false, "Choose your district.");
+      } else {
+        need("location", isUgandaDistrict(v.location), "Choose your district from the list.");
+      }
+      need("email", v.email.trim().length > 0, "Enter your email address.");
+      need("phone", v.phone.trim().length > 0, "Enter your phone number.");
       break;
     case 1:
       if (v.mainDiscipline === null) {
