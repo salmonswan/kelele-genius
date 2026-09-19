@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -471,46 +471,58 @@ function StepIndicator({
 }) {
   return (
     <div className="mx-auto max-w-[720px] px-6 pb-3">
-      <div className="flex items-center gap-1.5 overflow-x-auto">
+      {/* All seven names only fit from tablet width up. Below that, only
+          the current step shows its name. The bar never scrolls, so the
+          current step is always on screen. The lines take the spare room. */}
+      <div className="flex items-center gap-0.5">
         {STEP_TITLES.map((title, i) => {
           const active = i === current;
           const done = i < current;
           return (
-            <button
-              key={title}
-              type="button"
-              onClick={() => onJump(i)}
-              disabled={i > current}
-              className="flex items-center gap-1.5 shrink-0 disabled:cursor-default"
-            >
-              <span
+            <Fragment key={title}>
+              <button
+                type="button"
+                onClick={() => onJump(i)}
+                disabled={i > current}
+                aria-label={`Step ${i + 1} of ${STEP_TITLES.length}: ${title}`}
+                aria-current={active ? "step" : undefined}
                 className={
-                  "w-6 h-6 rounded-full text-[11px] font-bold flex items-center justify-center " +
-                  (active
-                    ? "bg-kelele-pink text-white"
-                    : done
-                      ? "bg-kelele-pink-light text-white"
-                      : "bg-kelele-gray-light text-kelele-gray-mid")
+                  "flex items-center gap-1.5 disabled:cursor-default " +
+                  // On the narrowest phones the current name may shorten
+                  // with an ellipsis rather than push the bar off screen.
+                  (active ? "min-w-0" : "shrink-0")
                 }
               >
-                {i + 1}
-              </span>
-              <span
-                className={
-                  "text-[13px] font-medium " +
-                  (active
-                    ? "text-kelele-pink"
-                    : done
-                      ? "text-kelele-dark"
-                      : "text-kelele-gray-mid")
-                }
-              >
-                {title}
-              </span>
+                <span
+                  className={
+                    "w-6 h-6 shrink-0 rounded-full text-[11px] font-bold flex items-center justify-center " +
+                    (active
+                      ? "bg-kelele-pink text-white"
+                      : done
+                        ? "bg-kelele-pink-light text-white"
+                        : "bg-kelele-gray-light text-kelele-gray-mid")
+                  }
+                >
+                  {i + 1}
+                </span>
+                <span
+                  className={
+                    "text-[13px] font-medium truncate " +
+                    (active ? "" : "hidden md:inline ") +
+                    (active
+                      ? "text-kelele-pink"
+                      : done
+                        ? "text-kelele-dark"
+                        : "text-kelele-gray-mid")
+                  }
+                >
+                  {title}
+                </span>
+              </button>
               {i < STEP_TITLES.length - 1 && (
-                <span className="w-4 h-px bg-kelele-gray-border" />
+                <span className="flex-1 min-w-1 h-px bg-kelele-gray-border" />
               )}
-            </button>
+            </Fragment>
           );
         })}
       </div>
