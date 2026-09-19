@@ -47,7 +47,7 @@ export function StepServices({
       />
 
       <div className="flex flex-col gap-2">
-        <FieldLabel>Clients You&apos;ve Worked With</FieldLabel>
+        <FieldLabel>Clients You&apos;ve Worked With (as paid projects)</FieldLabel>
         {form.clients.map((c, i) => (
           <div key={i} className="flex items-center gap-2">
             <input
@@ -66,7 +66,11 @@ export function StepServices({
             </button>
           </div>
         ))}
-        {form.clients.length < 10 && (
+        {form.clients.length >= 10 ? (
+          <p className="text-[12px] text-kelele-gray-mid">
+            You can list up to 10 clients. Remove one to add another.
+          </p>
+        ) : (
           <button
             type="button"
             onClick={() => set({ clients: [...form.clients, ""] })}
