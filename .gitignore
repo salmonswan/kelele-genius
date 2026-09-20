@@ -46,3 +46,6 @@ next-env.d.ts
 
 # agent worktrees
 .claude/
+
+# What clean-bad-links.mjs found, which holds real records
+bad-links-*.json

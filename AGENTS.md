@@ -188,3 +188,16 @@ the tidying with the Admin SDK. It reports and deletes nothing unless given
 application is still holding those), and needs `--yes-production` on top of
 `--delete` before it will touch production. Run it there only after reading
 what the report lists.
+
+Links stored before the form checked them can stop a person editing at all.
+The Links and Uploads steps require a full address, so a record holding
+something like "my site" refuses to go past a step the person did not come
+to change, and the same value renders as a dead link on their profile.
+`scripts/clean-bad-links.mjs` mends what it can (a missing `https://`) and
+clears only what is not an address in any reading, writing everything it
+touches to a dated file first so a person can still be told what their
+record used to say. It reports unless given `--write`, and production needs
+`--yes-production` as well. Its idea of an address must keep agreeing with
+`isWebLink` and `isInstagram` in `src/lib/apply/schema.ts`;
+`scripts/clean-bad-links.test.mjs` compares the two directly. Run on staging
+2026-09-20, one record. Production has not been done.
