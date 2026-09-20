@@ -21,6 +21,7 @@ import {
   type CreatorReview,
 } from "@/lib/firestore/creator-review";
 import { resolveAssetUrl } from "@/lib/assets";
+import type { AppUser } from "@/types/user";
 
 // "loading"/"failed" both mean `review` cannot be trusted as "no notes
 // exist" yet, so the card must stay hidden (loading) or say so (failed)
@@ -45,6 +46,18 @@ export default function DashboardPage() {
     );
   }
 
+  return <DashboardBody user={user} />;
+}
+
+// Which dashboard someone sees follows what they HAVE, not what they may do.
+// It used to follow the role, so granting a creator the admin power replaced
+// their own application and Edit profile with the finder screen. A reviewer
+// with a profile is the normal case once peer reviewers arrive.
+function DashboardBody({ user }: { user: AppUser }) {
+  const { creator: myProfile, isLoading } = useMyCreator(user.uid);
+  const kind = isLoading && !myProfile ? "" : myProfile ? "Creative" : "Finder";
+  const powers = user.isAdmin ? "Admin" : user.isReviewer ? "Reviewer" : "";
+
   return (
     <div className="mx-auto max-w-[1000px] px-6 py-10">
       <header className="flex items-center gap-4">
@@ -56,16 +69,16 @@ export default function DashboardPage() {
             Welcome, {user.name}
           </h1>
           <p className="text-[13px] text-kelele-gray-mid">
-            {user.role === "admin"
-              ? "Admin Dashboard"
-              : user.role === "creative"
-                ? "Creative Dashboard"
-                : "Finder Dashboard"}
+            {[kind && `${kind} Dashboard`, powers].filter(Boolean).join(" · ")}
           </p>
         </div>
       </header>
 
-      {user.role === "creative" ? (
+      {isLoading && !myProfile ? (
+        <div className="mt-10">
+          <div className="h-6 w-40 bg-kelele-gray-light rounded animate-pulse" />
+        </div>
+      ) : myProfile ? (
         <CreativeDashboardBody uid={user.uid} />
       ) : (
         <FinderDashboardBody bookmarks={user.bookmarks} />

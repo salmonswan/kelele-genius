@@ -54,11 +54,16 @@ async function ensureUser({ email, password, displayName, role }) {
     .map((s) => s[0].toUpperCase())
     .join("");
 
+  // "admin" is a power now, not an account type: the account stays a finder
+  // or a creative and carries isAdmin/isReviewer beside it.
+  const isAdmin = role === "admin";
   await db.doc(`users/${userRecord.uid}`).set(
     {
       name: displayName,
       email,
-      role,
+      role: isAdmin ? "finder" : role,
+      isAdmin,
+      isReviewer: isAdmin,
       initials,
       bookmarks: [],
       createdAt: FieldValue.serverTimestamp(),

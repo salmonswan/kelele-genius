@@ -7,10 +7,32 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    function me() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    // What an account may do lives in isAdmin/isReviewer, not in its role.
+    // The old `role == 'admin'` is still accepted so that a deploy cannot
+    // lock existing admins out before the migration script has run. Drop
+    // that half once every admin record carries isAdmin.
     function isAdmin() {
       return isSignedIn() &&
         exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
-        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+        (me().role == 'admin' || me().isAdmin == true);
+    }
+
+    // Every admin is a reviewer. A peer reviewer is not an admin.
+    function isReviewer() {
+      return isAdmin() || (isSignedIn() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        me().isReviewer == true);
+    }
+
+    // Nobody grants themselves either power, and nobody takes one away from
+    // themselves by accident either: only an admin writes these two fields.
+    function keepsOwnPowers() {
+      return request.resource.data.get('isAdmin', false) == resource.data.get('isAdmin', false)
+        && request.resource.data.get('isReviewer', false) == resource.data.get('isReviewer', false);
     }
 
     // ── users/{uid} ────────────────────────────────────────────
@@ -21,12 +43,15 @@ service cloud.firestore {
 
       allow create: if isSignedIn()
         && request.auth.uid == uid
-        && request.resource.data.role in ['finder', 'creative'];
+        && request.resource.data.role in ['finder', 'creative']
+        && request.resource.data.get('isAdmin', false) == false
+        && request.resource.data.get('isReviewer', false) == false;
 
       allow update: if isAdmin()
         || (isSignedIn()
             && request.auth.uid == uid
-            && request.resource.data.role == resource.data.role);
+            && request.resource.data.role == resource.data.role
+            && keepsOwnPowers());
 
       allow delete: if isAdmin();
     }

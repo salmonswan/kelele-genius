@@ -66,7 +66,7 @@ export function TopNav() {
               Dashboard
             </NavLink>
           )}
-          {user?.role === "admin" && (
+          {(user?.isReviewer || user?.isAdmin) && (
             <NavLink
               href="/admin"
               active={pathname?.startsWith("/admin") ?? false}
@@ -93,7 +93,7 @@ export function TopNav() {
                     <UserRound size={16} />
                     <span>My profile</span>
                   </DropdownMenuItem>
-                  {user.role === "admin" && (
+                  {(user.isReviewer || user.isAdmin) && (
                     <DropdownMenuItem onClick={() => router.push("/admin")}>
                       <Shield size={16} />
                       <span>Admin</span>

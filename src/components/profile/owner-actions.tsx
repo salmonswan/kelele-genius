@@ -14,7 +14,7 @@ export function OwnerActions({ creator }: { creator: PublicCreator }) {
   const isOwner =
     !!user &&
     !user.isGuest &&
-    (user.uid === creator.userId || user.role === "admin");
+    (user.uid === creator.userId || user.isAdmin);
 
   if (!isOwner) return null;
 

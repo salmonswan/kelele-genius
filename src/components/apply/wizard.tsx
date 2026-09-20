@@ -106,7 +106,7 @@ export function ApplyWizard({
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const isSignedIn = !!user && !user.isGuest;
-  const isAdmin = user?.role === "admin";
+  const isAdmin = user?.isAdmin === true;
   const uid = user?.uid ?? null;
 
   // A new application starts with the account's name and email filled in.

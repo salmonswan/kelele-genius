@@ -134,7 +134,7 @@ export default function AdminPage() {
   const loading = useAuthStore((s) => s.loading);
   const router = useRouter();
 
-  if (!loading && (!user || user.role !== "admin")) {
+  if (!loading && (!user || !user.isReviewer)) {
     router.replace("/");
     return null;
   }

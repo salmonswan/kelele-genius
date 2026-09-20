@@ -20,14 +20,17 @@ export async function verifyBearer(
   }
 }
 
-// Same check the Firestore rules make: role "admin" on users/{uid}.
+// Same check the Firestore rules make: isAdmin on users/{uid}, or the old
+// role "admin" for records the migration has not moved yet. A reviewer is
+// deliberately not enough here: invites are an admin matter.
 export async function requireAdmin(
   req: Request,
 ): Promise<{ uid: string } | { error: NextResponse }> {
   const who = await verifyBearer(req);
   if ("error" in who) return who;
   const snap = await adminDb.collection("users").doc(who.uid).get();
-  if (snap.data()?.role !== "admin") {
+  const data = snap.data();
+  if (data?.isAdmin !== true && data?.role !== "admin") {
     return { error: NextResponse.json({ error: "Only admins can manage invites." }, { status: 403 }) };
   }
   return who;
