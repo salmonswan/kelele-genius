@@ -131,3 +131,26 @@ document, for the same reason as reviewer notes. `scripts/check-application-rule
 checks this rule against staging. On production, deploy these rules BEFORE the
 app: the app writes this document on every submit, and without the rule every
 application would fail to save.
+
+# Signing in
+
+The server session cookie is `__kelele_session`, named once in
+`src/lib/auth/session-cookie.ts`. Three places read it and all three used to
+treat "the cookie exists" as "this person is signed in": `src/proxy.ts`, the
+login page and the signup page. That belief is wrong whenever the cookie
+outlives the browser's Firebase sign-in, which happens when a token expires,
+another tab signs out, site data is cleared, or the logout request is
+dropped. The two halves then bounced a signed-out person between the app and
+the login screen for ever, which is the endless spinner people reported.
+
+Only the browser knows Firebase is signed out, so `AuthGate` says so by
+sending them to `/login?signedout=1` with a whole page load. The proxy
+answers that marker by dropping the cookie and letting the login screen
+render, and `shouldSkipAuthScreen` makes both auth pages stand aside for the
+same marker. Answering rather than redirecting is what makes the loop
+impossible, even if the browser ignores the deletion, so do not turn that
+branch back into a redirect. A cookie WITHOUT the marker still means signed
+in and is still sent on to `next`, which is what carries an invite code
+through; `src/proxy.test.ts` holds both halves, and
+`.superpowers/sdd/2026-09-18-creator-invites/stale-cookie-check.mjs` drives a
+real browser that holds a forged stale cookie.

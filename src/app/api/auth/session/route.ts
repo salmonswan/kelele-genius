@@ -2,10 +2,10 @@ import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { adminAuth } from "@/lib/firebase/admin";
 import { promoteToCreativeIfApplied } from "@/lib/firestore/creative-role-server";
+import { SESSION_COOKIE } from "@/lib/auth/session-cookie";
 
 export const runtime = "nodejs";
 
-const SESSION_COOKIE = "__kelele_session";
 const FIVE_DAYS_MS = 5 * 24 * 60 * 60 * 1000;
 
 export async function POST(req: Request) {

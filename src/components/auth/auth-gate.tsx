@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect } from "react";
-import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useRef } from "react";
+import { usePathname } from "next/navigation";
+import { SIGNED_OUT_PARAM } from "@/lib/auth/session-cookie";
 import { useAuthStore, useCurrentUser } from "@/stores/auth";
 
 // Kept in sync with proxy.ts, which already leaves /profile out of
@@ -24,17 +25,32 @@ function isPublicPath(pathname: string): boolean {
 }
 
 export function AuthGate({ children }: { children: React.ReactNode }) {
-  const router = useRouter();
   const pathname = usePathname();
   const loading = useAuthStore((s) => s.loading);
   const user = useCurrentUser();
   const isPublic = isPublicPath(pathname);
+  const sent = useRef(false);
 
   useEffect(() => {
-    if (!isPublic && !loading && !user) {
-      router.replace("/login");
-    }
-  }, [isPublic, loading, user, router]);
+    if (isPublic || loading || user || sent.current) return;
+    sent.current = true;
+
+    // The marker tells proxy.ts that this browser's Firebase sign-in is gone,
+    // so a session cookie that outlived it gets dropped instead of sending us
+    // back here. Without it, a stale cookie makes these two halves bounce a
+    // person between the app and the login screen for ever.
+    const target = new URL("/login", window.location.origin);
+    target.searchParams.set(SIGNED_OUT_PARAM, "1");
+    // Read the current address from the browser rather than useSearchParams,
+    // which would need a Suspense boundary around this whole layout.
+    const here = window.location.pathname + window.location.search;
+    if (here !== "/") target.searchParams.set("next", here);
+
+    // A whole page load rather than router.replace: the proxy has to see this
+    // request the way it sees one typed into the address bar, and a client
+    // this confused is better thrown away than carried across.
+    window.location.replace(target.toString());
+  }, [isPublic, loading, user]);
 
   if (!isPublic && (loading || !user)) {
     return (

@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
+import { SESSION_COOKIE } from "@/lib/auth/session-cookie";
 
 export const runtime = "nodejs";
 
-const SESSION_COOKIE = "__kelele_session";
 
 export async function POST() {
   const store = await cookies();
