@@ -16,6 +16,7 @@ import {
 import { FieldError, FieldLabel, FormCard, TextField, inputClass } from "./form-primitives";
 import { ImageSlot } from "./image-slot";
 import { PhotoField } from "./photo-field";
+import { useFocusNew } from "./use-focus-new";
 
 const HERO_TEXT = "Upload three Images of your absolute best work! These represent your profile over all.";
 const HERO_HINT = "🚀 The platform displays images in landscape format the best.";
@@ -48,6 +49,8 @@ export function StepUploads({
   set: SetForm;
   errors?: Record<string, string>;
 }) {
+  const focusNew = useFocusNew();
+
   // Every change is made to the latest form (see SetForm): a picture that
   // finishes shrinking late must not undo a picture picked after it.
   function setHero(i: number, next: ImageEntry) {
@@ -219,9 +222,10 @@ export function StepUploads({
         ))}
         {form.projects.length < MAX_PROJECTS && (
           <AddButton
-            onClick={() =>
-              set((prev) => ({ projects: [...prev.projects, { title: "", videoUrls: [""], images: [] }] }))
-            }
+            onClick={() => {
+              focusNew(`apply-project-${form.projects.length}-title`);
+              set((prev) => ({ projects: [...prev.projects, { title: "", videoUrls: [""], images: [] }] }));
+            }}
           >
             Create new project
           </AddButton>
@@ -250,6 +254,7 @@ function LinkList({
   onChange: (next: string[]) => void;
   addLabel: string;
 }) {
+  const focusNew = useFocusNew();
   return (
     <>
       {values.map((v, i) => {
@@ -285,7 +290,16 @@ function LinkList({
           </div>
         );
       })}
-      {values.length < max && <AddButton onClick={() => onChange([...values, ""])}>{addLabel}</AddButton>}
+      {values.length < max && (
+        <AddButton
+          onClick={() => {
+            focusNew(`${idPrefix}-${values.length}`);
+            onChange([...values, ""]);
+          }}
+        >
+          {addLabel}
+        </AddButton>
+      )}
     </>
   );
 }

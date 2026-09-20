@@ -196,7 +196,19 @@ export function isWebLink(s: string): boolean {
   return /^https?:\/\/[^\s/]+\.[^\s]+$/i.test(s.trim());
 }
 
-const LINK_MESSAGE = "Paste the full link, starting with https://";
+export const LINK_MESSAGE = "Paste the full link, starting with https://";
+
+// An Instagram handle, with or without the @, or the full link. Everything
+// else on the Links step has to be a full link.
+export function isInstagram(s: string): boolean {
+  const v = s.trim();
+  if (!v) return true;
+  if (/^https?:\/\//i.test(v)) return isWebLink(v);
+  return /^@?[A-Za-z0-9._]{1,30}$/.test(v);
+}
+
+export const INSTAGRAM_MESSAGE =
+  "Use your handle, like @yourname, or the full link.";
 
 // Something, an @, something, a dot, something. Enough to catch a typo or
 // a phone number typed into the email box; the real check is the account.
@@ -295,6 +307,29 @@ export function stepProblems(step: number, v: ApplyForm): StepProblem[] {
         `Keep it to ${SERVICES_MAX_LENGTH} characters. It has ${v.services.trim().length} now.`,
       );
       break;
+    case 4: {
+      // Until now only the video boxes were checked, so "my site" went
+      // through as a website and ended up on the profile as a dead link.
+      const links: [string, string][] = [
+        ["website", v.website],
+        ["youtube", v.youtube],
+        ["behance", v.behance],
+        ["linkedin", v.linkedin],
+        ["otherLink", v.otherLink],
+      ];
+      for (const [field, value] of links) {
+        if (value.trim()) need(field, isWebLink(value), LINK_MESSAGE);
+      }
+      need("instagram", isInstagram(v.instagram), INSTAGRAM_MESSAGE);
+      v.externalLinks.forEach((e, i) => {
+        const label = e.label.trim();
+        const url = e.url.trim();
+        if (!label && !url) return;
+        need(`external-${i}-label`, label.length > 0, "Give this link a name.");
+        need(`external-${i}-url`, isWebLink(url), LINK_MESSAGE);
+      });
+      break;
+    }
     case 5: {
       need("photo", !!(v.photoFile || v.photoUrl), "Add a profile picture.");
       const heroes = heroCount(v);

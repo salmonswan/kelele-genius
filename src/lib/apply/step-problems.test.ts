@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { canProceed, EMAIL_MESSAGE, emptyForm, isEmail, stepProblems, type ApplyForm } from "./schema";
+import {
+  canProceed,
+  EMAIL_MESSAGE,
+  emptyForm,
+  INSTAGRAM_MESSAGE,
+  isEmail,
+  LINK_MESSAGE,
+  stepProblems,
+  type ApplyForm,
+} from "./schema";
 
 const fields = (step: number, form: ApplyForm) =>
   stepProblems(step, form).map((p) => p.field);
@@ -183,6 +192,58 @@ describe("stepProblems", () => {
 
   it("has no problems on steps without required fields", () => {
     for (const step of [2, 3, 4]) expect(stepProblems(step, emptyForm)).toEqual([]);
+  });
+
+  describe("the Links step", () => {
+    it("refuses anything that is not a full link", () => {
+      const form: ApplyForm = {
+        ...emptyForm,
+        website: "my site",
+        youtube: "youtube.com/@me",
+        behance: "behance",
+        linkedin: "linked in",
+        otherLink: "vimeo",
+      };
+      expect(fields(4, form)).toEqual(["website", "youtube", "behance", "linkedin", "otherLink"]);
+      expect(stepProblems(4, form)[0].message).toBe(LINK_MESSAGE);
+    });
+
+    it("takes a full link in every box", () => {
+      expect(
+        fields(4, {
+          ...emptyForm,
+          website: "https://solomon.ug",
+          youtube: "https://youtube.com/@solomon",
+          behance: "https://behance.net/solomon",
+          linkedin: "https://linkedin.com/in/solomon",
+          otherLink: "https://vimeo.com/solomon",
+        }),
+      ).toEqual([]);
+    });
+
+    it("takes an Instagram handle or a link, but not a sentence", () => {
+      for (const instagram of ["@solomon.shoots", "solomon_shoots", "https://instagram.com/solomon"]) {
+        expect(fields(4, { ...emptyForm, instagram }), instagram).toEqual([]);
+      }
+      expect(fields(4, { ...emptyForm, instagram: "find me on insta" })).toEqual(["instagram"]);
+      expect(stepProblems(4, { ...emptyForm, instagram: "find me on insta" })[0].message).toBe(
+        INSTAGRAM_MESSAGE,
+      );
+    });
+
+    it("asks a resource for both a name and a link", () => {
+      expect(fields(4, { ...emptyForm, externalLinks: [{ label: "", url: "rate card" }] })).toEqual([
+        "external-0-label",
+        "external-0-url",
+      ]);
+      expect(
+        fields(4, { ...emptyForm, externalLinks: [{ label: "Rate card", url: "https://a.ug/r.pdf" }] }),
+      ).toEqual([]);
+    });
+
+    it("leaves a resource row that is still empty alone", () => {
+      expect(fields(4, { ...emptyForm, externalLinks: [{ label: "", url: "" }] })).toEqual([]);
+    });
   });
 
   it("agrees with canProceed on every step", () => {

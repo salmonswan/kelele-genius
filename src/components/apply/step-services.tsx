@@ -9,6 +9,7 @@ import {
   OptionCard,
   TextField,
 } from "./form-primitives";
+import { useFocusNew } from "./use-focus-new";
 
 const PRICE_OPTIONS: [PriceRange, string, string][] = [
   ["budget", "Budget", "Competitive rates"],
@@ -25,6 +26,8 @@ export function StepServices({
   set: (patch: Partial<ApplyForm>) => void;
   errors?: Record<string, string>;
 }) {
+  const focusNew = useFocusNew();
+
   function updateClient(index: number, value: string) {
     const next = [...form.clients];
     next[index] = value;
@@ -81,7 +84,10 @@ export function StepServices({
         ) : (
           <button
             type="button"
-            onClick={() => set({ clients: [...form.clients, ""] })}
+            onClick={() => {
+              focusNew(`apply-client-${form.clients.length}`);
+              set({ clients: [...form.clients, ""] });
+            }}
             className="inline-flex items-center gap-2 self-start px-4 py-2.5 rounded-[10px] border border-kelele-gray-border text-sm font-semibold hover:bg-kelele-gray-light"
           >
             <Plus size={16} /> Add client

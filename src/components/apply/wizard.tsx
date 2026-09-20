@@ -483,7 +483,7 @@ export function ApplyWizard({
           {step === 1 && <StepSkills form={form} set={set} errors={errors} contactEmail={contactEmail ?? null} />}
           {step === 2 && <StepSpecialties form={form} set={set} errors={errors} />}
           {step === 3 && <StepServices form={form} set={set} errors={errors} />}
-          {step === 4 && <StepLinks form={form} set={set} />}
+          {step === 4 && <StepLinks form={form} set={set} errors={errors} />}
           {step === 5 && <StepUploads form={form} set={set} errors={errors} />}
           {step === 6 && <StepReview form={form} set={set} errors={errors} />}
         </div>
