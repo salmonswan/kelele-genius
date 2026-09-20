@@ -28,6 +28,15 @@ service cloud.firestore {
         me().isReviewer == true);
     }
 
+    // Nobody reviews their own application. This is refused here, not merely
+    // hidden in the screen, so a hand-written request cannot score or decide
+    // the record its own author owns.
+    function ownApplication(id) {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/creators/$(id))
+        && get(/databases/$(database)/documents/creators/$(id)).data.userId == request.auth.uid;
+    }
+
     // Nobody grants themselves either power, and nobody takes one away from
     // themselves by accident either: only an admin writes these two fields.
     function keepsOwnPowers() {
@@ -66,7 +75,9 @@ service cloud.firestore {
       // src/lib/firestore/creators.ts. Firestore rejects any query that could
       // return a document the caller cannot read, so a query that does not
       // match one of these branches fails outright rather than filtering.
-      allow read: if isAdmin()
+      // A peer reviewer reads the same records an admin does, because the
+      // review screen lists every application; they simply cannot write one.
+      allow read: if isReviewer()
         || (isSignedIn()
             && resource.data.userId is string
             && resource.data.userId == request.auth.uid)
@@ -99,7 +110,10 @@ service cloud.firestore {
             && !('reviewedAt' in request.resource.data.keys())
             && !('reapplyAfter' in request.resource.data.keys()));
 
-      allow update: if isAdmin()
+      // An admin decides every application but their own. Their own profile
+      // is still theirs to edit: that goes through the owner branch below,
+      // which has never been allowed to change status or visibility.
+      allow update: if (isAdmin() && !ownApplication(id))
         || (isSignedIn()
             && resource.data.userId == request.auth.uid
             && request.resource.data.userId == resource.data.userId
@@ -124,20 +138,31 @@ service cloud.firestore {
       // (the public directory, the finder-facing queries) can serialise them
       // to a stranger; only the owner and admins can reach this document.
       match /review/{doc} {
-        allow read: if isAdmin()
+        allow read: if isReviewer()
           || (isSignedIn()
               && get(/databases/$(database)/documents/creators/$(id)).data.userId is string
               && get(/databases/$(database)/documents/creators/$(id)).data.userId == request.auth.uid);
-        allow write: if isAdmin();
+        // The note is part of the decision letter, so only an admin writes
+        // it, and never on their own application.
+        allow write: if isAdmin() && !ownApplication(id);
       }
 
       // Score sheets, one document per reviewer, keyed by the reviewer's uid.
-      // Read is admin only, unlike review/ above: the applicant may see the
-      // note written for them, but never the scores or the reviewer's
+      // The applicant is not a reader here, unlike review/ above: they may see
+      // the note written for them, but never the scores or the reviewer's
       // comments about their work. Do not widen this read to the owner.
+      //
+      // An admin reads every sheet, because the decision is theirs and they
+      // need to see what the reviewers said. A peer reviewer reads and writes
+      // their own sheet and no one else's, so two reviewers cannot see each
+      // other's marks before they finish. Neither may touch a sheet on their
+      // own application.
       match /scores/{reviewerUid} {
-        allow read: if isAdmin();
-        allow write: if isAdmin() && reviewerUid == request.auth.uid;
+        allow read: if isAdmin()
+          || (isReviewer() && reviewerUid == request.auth.uid);
+        allow write: if isReviewer()
+          && reviewerUid == request.auth.uid
+          && !ownApplication(id);
       }
 
       // Answers only reviewers see (references, certificates, how they heard
@@ -148,7 +173,7 @@ service cloud.firestore {
       // creator as it will be after the batch (getAfter): on a first
       // application the creator does not exist yet when the rule runs.
       match /application/{doc} {
-        allow read: if isAdmin()
+        allow read: if isReviewer()
           || (isSignedIn()
               && get(/databases/$(database)/documents/creators/$(id)).data.userId is string
               && get(/databases/$(database)/documents/creators/$(id)).data.userId == request.auth.uid);

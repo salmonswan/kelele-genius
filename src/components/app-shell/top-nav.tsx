@@ -71,7 +71,7 @@ export function TopNav() {
               href="/admin"
               active={pathname?.startsWith("/admin") ?? false}
             >
-              Admin
+              {user?.isAdmin ? "Admin" : "Review"}
             </NavLink>
           )}
         </nav>
@@ -96,7 +96,7 @@ export function TopNav() {
                   {(user.isReviewer || user.isAdmin) && (
                     <DropdownMenuItem onClick={() => router.push("/admin")}>
                       <Shield size={16} />
-                      <span>Admin</span>
+                      <span>{user.isAdmin ? "Admin" : "Review"}</span>
                     </DropdownMenuItem>
                   )}
                   <DropdownMenuSeparator />

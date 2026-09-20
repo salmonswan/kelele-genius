@@ -14,6 +14,7 @@ import {
   Loader2,
   Mail,
   PauseCircle,
+  Send,
   TrendingUp,
   X,
   XCircle,
@@ -35,6 +36,7 @@ import {
 } from "@/lib/firestore/creator-review";
 import {
   fetchCreatorScore,
+  fetchCreatorScores,
   saveCreatorScore,
 } from "@/lib/firestore/creator-scores";
 import {
@@ -43,7 +45,7 @@ import {
   emptyScore,
   type CreatorScore,
 } from "@/types/creator-score";
-import { scoreResult } from "@/lib/review/scoring";
+import { BAND_LABELS, scoreResult } from "@/lib/review/scoring";
 import type { Creator, CreatorStatus } from "@/types/creator";
 
 type Filter =
@@ -147,17 +149,35 @@ export default function AdminPage() {
     );
   }
 
-  return <AdminBody reviewerName={user.name} reviewerUid={user.uid} />;
+  return (
+    <AdminBody
+      reviewerName={user.name}
+      reviewerUid={user.uid}
+      isAdmin={user.isAdmin}
+    />
+  );
 }
 
 function AdminBody({
   reviewerName,
   reviewerUid,
+  isAdmin,
 }: {
   reviewerName: string;
   reviewerUid: string;
+  isAdmin: boolean;
 }) {
-  const { creators, isLoading } = useAllCreators();
+  const { creators: allCreators, isLoading } = useAllCreators();
+  // A peer reviewer never sees their own application here. An admin does,
+  // because the list and the counts are how they run the place, but the
+  // panel below refuses every action on it, and so do the rules.
+  const creators = useMemo(
+    () =>
+      isAdmin
+        ? allCreators
+        : allCreators.filter((c) => c.userId !== reviewerUid),
+    [allCreators, isAdmin, reviewerUid],
+  );
   const [filter, setFilter] = useState<Filter>("all");
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [notYetFeedback, setNotYetFeedback] = useState<NotYetFeedback | null>(
@@ -186,13 +206,16 @@ function AdminBody({
     <div className="mx-auto max-w-[1200px] px-6 py-10">
       <header>
         <h1 className="font-heading font-bold text-2xl text-kelele-dark">
-          Admin Panel
+          {isAdmin ? "Admin Panel" : "Review Panel"}
         </h1>
         <p className="mt-1 text-sm text-kelele-gray-mid">
-          Manage creator applications and invites
+          {isAdmin
+            ? "Manage creator applications and invites"
+            : "Score applications and mark them ready for a decision"}
         </p>
       </header>
 
+      {isAdmin && (
       <div className="mt-6 flex gap-2" role="tablist">
         {(["applications", "invites"] as const).map((t) => (
           <button
@@ -212,8 +235,9 @@ function AdminBody({
           </button>
         ))}
       </div>
+      )}
 
-      {tab === "applications" ? (
+      {tab === "applications" || !isAdmin ? (
         <>
           <div className="mt-6 flex gap-3 overflow-x-auto">
         <StatCard
@@ -299,6 +323,7 @@ function AdminBody({
                   creator={c}
                   reviewerName={reviewerName}
                   reviewerUid={reviewerUid}
+                  isAdmin={isAdmin}
                   onDone={() => setExpandedId(null)}
                   onNotYet={setNotYetFeedback}
                 />
@@ -392,15 +417,21 @@ function ReviewPanel({
   creator,
   reviewerName,
   reviewerUid,
+  isAdmin,
   onDone,
   onNotYet,
 }: {
   creator: Creator;
   reviewerName: string;
   reviewerUid: string;
+  isAdmin: boolean;
   onDone: () => void;
   onNotYet: (feedback: NotYetFeedback) => void;
 }) {
+  // Nobody reviews their own application. Only an admin can reach this at
+  // all, since a reviewer's own record is kept out of the list, and the
+  // rules refuse the write either way.
+  const isOwn = creator.userId === reviewerUid;
   // Falls back to the creator document for records the migration has not moved
   // yet. After the migration runs, the subcollection always answers.
   const [review, setReview] = useState<CreatorReview>(EMPTY_REVIEW);
@@ -409,6 +440,10 @@ function ReviewPanel({
   const [score, setScore] = useState<CreatorScore>(() =>
     emptyScore(reviewerUid, reviewerName),
   );
+  // Every sheet on this application, shown to the admin who has to decide.
+  // A peer reviewer never sees anyone else's marks, and the rules refuse the
+  // read as well as hiding it.
+  const [otherSheets, setOtherSheets] = useState<CreatorScore[]>([]);
   const [saving, setSaving] = useState<string | null>(null);
 
   const result = scoreResult(score, SCORE_LABELS);
@@ -426,9 +461,12 @@ function ReviewPanel({
         // The score sheet loads in the same breath as the notes, and its
         // failure is the same kind of failure: saving on top of scores that
         // did not arrive would wipe them.
-        const [stored, storedScore] = await Promise.all([
+        const [stored, storedScore, sheets] = await Promise.all([
           fetchCreatorReview(creator.id),
           fetchCreatorScore(creator.id, reviewerUid),
+          // Only an admin may read the whole collection, so only an admin
+          // asks for it. A reviewer's request would be refused outright.
+          isAdmin ? fetchCreatorScores(creator.id) : Promise.resolve([]),
         ]);
         const resolved = stored ?? reviewFromCreator({ ...creator });
         if (cancelled) return;
@@ -439,6 +477,7 @@ function ReviewPanel({
             ? { ...storedScore, reviewerUid, reviewerName }
             : emptyScore(reviewerUid, reviewerName),
         );
+        setOtherSheets(sheets.filter((s) => s.reviewerUid !== reviewerUid));
         setReviewLoad("ready");
       } catch (err) {
         if (cancelled) return;
@@ -461,6 +500,17 @@ function ReviewPanel({
   }, [creator.id]);
 
   async function setStatus(status: CreatorStatus, opts: { publish?: boolean } = {}) {
+    if (!isAdmin || isOwn) {
+      // Says why at the point of the attempt rather than going quiet: the
+      // buttons are already hidden, so anything reaching here is a stale
+      // click or a keyboard path, and the rules refuse it too.
+      toast.error(
+        isOwn
+          ? "This is your own application. Someone else has to decide it."
+          : "Only an admin can decide an application.",
+      );
+      return;
+    }
     if (reviewLoad === "loading") {
       // Refuse rather than no-op silently: notes have not arrived yet, so
       // `review`/`notes` still hold their empty defaults, and saving now
@@ -532,6 +582,14 @@ function ReviewPanel({
   }
 
   async function toggleVisibility() {
+    if (!isAdmin || isOwn) {
+      toast.error(
+        isOwn
+          ? "This is your own profile. Someone else has to publish it."
+          : "Only an admin can publish a profile.",
+      );
+      return;
+    }
     setSaving("publish");
     try {
       await togglePublic(creator.id, !creator.isPublic);
@@ -544,15 +602,37 @@ function ReviewPanel({
     }
   }
 
-  async function saveScores() {
+  // One save path for both buttons. `ready` left out means "save as it is",
+  // so saving a sheet that was already handed over does not quietly take it
+  // back.
+  async function saveScores(ready?: boolean) {
+    if (isOwn) {
+      toast.error("This is your own application. Someone else has to score it.");
+      return;
+    }
     if (reviewLoad !== "ready") {
       toast.error("The score sheet is still loading. Wait a moment, then try again.");
       return;
     }
-    setSaving("scores");
+    const next: CreatorScore =
+      ready === undefined
+        ? score
+        : {
+            ...score,
+            ready,
+            readyAt: ready ? new Date().toISOString().slice(0, 10) : "",
+          };
+    setSaving(ready === undefined ? "scores" : "ready");
     try {
-      await saveCreatorScore(creator.id, score);
-      toast.success("Scores saved");
+      await saveCreatorScore(creator.id, next);
+      setScore(next);
+      toast.success(
+        ready === undefined
+          ? "Scores saved"
+          : ready
+            ? "Marked ready for a decision"
+            : "Taken back off the decision list",
+      );
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Save failed";
       toast.error(`Could not save the scores: ${msg}`);
@@ -619,15 +699,37 @@ function ReviewPanel({
         </div>
 
         <div className="flex-1 min-w-[320px]">
+          {isOwn ? (
+            <div className="rounded-xl border border-kelele-gray-border bg-white p-4 text-sm text-kelele-dark">
+              <p className="font-semibold">This is your own application.</p>
+              <p className="mt-1 text-kelele-gray-mid">
+                Nobody scores or decides their own. Another admin has to take
+                this one.
+              </p>
+            </div>
+          ) : (
+            <>
           <ScorePanel
             score={score}
             result={result}
             discipline={creator.mainSkill.discipline}
             saving={saving === "scores"}
+            disabled={reviewLoad !== "ready"}
             onChange={(patch) => setScore((prev) => ({ ...prev, ...patch }))}
-            onSave={saveScores}
+            onSave={() => saveScores()}
           />
 
+          <ReadyButton
+            ready={score.ready}
+            readyAt={score.readyAt}
+            busy={saving === "ready"}
+            disabled={reviewLoad !== "ready" || saving !== null}
+            onClick={() => saveScores(!score.ready)}
+          />
+
+          {isAdmin && <OtherSheets sheets={otherSheets} />}
+
+          {isAdmin && (
           <div className="mt-5">
             <label className="text-[11px] font-semibold uppercase tracking-widest text-kelele-gray-mid">
               Review notes
@@ -642,22 +744,25 @@ function ReviewPanel({
               className="mt-1.5 w-full px-3 py-2.5 rounded-[10px] bg-white border border-kelele-gray-border text-sm focus:outline-none focus:border-kelele-pink focus:border-[1.5px] disabled:opacity-50 disabled:cursor-not-allowed"
             />
           </div>
+          )}
 
           {reviewLoad !== "ready" && (
             <div className={`mt-5 text-sm font-semibold ${reviewLoad === "loading" ? "text-kelele-gray-mid" : "text-kelele-red"}`}>
               {reviewLoad === "loading"
-                ? "Review notes are still loading. Status changes are disabled until they arrive."
-                : "Review notes could not be loaded. Status changes are disabled to prevent overwriting existing notes."}
+                ? "The score sheet and notes are still loading. Nothing can be changed until they arrive."
+                : "The score sheet and notes could not be loaded. Nothing can be changed, so that what is already stored is not overwritten."}
             </div>
           )}
 
-          {reviewLoad === "ready" && !canVerify && (
+          {isAdmin && reviewLoad === "ready" && !canVerify && (
             <div className="mt-5 text-sm font-semibold text-kelele-red">
               Verify and Emerging are off until these are settled:{" "}
               {result.blockers.join(", ")}.
             </div>
           )}
 
+          {isAdmin ? (
+          <>
           <div className="mt-5 grid grid-cols-2 gap-2">
             <ActionButton
               onClick={() => setStatus("verified", { publish: true })}
@@ -708,7 +813,113 @@ function ReviewPanel({
             )}
             {creator.isPublic ? "Make private" : "Make public"}
           </button>
+          </>
+          ) : (
+            <p className="mt-5 text-[13px] text-kelele-gray-mid">
+              An admin verifies, turns down and publishes. Your part is the
+              score sheet above.
+            </p>
+          )}
+            </>
+          )}
         </div>
+      </div>
+    </div>
+  );
+}
+
+// A reviewer's whole say in the decision: the sheet is finished, and the
+// application is now waiting on an admin.
+function ReadyButton({
+  ready,
+  readyAt,
+  busy,
+  disabled,
+  onClick,
+}: {
+  ready: boolean;
+  readyAt: string;
+  busy: boolean;
+  disabled: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <div className="mt-3">
+      <button
+        type="button"
+        onClick={onClick}
+        disabled={disabled}
+        className={
+          "w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-[10px] text-sm font-semibold disabled:opacity-50 " +
+          (ready
+            ? "bg-kelele-green-glow text-kelele-green border border-kelele-green/30 hover:bg-white"
+            : "bg-kelele-dark text-white hover:opacity-90")
+        }
+      >
+        {busy ? (
+          <Loader2 size={15} className="animate-spin" />
+        ) : ready ? (
+          <Check size={15} />
+        ) : (
+          <Send size={15} />
+        )}
+        {ready ? "Ready for a decision" : "Mark ready for a decision"}
+      </button>
+      <p className="mt-1.5 text-[12px] text-kelele-gray-mid">
+        {ready
+          ? `Handed over${readyAt ? ` on ${readyAt}` : ""}. Press again to take it back.`
+          : "Hands this sheet to the admins. You can still change it afterwards."}
+      </p>
+    </div>
+  );
+}
+
+// What the admin needs before deciding: whose sheets are in, which are
+// finished, and what each one says.
+function OtherSheets({ sheets }: { sheets: CreatorScore[] }) {
+  if (sheets.length === 0) return null;
+  const readyCount = sheets.filter((s) => s.ready).length;
+  return (
+    <div className="mt-5 rounded-xl border border-kelele-gray-border bg-white p-4">
+      <div className="text-[11px] font-semibold uppercase tracking-widest text-kelele-gray-mid">
+        Other reviewers ({readyCount} of {sheets.length} ready)
+      </div>
+      <div className="mt-3 flex flex-col gap-3">
+        {sheets.map((s) => {
+          const r = scoreResult(s, SCORE_LABELS);
+          const comments = Object.values(s.comments).filter((c) => c.trim());
+          return (
+            <div
+              key={s.reviewerUid}
+              className="border-t border-kelele-gray-border pt-3 first:border-t-0 first:pt-0"
+            >
+              <div className="flex items-baseline justify-between gap-3">
+                <span className="text-sm font-semibold text-kelele-dark">
+                  {s.reviewerName || "A reviewer"}
+                </span>
+                <span className="text-sm font-semibold text-kelele-dark">
+                  {r.finalScore} of 18
+                </span>
+              </div>
+              <div className="mt-0.5 text-[12px] text-kelele-gray-mid">
+                {BAND_LABELS[r.band]} · {r.scoredLines} lines scored ·{" "}
+                {s.ready
+                  ? `ready${s.readyAt ? ` on ${s.readyAt}` : ""}`
+                  : "still working"}
+              </div>
+              {r.blockers.length > 0 && (
+                <div className="mt-1 text-[12px] text-kelele-red">
+                  Held up by: {r.blockers.join(", ")}.
+                </div>
+              )}
+              {comments.map((c, i) => (
+                <p key={i} className="mt-1.5 text-[13px] text-kelele-dark/85">
+                  {c}
+                </p>
+              ))}
+            </div>
+          );
+        })}
       </div>
     </div>
   );

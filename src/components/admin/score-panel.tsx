@@ -27,6 +27,7 @@ export function ScorePanel({
   result,
   discipline,
   saving,
+  disabled,
   onChange,
   onSave,
 }: {
@@ -34,6 +35,10 @@ export function ScorePanel({
   result: ScoreResult;
   discipline: string;
   saving: boolean;
+  // True until the stored sheet has arrived. A tick made before then would
+  // be wiped the moment it does, which is silent loss of a reviewer's work,
+  // so the whole sheet stays inert until it is safe to touch.
+  disabled: boolean;
   onChange: (patch: Partial<CreatorScore>) => void;
   onSave: () => void;
 }) {
@@ -48,7 +53,13 @@ export function ScorePanel({
   }
 
   return (
-    <div className="flex flex-col gap-5">
+    // A fieldset, not a prop on every control: one disabled attribute turns
+    // off every input inside it, and the browser keeps them out of the tab
+    // order too.
+    <fieldset
+      disabled={disabled}
+      className="flex flex-col gap-5 min-w-0 disabled:opacity-60"
+    >
       <div>
         <SectionLabel>Minimum requirements</SectionLabel>
         <div className="mt-2 flex flex-col gap-1.5">
@@ -152,7 +163,7 @@ export function ScorePanel({
         {saving && <Loader2 size={15} className="animate-spin" />}
         Save scores
       </button>
-    </div>
+    </fieldset>
   );
 }
 

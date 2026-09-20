@@ -202,6 +202,12 @@ export function disciplineCriterion(discipline: string): Criterion | null {
 export interface CreatorScore {
   reviewerUid: string;
   reviewerName: string;
+  // A peer reviewer scores and then hands the sheet over: "ready" says this
+  // sheet is finished and the application is waiting on an admin. Only an
+  // admin verifies, turns down or publishes, so this flag is the whole of a
+  // reviewer's say in the decision.
+  ready: boolean;
+  readyAt: string;
   minimums: Record<MinimumKey, boolean>;
   redFlags: Record<RedFlagKey, boolean>;
   overall: Record<string, number>;
@@ -221,6 +227,8 @@ export function emptyScore(reviewerUid = "", reviewerName = ""): CreatorScore {
   return {
     reviewerUid,
     reviewerName,
+    ready: false,
+    readyAt: "",
     minimums: { completeApplication: false, profilePhoto: false, portfolioMinimum: false },
     redFlags: { noFalsehoods: false, noUndisclosedAi: false, noFalseAuthorship: false },
     overall: {},
@@ -269,6 +277,8 @@ export function scoreFromFirestore(
   return {
     reviewerUid: str(data.reviewerUid) || uid,
     reviewerName: str(data.reviewerName),
+    ready: data.ready === true,
+    readyAt: str(data.readyAt),
     minimums: flagMap(data.minimums, MINIMUM_KEYS),
     redFlags: flagMap(data.redFlags, RED_FLAG_KEYS),
     overall: scoreMap(data.overall),

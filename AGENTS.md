@@ -93,6 +93,24 @@ lock admins out before `scripts/migrate-admin-permissions.mjs` runs; on
 production, rules first, then the app, then the script. Drop those halves
 only once every admin record carries `isAdmin`.
 
+A reviewer scores, an admin decides. A peer reviewer reads every
+application, writes one score sheet of their own at
+`creators/{id}/scores/{uid}`, and sets `ready` on it to hand it over. They
+cannot verify, turn down, publish or manage invites, and they cannot read
+another reviewer's sheet, so two reviewers never see each other's marks
+before they finish. The admin reads every sheet on an application and sees
+how many are ready. How many ready sheets a decision needs is the admin's
+judgement; nothing enforces a number.
+
+Nobody reviews their own application. `ownApplication()` in
+`firestore.rules` refuses a score, a review note, a status change and a
+publish on the record whose `userId` is the caller's, admins included, and
+the review screen leaves a peer reviewer's own record out of the list
+altogether. An admin's own profile is still theirs to edit, through the
+owner branch, which has never been allowed to change status or visibility.
+If an admin's own record ever has to be verified, another admin does it;
+there is no self-serve path and that is deliberate.
+
 Creators join by invite. A non-admin creator create requires
 `applyGrants/{uid}`, which only the server writes, inside the transaction in
 `src/lib/invites/server.ts` that marks the invite used. `invites` and
