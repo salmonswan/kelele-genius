@@ -80,6 +80,19 @@ The composite index on `creators` over `isPublic` then `status` is required by t
 
 Submitting an application switches the account from "finder" to "creative", through `/api/apply/creative-role`, since `firestore.rules` stops a user changing their own role and the switch has to happen server-side. Sign-in re-runs the same check, so a switch that failed at submit time heals itself the next time the person signs in. This route must never grant or remove "admin".
 
+What an account IS and what it MAY DO are separate fields. `role` is
+"finder" or "creative". `isReviewer` may open and score applications;
+`isAdmin` may also verify, turn down, publish and manage invites, and every
+admin counts as a reviewer. Only an admin writes either field: the rules
+refuse an update that changes one unless an admin makes it, so nobody
+promotes themselves. Which dashboard someone sees follows whether they hold
+a creator record, never their powers, because a reviewer with a profile is
+the normal case. The old `role == "admin"` is still accepted in
+`firestore.rules`, `userFromFirestore` and `requireAdmin` so a deploy cannot
+lock admins out before `scripts/migrate-admin-permissions.mjs` runs; on
+production, rules first, then the app, then the script. Drop those halves
+only once every admin record carries `isAdmin`.
+
 Creators join by invite. A non-admin creator create requires
 `applyGrants/{uid}`, which only the server writes, inside the transaction in
 `src/lib/invites/server.ts` that marks the invite used. `invites` and
