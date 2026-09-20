@@ -14,6 +14,7 @@ import {
   projectHasContent,
   SAMPLE_GRADIENT_COLORS,
   STEP_TITLES,
+  UPLOADS_STEP,
   TOTAL_STEPS,
   prefillFromAccount,
   type ApplyForm,
@@ -21,6 +22,7 @@ import {
   type SetForm,
 } from "@/lib/apply/schema";
 import { applicationToForm } from "@/lib/apply/converters";
+import { uploadSummary } from "@/lib/apply/uploads";
 import { softwareList } from "@/lib/constants";
 import {
   addCreator,
@@ -28,7 +30,7 @@ import {
   upsertCreator,
   type ApplicationAnswers,
 } from "@/lib/firestore/creators";
-import { uploadImage } from "@/lib/firebase/storage";
+
 import { auth } from "@/lib/firebase/client";
 import { buildInitials } from "@/types/user";
 import {
@@ -51,6 +53,7 @@ import { StepReview } from "./step-review";
 import { InviteCodeStep } from "./invite-code-step";
 import { JoinAsCreator } from "./join-as-creator";
 import { currentGrantState, resolveApplyScreen } from "./apply-screen";
+import { UploadsProvider, useUploadRunner } from "./uploads-context";
 
 // Switches the account from "finder" to "creative" now that it has an
 // application on file, so the dashboard shows the applicant their own
@@ -208,6 +211,11 @@ export function ApplyWizard({
     setForm((prev) => ({ ...prev, ...(typeof patch === "function" ? patch(prev) : patch) }));
   };
 
+  // Pictures go up as they are picked, so by the time somebody reaches
+  // Review there is usually nothing left to send.
+  const uploads = useUploadRunner(uid, set);
+  const pictures = uploadSummary(form, uploads.registry);
+
   // Messages appear only after the person presses Continue on a step with a
   // required field still empty, then clear one by one as each is filled in.
   const [checkedStep, setCheckedStep] = useState<number | null>(null);
@@ -247,28 +255,66 @@ export function ApplyWizard({
     setStep(step + 1);
   }
 
+  // A picture that did not go up would be dropped from the application
+  // without a word, so Submit stops and says which step to go back to.
+  function refusePictures(failed: number): boolean {
+    if (failed === 0) return false;
+    toast.error(
+      failed === 1
+        ? "One picture did not upload. Try it again on the Uploads step, or remove it."
+        : `${failed} pictures did not upload. Try them again on the Uploads step, or remove them.`,
+    );
+    setStep(UPLOADS_STEP);
+    return true;
+  }
+
   async function handleSubmit() {
     if (answersLoad !== "ready") return;
     if (!checkStep()) return;
+    if (refusePictures(pictures.failed)) return;
     setSubmitting(true);
     try {
-      // The storage path is keyed by the uploader's own auth uid (the rule
-      // checks request.auth.uid against the path, not against who owns the
-      // creator record), so an admin editing someone else's profile still
-      // uploads under their own uid.
-      const uid = user && !user.isGuest ? user.uid : "";
+      // The record's owner. The wizard refuses to render for a signed-out
+      // visitor, so this is a real uid by the time Submit can be pressed.
+      const ownerUid = user && !user.isGuest ? user.uid : "";
 
-      // photoFile is the newly cropped blob awaiting upload; photoUrl is
-      // whatever the record already has (set when editing). Only fall back
-      // to photoUrl when there is nothing new to upload, so an edit never
-      // silently blanks an existing photo.
-      const profilePhotoUrl = form.photoFile
-        ? await uploadImage(form.photoFile, uid)
+      // Pictures started going up the moment they were picked, so this is
+      // normally instant. It only waits when somebody reached Submit faster
+      // than their last picture did, and the button says so while it waits.
+      //
+      // The addresses come from the uploads rather than from `form`, because
+      // the form this function captured is older than the uploads it is
+      // waiting on.
+      const address = async (e: ImageEntry): Promise<string | null> => {
+        if (e.uploadedUrl) return e.uploadedUrl;
+        if (e.token) return uploads.wait(e.token);
+        return "";
+      };
+
+      // photoUrl is whatever the record already has (set when editing), or
+      // the address of the picture just sent. Only fall back to it when
+      // nothing new is on its way, so an edit never silently blanks a photo.
+      const profilePhotoUrl = form.photoToken
+        ? await uploads.wait(form.photoToken)
         : (form.photoUrl ?? "");
 
-      // Each picked picture is uploaded, and each saved one keeps its address.
-      const upload = async (e: ImageEntry) =>
-        e.file ? await uploadImage(e.file, uid) : (e.uploadedUrl ?? "");
+      // Everything still in the air, waited for together rather than one
+      // after another.
+      const entries = [
+        ...form.heroImages.filter(hasImage),
+        ...form.gallery.filter(hasImage),
+        ...form.projects.flatMap((p) => p.images.filter(hasImage)),
+      ];
+      const settled = await Promise.all(entries.map(address));
+      const missing = settled.filter((url) => url === null).length
+        + (profilePhotoUrl === null ? 1 : 0);
+      // The finally below puts the button back.
+      if (refusePictures(missing)) return;
+      const photoUrl = profilePhotoUrl ?? "";
+
+      const urls = new Map<ImageEntry, string>();
+      entries.forEach((e, i) => urls.set(e, settled[i] ?? ""));
+      const upload = async (e: ImageEntry) => urls.get(e) ?? "";
 
       const heroUrls: string[] = [];
       for (const h of form.heroImages.filter(hasImage)) heroUrls.push(await upload(h));
@@ -335,7 +381,7 @@ export function ApplyWizard({
         name: form.name.trim(),
         initials: buildInitials(form.name.trim()),
         companyName: form.company.trim(),
-        profilePhotoUrl,
+        profilePhotoUrl: photoUrl,
         artistName: form.artistName.trim() || null,
         companyRole: form.companyRole,
         mainSkill,
@@ -376,7 +422,7 @@ export function ApplyWizard({
       if (editMode && editCreatorId) {
         await upsertCreator(editCreatorId, creatorData, answers);
       } else {
-        await addCreator(uid, creatorData, answers);
+        await addCreator(ownerUid, creatorData, answers);
         await switchToCreativeRole();
       }
       setSubmitted(true);
@@ -452,6 +498,7 @@ export function ApplyWizard({
     );
 
   return (
+    <UploadsProvider value={uploads}>
     <div className="min-h-screen flex flex-col">
       <header className="bg-white border-b border-kelele-gray-border">
         <div className="mx-auto max-w-[720px] flex items-center gap-3 px-6 h-14">
@@ -514,6 +561,18 @@ export function ApplyWizard({
                 ? "1 thing to fix above"
                 : `${problems.length} things to fix above`}
             </span>
+          ) : pictures.failed > 0 ? (
+            <span role="status" className="text-[13px] font-medium text-kelele-pink">
+              {pictures.failed === 1
+                ? "1 picture did not upload"
+                : `${pictures.failed} pictures did not upload`}
+            </span>
+          ) : pictures.uploading > 0 ? (
+            <span role="status" className="text-[13px] text-kelele-gray-mid">
+              {pictures.uploading === 1
+                ? "1 picture still uploading"
+                : `${pictures.uploading} pictures still uploading`}
+            </span>
           ) : (
             <span className="text-[13px] text-kelele-gray-mid">
               {step + 1} of {TOTAL_STEPS}
@@ -527,7 +586,11 @@ export function ApplyWizard({
               className="px-6 py-2.5 rounded-[10px] bg-kelele-green text-white text-sm font-semibold hover:opacity-90 disabled:opacity-60 flex items-center gap-2"
             >
               {submitting && <Loader2 size={16} className="animate-spin" />}
-              {editMode ? "Save Changes" : "Submit Application"}
+              {submitting && pictures.uploading > 0
+                ? "Finishing your pictures..."
+                : editMode
+                  ? "Save Changes"
+                  : "Submit Application"}
             </button>
           ) : (
             <button
@@ -541,6 +604,7 @@ export function ApplyWizard({
         </div>
       </footer>
     </div>
+    </UploadsProvider>
   );
 }
 

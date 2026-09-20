@@ -154,3 +154,37 @@ in and is still sent on to `next`, which is what carries an invite code
 through; `src/proxy.test.ts` holds both halves, and
 `.superpowers/sdd/2026-09-18-creator-invites/stale-cookie-check.mjs` drives a
 real browser that holds a forged stale cookie.
+
+# Pictures in the application
+
+A picture is uploaded the moment it is picked and shrunk, not when the
+application is submitted. Submitting used to send every picture one after
+another, two round trips each, which measured 20.6 seconds for eight
+pictures against staging while the person watched a button spinner. Now
+Submit only writes the two documents, about a second.
+
+The uploads are owned by the wizard, in `useUploadRunner`, never by a
+picture slot. A slot belongs to one step and is thrown away the moment
+somebody moves to the next, so a slot that owned its upload would lose the
+result exactly when a person fills the form at a normal pace. Each slot
+carries a `token` instead, and `placeUploadedUrl` in
+`src/lib/apply/uploads.ts` puts a finished upload back by token rather than
+by position. When no slot carries that token any more the result is dropped
+on purpose: the picture was removed or replaced while it was in the air, and
+writing it back would bring a deleted picture back to life.
+
+Submit refuses while any picture failed, names how many, and returns to the
+Uploads step, because a picture with no address would otherwise vanish from
+the application without a word. It waits for anything still going up and
+says so on the button.
+
+This trades the wait for rubbish in storage: a picture that is removed,
+replaced or simply abandoned halfway through the form is already uploaded
+and nothing points at it. The browser cannot tidy up, and must not be able
+to: `storage.rules` grants create and no delete, so that nobody can wipe the
+pictures on their own live profile. `scripts/sweep-orphan-uploads.mjs` does
+the tidying with the Admin SDK. It reports and deletes nothing unless given
+`--delete`, skips anything younger than seven days (a half-finished
+application is still holding those), and needs `--yes-production` on top of
+`--delete` before it will touch production. Run it there only after reading
+what the report lists.

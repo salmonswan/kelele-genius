@@ -127,7 +127,12 @@ export function StepReview({
 
       <div className="flex flex-col gap-3">
         <div className="flex items-center gap-3">
-          <Thumb entry={{ file: form.photoFile, uploadedUrl: form.photoUrl, fileName: null }} round label="Profile picture" />
+          <Thumb entry={{
+              file: form.photoFile,
+              uploadedUrl: form.photoUrl,
+              fileName: null,
+              token: form.photoToken,
+            }} round label="Profile picture" />
           <span className="text-[13px] font-semibold text-kelele-gray-mid">Profile picture</span>
         </div>
         <ThumbRow label={`Hero images (${heroes.length})`} entries={heroes} />

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { applicationToForm, creatorToApplyForm } from "./converters";
+import { emptyImage } from "./schema";
 import { creatorFromFirestore, toPublicCreator } from "@/types/creator";
 import { EMPTY_APPLICATION } from "@/types/creator-application";
 
@@ -34,7 +35,12 @@ describe("creatorToApplyForm", () => {
     const form = creatorToApplyForm(c);
     expect(form.videoUrls).toEqual(["https://youtu.be/a", "https://vimeo.com/2"]);
     expect(form.projects).toEqual([
-      { title: "Film", videoUrls: [""], images: [{ file: null, uploadedUrl: "https://x/p.jpg", fileName: null }] },
+      {
+        title: "Film",
+        videoUrls: [""],
+        // token is null: a picture already stored has nothing on its way up.
+        images: [{ ...emptyImage(), uploadedUrl: "https://x/p.jpg" }],
+      },
     ]);
   });
 });

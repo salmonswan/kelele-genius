@@ -3,6 +3,7 @@ import {
   canProceed,
   EMAIL_MESSAGE,
   emptyForm,
+  emptyImage,
   INSTAGRAM_MESSAGE,
   isEmail,
   LINK_MESSAGE,
@@ -146,7 +147,7 @@ describe("stepProblems", () => {
     ]);
   });
 
-  const img = (url: string | null) => ({ file: null, uploadedUrl: url, fileName: null });
+  const img = (url: string | null) => ({ ...emptyImage(), uploadedUrl: url });
   const uploads = {
     ...emptyForm,
     photoUrl: "https://example.com/me.jpg",

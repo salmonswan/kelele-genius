@@ -1,13 +1,14 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { UserRound } from "lucide-react";
+import { Loader2, RotateCw, UserRound } from "lucide-react";
 import type { ApplyForm, SetForm } from "@/lib/apply/schema";
 import { shrinkImage } from "@/lib/apply/shrink-image";
 import { buildInitials } from "@/types/user";
 import { FieldError, FieldLabel } from "./form-primitives";
 import { PhotoCropper } from "./photo-cropper";
 import { useObjectUrl } from "./use-object-url";
+import { useUploads } from "./uploads-context";
 
 export const PHOTO_HINT =
   "🚀 You don’t have to look “corporate” by the way, we’d rather get a glimpse of your personality.";
@@ -27,11 +28,15 @@ export function PhotoField({
   const [fileError, setFileError] = useState<string | null>(null);
   const [brokenSrc, setBrokenSrc] = useState<string | null>(null);
   const previewUrl = useObjectUrl(form.photoFile);
+  const uploads = useUploads();
+  const upload = form.photoToken ? uploads.registry[form.photoToken] : undefined;
 
   const hasPhoto = !!(form.photoFile || form.photoUrl);
   const initials = form.name.trim() ? buildInitials(form.name.trim()) : "";
+  // Their own copy while it goes up, so the picture appears at once.
   const src = previewUrl ?? form.photoUrl;
-  const message = fileError ?? error;
+  const message =
+    upload?.state === "failed" ? upload.message : (fileError ?? error);
 
   function pickFile(file: File | null) {
     setFileError(null);
@@ -51,7 +56,8 @@ export function PhotoField({
   }
 
   function removePhoto() {
-    set({ photoFile: null, photoUrl: null });
+    uploads.forget(form.photoToken);
+    set({ photoFile: null, photoUrl: null, photoToken: null });
     if (fileRef.current) fileRef.current.value = "";
   }
 
@@ -118,6 +124,22 @@ export function PhotoField({
           )}
         </div>
       </div>
+      {upload?.state === "uploading" && (
+        <p role="status" className="flex items-center gap-1.5 text-[12px] text-kelele-gray-mid">
+          <Loader2 size={12} className="animate-spin" />
+          Uploading your picture
+        </p>
+      )}
+      {upload?.state === "failed" && (
+        <button
+          type="button"
+          onClick={() => form.photoToken && uploads.retry(form.photoToken)}
+          className="self-start flex items-center gap-1.5 text-[12px] font-semibold text-kelele-pink hover:underline"
+        >
+          <RotateCw size={12} />
+          Try again
+        </button>
+      )}
       <FieldError id="apply-photo-error" message={message} />
 
       {pendingFile && (
@@ -129,7 +151,10 @@ export function PhotoField({
             closeCropper();
             try {
               const small = await shrinkImage(blob);
-              set({ photoFile: small, photoUrl: null });
+              // The old photo is on its way out; stop watching its upload
+              // before the new one starts.
+              uploads.forget(form.photoToken);
+              set({ photoFile: small, photoUrl: null, photoToken: uploads.start(small) });
             } catch (err) {
               setFileError(err instanceof Error ? err.message : "We could not use this picture.");
             }

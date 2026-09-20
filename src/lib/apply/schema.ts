@@ -17,12 +17,16 @@ export interface ExternalLinkEntry {
   url: string;
 }
 
-// A picture slot: a newly picked (and already shrunk) file waiting to be
-// uploaded, or the address of one saved earlier.
+// A picture slot: a newly picked (and already shrunk) file, the address of
+// one already stored, or both while the upload is in the air. The picture is
+// sent the moment it is picked, so by submit time uploadedUrl is normally
+// already filled in. `token` names the upload that will fill it, and is null
+// whenever nothing is on its way. See src/lib/apply/uploads.ts.
 export interface ImageEntry {
   file: Blob | null;
   uploadedUrl: string | null;
   fileName: string | null;
+  token: string | null;
 }
 
 export interface GalleryEntry extends ImageEntry {
@@ -46,8 +50,9 @@ export interface ApplyForm {
   companyRole: CompanyRole;
   location: string;
   bio: string;
-  photoFile: Blob | null; // cropped, not yet uploaded
-  photoUrl: string | null; // already uploaded, used when editing
+  photoFile: Blob | null; // the cropped picture, shown while it uploads
+  photoUrl: string | null; // its stored address, filled in once it lands
+  photoToken: string | null; // names the upload on its way, else null
 
   // Step 1
   mainDiscipline: string | null;
@@ -119,7 +124,12 @@ export const MAX_PROJECT_IMAGES = 6;
 // Pictures bigger than this are made smaller in the browser before upload.
 export const IMAGE_MAX_BYTES = 2 * 1024 * 1024;
 
-export const emptyImage = (): ImageEntry => ({ file: null, uploadedUrl: null, fileName: null });
+export const emptyImage = (): ImageEntry => ({
+  file: null,
+  uploadedUrl: null,
+  fileName: null,
+  token: null,
+});
 
 export const STEP_TITLES = [
   "About You",
@@ -130,6 +140,10 @@ export const STEP_TITLES = [
   "Uploads",
   "Review",
 ] as const;
+
+// Where every picture is picked, so where a failed upload has to be put
+// right. Read from the titles so the two cannot drift apart.
+export const UPLOADS_STEP = STEP_TITLES.indexOf("Uploads");
 
 export const emptyForm: ApplyForm = {
   name: "",
@@ -143,6 +157,7 @@ export const emptyForm: ApplyForm = {
   bio: "",
   photoFile: null,
   photoUrl: null,
+  photoToken: null,
 
   mainDiscipline: null,
   mainSpecifications: [],

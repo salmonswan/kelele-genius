@@ -2,7 +2,10 @@ import { emptyImage, HERO_COUNT, type ApplyForm, type ImageEntry } from "./schem
 import type { PublicCreator } from "@/types/creator";
 import type { CreatorApplication } from "@/types/creator-application";
 
-const saved = (url: string): ImageEntry => ({ file: null, uploadedUrl: url, fileName: null });
+const saved = (url: string): ImageEntry => ({
+  ...emptyImage(),
+  uploadedUrl: url,
+});
 
 // The private answers are not part of the creator record, so the form starts
 // with them empty and applicationToForm fills them in once they load.
@@ -29,6 +32,7 @@ export function creatorToApplyForm(c: PublicCreator): ApplyForm {
     bio: c.bio,
     photoFile: null,
     photoUrl: c.profilePhotoUrl || null,
+    photoToken: null,
 
     mainDiscipline: c.mainSkill.discipline || null,
     mainSpecifications: [...c.mainSkill.specifications],
