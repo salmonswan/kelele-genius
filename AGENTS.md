@@ -115,10 +115,14 @@ Creators join by invite. A non-admin creator create requires
 `applyGrants/{uid}`, which only the server writes, inside the transaction in
 `src/lib/invites/server.ts` that marks the invite used. `invites` and
 `applyGrants` have no client write at all. Invite documents are keyed by the
-SHA-256 of the code, and the code itself is never stored or logged. On
-production, deploy the app before these rules: rules first would refuse
-uninvited applications with a raw Firestore error, because the code screen
-would not exist yet. `scripts/check-invite-rules.mjs` checks the rules against
+SHA-256 of the code, and the code itself is never stored or logged. The
+invite gate must reach production AFTER the app, or an uninvited person
+applying meets a raw Firestore error because the code screen does not exist
+yet. The private answers rule below must reach production BEFORE the app.
+Both live in this one rules file, so the cutover deploys the rules twice
+with the app in between: see
+docs/superpowers/plans/2026-09-20-production-cutover.md, which is the only
+correct order and is not obvious from either paragraph alone. `scripts/check-invite-rules.mjs` checks the rules against
 staging and refuses any other project.
 
 Answers only reviewers see live at `creators/{id}/application/current`:
@@ -128,9 +132,11 @@ accepted (`termsAcceptedAt`, stamped by the server). Owner and admins read
 it. It is written in the same batch as the creator document, so the rule
 checks ownership with `getAfter`. Do not move these fields onto the creator
 document, for the same reason as reviewer notes. `scripts/check-application-rules.mjs`
-checks this rule against staging. On production, deploy these rules BEFORE the
-app: the app writes this document on every submit, and without the rule every
-application would fail to save.
+checks this rule against staging. On production this rule must land BEFORE
+the app, because the app writes this document on every submit and without
+the rule every application fails to save. That is the opposite order to the
+invite gate above, which is why the cutover plan splits the rules deploy in
+two.
 
 # Signing in
 
