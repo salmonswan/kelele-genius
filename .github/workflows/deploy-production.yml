@@ -9,65 +9,100 @@ concurrency:
   group: deploy-production
   cancel-in-progress: false
 
+permissions:
+  id-token: write
+  contents: read
+
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    env:
+      GROUP: rg-genius-prod
+      APP: ca-genius-web-prod
+      REGISTRY: crfikia
+      SITE: https://genius.kelelecollective.org
+      PROJECT: kelele-genius
     steps:
       - uses: actions/checkout@v4
 
-      - name: Configure SSH
-        run: |
-          mkdir -p ~/.ssh
-          echo "${{ secrets.DEPLOY_SSH_KEY }}" > ~/.ssh/deploy_key
-          chmod 600 ~/.ssh/deploy_key
-          ssh-keyscan -H "${{ secrets.DEPLOY_HOST }}" >> ~/.ssh/known_hosts
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
 
-      # --exclude='.env' is load bearing. Without it, --delete removes the
-      # server's environment file and the next build has no Firebase config,
-      # no port, no container name and no service account path.
-      - name: Sync source to server
-        run: |
-          rsync -az --delete \
-            -e "ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes" \
-            --exclude='.env' --exclude='.env.*' \
-            --exclude='node_modules' --exclude='.next' --exclude='.git' \
-            --exclude='tsconfig.tsbuildinfo' \
-            ./ root@${{ secrets.DEPLOY_HOST }}:/root/kelele_web_next/
+      - name: Install the container apps commands
+        run: az extension add --name containerapp --upgrade --only-show-errors
 
-      - name: Build and restart
+      # The production CMS runs on its own Azure address for now, and that
+      # address is fixed for the life of the container apps environment.
+      - name: Work out the CMS address
         run: |
-          ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes root@${{ secrets.DEPLOY_HOST }} \
-            'cd /root/kelele_web_next && docker compose up -d --build --wait'
+          domain="$(az containerapp env show -g "$GROUP" -n cae-genius-prod --query properties.defaultDomain -o tsv)"
+          echo "CMS=https://ca-genius-cms-prod.$domain" >> "$GITHUB_ENV"
 
-      # Retry rather than sample once. Even with --wait, nginx can briefly serve
-      # 502 while it re-establishes the upstream after the container is
-      # recreated, and a single sample turns that into a false failure.
-      - name: Verify production responds
+      - name: Read this environment's build values
+        run: |
+          printf '%s\n' "${{ vars.BUILD_ENV_PROD }}" > build.env
+          n=$(grep -c '^NEXT_PUBLIC_' build.env)
+          echo "$n build values"
+          test "$n" -ge 8
+
+      - name: Build the image in Azure
+        run: |
+          set -a; . ./build.env; set +a
+          if [ "$NEXT_PUBLIC_FIREBASE_PROJECT_ID" != "$PROJECT" ]; then
+            echo "build values name $NEXT_PUBLIC_FIREBASE_PROJECT_ID, expected $PROJECT"
+            exit 1
+          fi
+          az acr build --registry "$REGISTRY" --image "genius-web:${GITHUB_SHA::7}" . \
+            --build-arg NEXT_PUBLIC_FIREBASE_API_KEY="$NEXT_PUBLIC_FIREBASE_API_KEY" \
+            --build-arg NEXT_PUBLIC_FIREBASE_APP_ID="$NEXT_PUBLIC_FIREBASE_APP_ID" \
+            --build-arg NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID="$NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID" \
+            --build-arg NEXT_PUBLIC_FIREBASE_PROJECT_ID="$NEXT_PUBLIC_FIREBASE_PROJECT_ID" \
+            --build-arg NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN="$NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN" \
+            --build-arg NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET="$NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET" \
+            --build-arg NEXT_PUBLIC_COMING_SOON=false \
+            --build-arg NEXT_PUBLIC_SANITY_PROJECT_ID="$NEXT_PUBLIC_SANITY_PROJECT_ID" \
+            --build-arg NEXT_PUBLIC_SANITY_DATASET="$NEXT_PUBLIC_SANITY_DATASET" \
+            --build-arg NEXT_PUBLIC_CMS_URL="$CMS"
+
+      - name: Point the app at the new image
+        run: |
+          login="$(az acr show -n "$REGISTRY" --query loginServer -o tsv)"
+          az containerapp update -g "$GROUP" -n "$APP" \
+            --image "$login/genius-web:${GITHUB_SHA::7}" \
+            --revision-suffix "p${GITHUB_SHA::7}"
+
+      - name: Verify the site answers
         run: |
           for i in $(seq 1 20); do
-            code=$(curl -s -o /dev/null -w "%{http_code}" https://genius.kelelecollective.org/ || echo 000)
+            code=$(curl -s -o /dev/null -w "%{http_code}" "$SITE/api/health" || echo 000)
             echo "attempt $i: $code"
             if [ "$code" = "200" ]; then exit 0; fi
-            sleep 5
+            sleep 10
           done
-          echo "production did not return 200 within 100 seconds"
+          echo "production did not return 200 within 200 seconds"
           exit 1
 
-      # Production must never be built against the staging Firebase project.
-      # A wrong build arg here would point live users at staging data, and the
-      # inlined project id in the built assets is the only place it shows.
-      - name: Verify production bundle is not wired to staging Firebase
+      # Production reading the staging Firebase project would put live users on
+      # test data, and reading the staging CMS would put unreviewed copy in
+      # front of them. Both are inlined at build time.
+      - name: Verify production is wired to production
         run: |
-          found=$(ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes root@${{ secrets.DEPLOY_HOST }} \
-            'docker exec kelele-web-next sh -c "grep -rhoE \"kelele-genius[a-z-]*\" .next/static 2>/dev/null | sort -u"')
-          echo "bundle references: $found"
-          test "$found" = "kelele-genius"
+          health=$(curl -s "$SITE/api/health")
+          echo "$health"
+          echo "$health" | grep -q "\"firebaseProjectId\":\"$PROJECT\""
+          echo "$health" | grep -q "\"cms\":\"$CMS\""
 
-      # Production reading the staging CMS would put unreviewed staging
-      # copy in front of live users.
-      - name: Verify production reads the production CMS
+      # The opposite of the staging check. Production must be findable, so a
+      # noindex header reaching it is a defect, not a safeguard.
+      - name: Verify production is NOT hidden from search results
         run: |
-          found=$(ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes root@${{ secrets.DEPLOY_HOST }} \
-            'curl -s http://127.0.0.1:8032/api/health')
-          echo "health: $found"
-          echo "$found" | grep -q '"cms":"https://cms.fikia.app"'
+          headers=$(curl -s -D - -o /dev/null "$SITE/")
+          echo "$headers" | head -1
+          if echo "$headers" | grep -i "^x-robots-tag"; then
+            echo "production is telling search engines to stay away. NOINDEX is set where it must not be."
+            exit 1
+          fi
+          echo "no x-robots-tag, which is correct here"

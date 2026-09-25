@@ -9,78 +9,113 @@ concurrency:
   group: deploy-staging
   cancel-in-progress: false
 
+# id-token is what lets this run prove to Azure who it is. There is no key and
+# no password anywhere in this repository or in its secrets.
+permissions:
+  id-token: write
+  contents: read
+
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    env:
+      GROUP: rg-genius-staging
+      APP: ca-genius-web-staging
+      REGISTRY: crfikia
+      SITE: https://genius-staging.fikia.app
+      CMS: https://cms-staging.fikia.app
+      PROJECT: kelele-genius-staging
     steps:
       - uses: actions/checkout@v4
 
-      - name: Configure SSH
-        run: |
-          mkdir -p ~/.ssh
-          echo "${{ secrets.DEPLOY_SSH_KEY }}" > ~/.ssh/deploy_key
-          chmod 600 ~/.ssh/deploy_key
-          ssh-keyscan -H "${{ secrets.DEPLOY_HOST }}" >> ~/.ssh/known_hosts
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
 
-      # --exclude='.env' is load bearing. Without it, --delete removes the
-      # server's environment file and the next build has no Firebase config,
-      # no port, no container name and no service account path.
-      - name: Sync source to server
-        run: |
-          rsync -az --delete \
-            -e "ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes" \
-            --exclude='.env' --exclude='.env.*' \
-            --exclude='node_modules' --exclude='.next' --exclude='.git' \
-            --exclude='tsconfig.tsbuildinfo' \
-            ./ root@${{ secrets.DEPLOY_HOST }}:/root/kelele_web_next_staging/
+      - name: Install the container apps commands
+        run: az extension add --name containerapp --upgrade --only-show-errors
 
-      - name: Build and restart
+      # Every NEXT_PUBLIC_ value is inlined into the browser bundle, so all of
+      # them are public by design. Nothing secret is written here.
+      - name: Read this environment's build values
         run: |
-          ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes root@${{ secrets.DEPLOY_HOST }} \
-            'cd /root/kelele_web_next_staging && docker compose up -d --build --wait'
+          printf '%s\n' "${{ vars.BUILD_ENV_STAGING }}" > build.env
+          n=$(grep -c '^NEXT_PUBLIC_' build.env)
+          echo "$n build values"
+          # Zero would mean the variable is unset, and every build arg below
+          # would then be empty. The Dockerfile refuses that, but it refuses
+          # after a five minute build, so refuse here instead.
+          test "$n" -ge 8
 
-      # Retry rather than sample once. Even with --wait, the app can need another
-      # moment before it answers, and a single sample turns that into a false
-      # failure that looks like a broken deploy.
-      - name: Verify container responds
+      - name: Build the image in Azure
+        run: |
+          set -a; . ./build.env; set +a
+          if [ "$NEXT_PUBLIC_FIREBASE_PROJECT_ID" != "$PROJECT" ]; then
+            echo "build values name $NEXT_PUBLIC_FIREBASE_PROJECT_ID, expected $PROJECT"
+            exit 1
+          fi
+          az acr build --registry "$REGISTRY" --image "genius-web:${GITHUB_SHA::7}" . \
+            --build-arg NEXT_PUBLIC_FIREBASE_API_KEY="$NEXT_PUBLIC_FIREBASE_API_KEY" \
+            --build-arg NEXT_PUBLIC_FIREBASE_APP_ID="$NEXT_PUBLIC_FIREBASE_APP_ID" \
+            --build-arg NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID="$NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID" \
+            --build-arg NEXT_PUBLIC_FIREBASE_PROJECT_ID="$NEXT_PUBLIC_FIREBASE_PROJECT_ID" \
+            --build-arg NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN="$NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN" \
+            --build-arg NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET="$NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET" \
+            --build-arg NEXT_PUBLIC_COMING_SOON=false \
+            --build-arg NEXT_PUBLIC_SANITY_PROJECT_ID="$NEXT_PUBLIC_SANITY_PROJECT_ID" \
+            --build-arg NEXT_PUBLIC_SANITY_DATASET="$NEXT_PUBLIC_SANITY_DATASET" \
+            --build-arg NEXT_PUBLIC_CMS_URL="$CMS"
+
+      # --revision-suffix makes each deploy its own revision, so a bad one can
+      # be pointed away from rather than rebuilt.
+      - name: Point the app at the new image
+        run: |
+          login="$(az acr show -n "$REGISTRY" --query loginServer -o tsv)"
+          az containerapp update -g "$GROUP" -n "$APP" \
+            --image "$login/genius-web:${GITHUB_SHA::7}" \
+            --revision-suffix "s${GITHUB_SHA::7}"
+
+      # Retry rather than sample once. A new revision needs a moment to take
+      # traffic, and a single sample turns that into a false failure.
+      - name: Verify the site answers
         run: |
           for i in $(seq 1 20); do
-            code=$(ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes root@${{ secrets.DEPLOY_HOST }} \
-              'curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:8035/' || echo 000)
+            code=$(curl -s -o /dev/null -w "%{http_code}" "$SITE/api/health" || echo 000)
             echo "attempt $i: $code"
             if [ "$code" = "200" ]; then exit 0; fi
-            sleep 5
+            sleep 10
           done
-          echo "staging container did not return 200 within 100 seconds"
+          echo "staging did not return 200 within 200 seconds"
           exit 1
 
-      # 401 proves nginx, TLS and the auth wall are all alive, without putting
-      # the staging password into GitHub secrets.
-      # Staging has no password wall since 2026-09-19 (the owner removed it:
-      # it blocked the invite flow's own sign-in header). What keeps it out
-      # of search results is the noindex header, so that is what is checked.
+      # Staging must never be built against the production Firebase project or
+      # read the production CMS. Both are inlined at build time, so the running
+      # app is the only place either can be proven.
+      - name: Verify staging is wired to staging
+        run: |
+          health=$(curl -s "$SITE/api/health")
+          echo "$health"
+          echo "$health" | grep -q "\"firebaseProjectId\":\"$PROJECT\""
+          echo "$health" | grep -q "\"cms\":\"$CMS\""
+
+      # Nothing sits in front of the app on Azure, so this header comes from
+      # the app itself now. It is the only thing keeping a full copy of the
+      # site out of search results.
       - name: Verify staging is kept out of search results
         run: |
-          headers=$(curl -s -D - -o /dev/null https://genius-staging.fikia.app/apply)
+          headers=$(curl -s -D - -o /dev/null "$SITE/apply")
           echo "$headers" | head -1
           echo "$headers" | grep -i "^x-robots-tag: noindex"
 
-      # Staging must never be built against the production Firebase project.
-      # The project id is inlined into the client bundle at build time, so the
-      # built assets are the only place this can be proven.
-      - name: Verify staging bundle is not wired to production Firebase
+      # The Firebase key arrives from the key vault as a value. A reference
+      # that failed to resolve hands the container an empty string, and the app
+      # still starts and still answers the health check above, because neither
+      # touches Firebase. This route does.
+      - name: Verify the Firebase key arrived
         run: |
-          found=$(ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes root@${{ secrets.DEPLOY_HOST }} \
-            'docker exec kelele-web-next-staging sh -c "grep -rhoE \"kelele-genius[a-z-]*\" .next/static 2>/dev/null | sort -u"')
-          echo "bundle references: $found"
-          test "$found" = "kelele-genius-staging"
-
-      # A staging build wired to the production CMS would let a staging edit
-      # change live content. The CMS address is inlined at build time, so the
-      # running container is the only place it can be confirmed.
-      - name: Verify staging reads the staging CMS
-        run: |
-          found=$(ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes root@${{ secrets.DEPLOY_HOST }} \
-            'curl -s http://127.0.0.1:8035/api/health')
-          echo "health: $found"
-          echo "$found" | grep -q '"cms":"https://cms-staging.fikia.app"'
+          body=$(curl -s -X POST "$SITE/api/invites/check" \
+                 -H 'content-type: application/json' --data '{"code":"ZZZZ-ZZZZ"}')
+          echo "$body"
+          echo "$body" | grep -q '"reason":"unknown"'

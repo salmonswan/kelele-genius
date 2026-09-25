@@ -1,0 +1,67 @@
+// The identity GitHub Actions signs in as. It trusts GitHub's own token for
+// two named branches, so nothing has to be stored in GitHub except three
+// values that are not secret.
+//
+// Its rights are deliberately small: push an image to the registry, and update
+// the two website container apps. It cannot touch a database, a vault or a
+// network.
+
+param location string = 'southafricanorth'
+param identityName string = 'id-github-genius'
+param registryName string = 'crfikia'
+param repository string = 'salmonswan/kelele-genius'
+
+var tags = {
+  project: 'fikia'
+  env: 'shared'
+  owner: 'fikia'
+}
+
+// AcrPush: push and pull images. It cannot delete a repository.
+var acrPush = '8311e382-0749-4cb8-b61a-304f252e45ec'
+
+resource uami 'Microsoft.ManagedIdentity/userAssignedIdentities@2023-01-31' = {
+  name: identityName
+  location: location
+  tags: tags
+}
+
+// One credential per branch. A push to any other branch gets a token GitHub
+// will happily issue and Azure will refuse, which is the point.
+resource federatedDevelop 'Microsoft.ManagedIdentity/userAssignedIdentities/federatedIdentityCredentials@2023-01-31' = {
+  parent: uami
+  name: 'github-develop'
+  properties: {
+    issuer: 'https://token.actions.githubusercontent.com'
+    subject: 'repo:${repository}:ref:refs/heads/develop'
+    audiences: [ 'api://AzureADTokenExchange' ]
+  }
+}
+
+resource federatedMain 'Microsoft.ManagedIdentity/userAssignedIdentities/federatedIdentityCredentials@2023-01-31' = {
+  parent: uami
+  name: 'github-main'
+  properties: {
+    issuer: 'https://token.actions.githubusercontent.com'
+    subject: 'repo:${repository}:ref:refs/heads/main'
+    audiences: [ 'api://AzureADTokenExchange' ]
+  }
+  dependsOn: [ federatedDevelop ]
+}
+
+resource registry 'Microsoft.ContainerRegistry/registries@2023-07-01' existing = {
+  name: registryName
+}
+
+resource pushRole 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  name: guid(registry.id, uami.id, acrPush)
+  scope: registry
+  properties: {
+    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', acrPush)
+    principalId: uami.properties.principalId
+    principalType: 'ServicePrincipal'
+  }
+}
+
+output principalId string = uami.properties.principalId
+output clientId string = uami.properties.clientId
