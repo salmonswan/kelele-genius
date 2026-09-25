@@ -11,6 +11,9 @@ param identityName string = 'id-github-genius'
 param registryName string = 'crfikia'
 param repository string = 'salmonswan/kelele-genius'
 
+@description('The same repository written with its numeric owner and repository ids. This repo is opted into GitHub\'s immutable subject claims, so the token it presents carries these numbers rather than the readable names, and a credential matching only the readable form is refused. Read them with: gh api repos/<owner>/<repo> --jq \'{o: .owner.id, r: .id}\'')
+param repositoryImmutable string = 'salmonswan@90113895/kelele-genius@1216919788'
+
 var tags = {
   project: 'fikia'
   env: 'shared'
@@ -47,6 +50,32 @@ resource federatedMain 'Microsoft.ManagedIdentity/userAssignedIdentities/federat
     audiences: [ 'api://AzureADTokenExchange' ]
   }
   dependsOn: [ federatedDevelop ]
+}
+
+// The two credentials that actually match what this repository's runs present.
+// The readable pair above is kept because the setting can be turned off again,
+// and a credential that matches nothing costs nothing.
+resource federatedDevelopImmutable 'Microsoft.ManagedIdentity/userAssignedIdentities/federatedIdentityCredentials@2023-01-31' = {
+  parent: uami
+  name: 'github-develop-ids'
+  properties: {
+    issuer: 'https://token.actions.githubusercontent.com'
+    subject: 'repo:${repositoryImmutable}:ref:refs/heads/develop'
+    audiences: [ 'api://AzureADTokenExchange' ]
+  }
+  // Azure refuses two of these being created at once, so they go in a chain.
+  dependsOn: [ federatedMain ]
+}
+
+resource federatedMainImmutable 'Microsoft.ManagedIdentity/userAssignedIdentities/federatedIdentityCredentials@2023-01-31' = {
+  parent: uami
+  name: 'github-main-ids'
+  properties: {
+    issuer: 'https://token.actions.githubusercontent.com'
+    subject: 'repo:${repositoryImmutable}:ref:refs/heads/main'
+    audiences: [ 'api://AzureADTokenExchange' ]
+  }
+  dependsOn: [ federatedDevelopImmutable ]
 }
 
 resource registry 'Microsoft.ContainerRegistry/registries@2023-07-01' existing = {
