@@ -14,3 +14,15 @@ AGENTS.md
 CLAUDE.md
 .vscode
 .idea
+
+# Nested copies too, not only the one at the root. A `.dockerignore` line
+# without `**/` matches the root path only, so a checkout somewhere inside the
+# tree carried its whole node_modules into the build context.
+**/node_modules
+**/.next
+
+# Agent worktrees. These are throwaway checkouts, each with its own
+# node_modules, and they measured 14 GB in one real build: `az acr build` packs
+# the working directory and every byte of that was being uploaded to Azure.
+.claude
+.superpowers

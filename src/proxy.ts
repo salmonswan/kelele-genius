@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { resolveRedirectTarget } from "@/lib/redirect-target";
 import { SESSION_COOKIE, SIGNED_OUT_PARAM } from "@/lib/auth/session-cookie";
+import { NOINDEX_HEADER, noindexValue } from "@/lib/seo/noindex";
 
 // Next 16 "proxy" convention (the renamed middleware). Owns the coming-soon
 // gate plus session-cookie route redirects. The /coming-soon landing + waitlist
@@ -11,6 +12,19 @@ const PROTECTED_ROUTES = ["/admin", "/dashboard"];
 const comingSoonMode = process.env.NEXT_PUBLIC_COMING_SOON === "true";
 
 export function proxy(req: NextRequest) {
+  return mark(decide(req));
+}
+
+// Staging is kept out of search results here because nothing in front of the
+// app does it any more. Every branch below returns through this one function,
+// including the redirects, so a new branch cannot forget the header.
+function mark(res: NextResponse): NextResponse {
+  const value = noindexValue(process.env);
+  if (value) res.headers.set(NOINDEX_HEADER, value);
+  return res;
+}
+
+function decide(req: NextRequest) {
   const { pathname } = req.nextUrl;
   const hasSession = req.cookies.has(SESSION_COOKIE);
 

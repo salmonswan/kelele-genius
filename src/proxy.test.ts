@@ -87,3 +87,41 @@ describe("ordinary use is untouched", () => {
     ).toBeNull();
   });
 });
+
+// On Contabo the nginx vhost kept staging out of search results. Azure
+// container apps have nothing in front of the app, so the header comes from
+// here now, and these two prove it on a real proxy response rather than on the
+// helper in isolation.
+describe("keeping staging out of search results", () => {
+  const HEADER = "x-robots-tag";
+
+  it("marks an ordinary page when NOINDEX is on", () => {
+    process.env.NOINDEX = "true";
+    try {
+      expect(proxy(request("/about")).headers.get(HEADER)).toBe(
+        "noindex, nofollow, noarchive",
+      );
+    } finally {
+      delete process.env.NOINDEX;
+    }
+  });
+
+  // A redirect is the branch a new rule is most likely to forget, and a
+  // crawler follows one.
+  it("marks a redirect too", () => {
+    process.env.NOINDEX = "true";
+    try {
+      const res = proxy(request("/dashboard"));
+      expect(res.headers.get("location")).toContain("/login");
+      expect(res.headers.get(HEADER)).toBe("noindex, nofollow, noarchive");
+    } finally {
+      delete process.env.NOINDEX;
+    }
+  });
+
+  // The half that would take the real site out of search results.
+  it("leaves the header off when NOINDEX is unset", () => {
+    expect(proxy(request("/about")).headers.get(HEADER)).toBeNull();
+    expect(proxy(request("/dashboard")).headers.get(HEADER)).toBeNull();
+  });
+});
