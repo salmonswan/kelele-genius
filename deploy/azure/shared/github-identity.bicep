@@ -92,5 +92,50 @@ resource pushRole 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
   }
 }
 
+// AcrPush alone is not enough to ask the registry to BUILD something. It is a
+// data plane role: it lets a client push and pull over the registry's own API,
+// and says nothing about the registry as an Azure resource. `az acr build`
+// starts an ACR task, which goes through the management API, so without the
+// three actions below the registry reads as "could not be found in
+// subscription" even though it is right there and the identity can push to it.
+//
+// Contributor on the registry would also work and is one line. It is not used
+// because it can delete a repository, and a deploy identity that can erase
+// every image is exactly what this design set out not to build.
+resource buildRole 'Microsoft.Authorization/roleDefinitions@2022-04-01' = {
+  name: guid(registry.id, 'acr-build-only')
+  scope: registry
+  properties: {
+    roleName: 'ACR build starter (${registryName})'
+    description: 'Start a build in this one registry. Cannot delete a repository, and cannot see anything else.'
+    type: 'CustomRole'
+    assignableScopes: [ registry.id ]
+    permissions: [
+      {
+        actions: [
+          'Microsoft.ContainerRegistry/registries/read'
+          'Microsoft.ContainerRegistry/registries/scheduleRun/action'
+          'Microsoft.ContainerRegistry/registries/listBuildSourceUploadUrl/action'
+          'Microsoft.ContainerRegistry/registries/runs/read'
+          'Microsoft.ContainerRegistry/registries/runs/listLogSasUrl/action'
+        ]
+        notActions: []
+        dataActions: []
+        notDataActions: []
+      }
+    ]
+  }
+}
+
+resource buildRoleAssignment 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  name: guid(registry.id, uami.id, 'acr-build-only')
+  scope: registry
+  properties: {
+    roleDefinitionId: buildRole.id
+    principalId: uami.properties.principalId
+    principalType: 'ServicePrincipal'
+  }
+}
+
 output principalId string = uami.properties.principalId
 output clientId string = uami.properties.clientId
