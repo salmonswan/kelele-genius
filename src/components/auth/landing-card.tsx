@@ -27,11 +27,11 @@ export function LandingCard({ onFinderClick, onCreatorClick }: Props) {
 
       <div className="relative px-8 md:px-[60px] py-12 flex flex-col items-center">
         <Image
-          src="/brand/k-empower-neg.png"
-          alt="Kelele"
-          width={420}
-          height={200}
-          className="h-[120px] w-auto object-contain"
+          src="/brand/genius-logo-url-neg.png"
+          alt="Kelele Genius"
+          width={1000}
+          height={240}
+          className="w-full max-w-[420px] h-auto object-contain"
           priority
         />
 

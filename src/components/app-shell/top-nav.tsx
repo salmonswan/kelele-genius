@@ -37,10 +37,10 @@ export function TopNav() {
       <div className="mx-auto max-w-[1200px] flex items-center px-4 h-[60px]">
         <Link href="/" className="flex items-center shrink-0">
           <Image
-            src="/brand/kelelelogo25-black-web.png"
-            alt="Kelele"
-            width={144}
-            height={48}
+            src="/brand/genius-logo-url-pos.png"
+            alt="Kelele Genius"
+            width={500}
+            height={120}
             className="h-12 w-auto object-contain"
             priority
           />

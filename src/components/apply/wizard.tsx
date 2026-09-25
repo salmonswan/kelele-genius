@@ -511,11 +511,11 @@ export function ApplyWizard({
             <X size={20} />
           </button>
           <Image
-            src="/brand/k-empower-pos.png"
-            alt="Kelele"
-            width={100}
-            height={40}
-            className="h-10 w-auto object-contain"
+            src="/brand/genius-logo-url-pos.png"
+            alt="Kelele Genius"
+            width={500}
+            height={120}
+            className="h-8 sm:h-10 w-auto object-contain"
           />
           <span className="text-[13px] text-kelele-gray-mid">
             {editMode ? "Edit Profile" : "Creator Application"}
@@ -707,10 +707,10 @@ function SignInRequired({
             <X size={20} />
           </button>
           <Image
-            src="/brand/k-empower-pos.png"
-            alt="Kelele"
-            width={100}
-            height={40}
+            src="/brand/genius-logo-url-pos.png"
+            alt="Kelele Genius"
+            width={500}
+            height={120}
             className="h-10 w-auto object-contain"
           />
         </div>
@@ -770,10 +770,10 @@ function GrantCheckFailed({
             <X size={20} />
           </button>
           <Image
-            src="/brand/k-empower-pos.png"
-            alt="Kelele"
-            width={100}
-            height={40}
+            src="/brand/genius-logo-url-pos.png"
+            alt="Kelele Genius"
+            width={500}
+            height={120}
             className="h-10 w-auto object-contain"
           />
         </div>

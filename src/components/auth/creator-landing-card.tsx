@@ -35,10 +35,10 @@ export function CreatorLandingCard({ contactEmail, next = "/apply", onBack, onFi
         </button>
         <div className="flex-1 flex justify-center">
           <Image
-            src="/brand/k-empower-pos.png"
-            alt="Kelele"
-            width={140}
-            height={48}
+            src="/brand/genius-logo-url-pos.png"
+            alt="Kelele Genius"
+            width={500}
+            height={120}
             className="h-12 w-auto object-contain"
           />
         </div>
