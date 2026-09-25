@@ -1,10 +1,15 @@
 import { NextResponse } from "next/server";
 import { verifyBearer } from "@/lib/auth/verify-request";
 import { redeemInvite } from "@/lib/invites/server";
+import { cameThroughFrontDoor } from "@/lib/invites/front-door";
 
 export const runtime = "nodejs";
 
 export async function POST(req: Request) {
+  if (!cameThroughFrontDoor(req, process.env)) {
+    return NextResponse.json({ reason: "unknown" }, { status: 404 });
+  }
+
   const who = await verifyBearer(req);
   if ("error" in who) return who.error;
 
