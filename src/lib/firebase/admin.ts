@@ -1,19 +1,7 @@
-import { readFileSync } from "node:fs";
 import { getApps, initializeApp, cert, type App } from "firebase-admin/app";
 import { getAuth, type Auth } from "firebase-admin/auth";
 import { getFirestore, type Firestore } from "firebase-admin/firestore";
-
-function loadServiceAccount() {
-  const path = process.env.FIREBASE_SERVICE_ACCOUNT_PATH;
-  if (!path) {
-    throw new Error(
-      "FIREBASE_SERVICE_ACCOUNT_PATH env var is not set. " +
-        "Point it at the Firebase service account JSON file.",
-    );
-  }
-  const raw = readFileSync(path, "utf-8");
-  return JSON.parse(raw);
-}
+import { loadServiceAccount } from "./service-account";
 
 let cached: { app: App; auth: Auth; db: Firestore } | null = null;
 
@@ -21,7 +9,7 @@ function getAdmin() {
   if (cached) return cached;
   const app: App = getApps().length
     ? getApps()[0]!
-    : initializeApp({ credential: cert(loadServiceAccount()) });
+    : initializeApp({ credential: cert(loadServiceAccount(process.env)) });
   cached = { app, auth: getAuth(app), db: getFirestore(app) };
   return cached;
 }
