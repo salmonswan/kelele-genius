@@ -47,7 +47,7 @@ jobs:
           # Zero would mean the variable is unset, and every build arg below
           # would then be empty. The Dockerfile refuses that, but it refuses
           # after a five minute build, so refuse here instead.
-          test "$n" -ge 8
+          test "$n" -ge 9
 
       - name: Build the image in Azure
         run: |

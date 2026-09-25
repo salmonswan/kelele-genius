@@ -46,7 +46,7 @@ jobs:
           printf '%s\n' "${{ vars.BUILD_ENV_PROD }}" > build.env
           n=$(grep -c '^NEXT_PUBLIC_' build.env)
           echo "$n build values"
-          test "$n" -ge 8
+          test "$n" -ge 9
 
       - name: Build the image in Azure
         run: |
