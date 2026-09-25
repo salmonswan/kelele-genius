@@ -1563,7 +1563,7 @@ Read only. Nothing on that host is changed.
 
 ```bash
 mkdir -p /tmp/cms-move && cd /tmp/cms-move
-ssh newvps 'docker exec -u postgres kelele-cms-postgres pg_dump -d directus_staging --no-owner --no-privileges' > dump-staging.sql
+ssh newvps 'docker exec kelele-cms-postgres pg_dump -U directus -d directus_staging --no-owner --no-privileges' > dump-staging.sql
 ssh newvps 'rm -rf /root/cms-export && mkdir -p /root/cms-export && docker cp kelele-cms-directus-staging:/directus/uploads /root/cms-export/uploads'
 rsync -az newvps:/root/cms-export/uploads/ ./uploads-staging/
 ssh newvps 'rm -rf /root/cms-export'
@@ -1573,7 +1573,7 @@ find ./uploads-staging -type f | wc -l
 
 Expected: a dump of a few megabytes, and a file count. Write both numbers down. The file count is what Step 10 checks against.
 
-`pg_dump` runs as the `postgres` operating system user inside the container, which the Postgres image trusts over its local socket, so no password is read, typed or passed anywhere.
+`pg_dump` connects as the `directus` role, which is the only one that exists: the container was created with `POSTGRES_USER: directus`, so there is no `postgres` role and asking for one fails. The Postgres image trusts local socket connections, so no password is read, typed or passed anywhere.
 
 - [ ] **Step 3: Write the restore image**
 
@@ -2424,13 +2424,20 @@ Either value being wrong means the image was built with the wrong arguments, whi
 
 - [ ] **Step 5: Check the bundle is not wired to production Firebase**
 
-The project id is inlined into the browser bundle, so the built assets are the only place this can be proven.
+The project id is inlined into the browser bundle, so the built assets are the only place this can be proven. Next 16 puts it in a chunk rather than in the document, so grepping the page returns nothing at all, which reads exactly like a pass. Follow the chunks the page loads.
 
 ```bash
-curl -s "https://$fqdn/" | grep -oE "kelele-genius[a-z-]*" | sort -u
+curl -s "https://$fqdn/" > /tmp/root.html
+grep -oE '/_next/static/[^"]+\.js' /tmp/root.html | sort -u > /tmp/chunks.txt
+wc -l < /tmp/chunks.txt          # must be more than zero, or the check proved nothing
+hits=""
+while read -r c; do
+  hits="$hits $(curl -s "https://$fqdn$c" | grep -oE 'kelele-genius[a-z-]*' | sort -u)"
+done < /tmp/chunks.txt
+echo $hits | tr ' ' '\n' | grep -v '^$' | sort -u
 ```
 
-Expected: `kelele-genius-staging` and nothing else. If `kelele-genius` appears on its own, stop and rebuild.
+Expected: `kelele-genius-staging` and nothing else. If `kelele-genius` appears on its own, stop and rebuild. An empty result is a failed check, not a pass: it means no chunk was read.
 
 - [ ] **Step 6: Move genius-staging.fikia.app onto it**
 
@@ -2460,7 +2467,9 @@ curl -s https://genius-staging.fikia.app/api/health; echo
 curl -s -D - -o /dev/null https://genius-staging.fikia.app/apply | grep -i "^x-robots-tag"
 ```
 
-Expected: `200`, the same health JSON, and `x-robots-tag: noindex`. Staging is kept out of search results by that header, and it has to survive the move.
+Expected: `200`, the same health JSON, and `x-robots-tag: noindex, nofollow, noarchive`.
+
+That header does not survive the move on its own. On Contabo it is one line in the nginx vhost, and an Azure container app has nothing in front of it, so moving staging as the plan first described would have put a full copy of the site into search results. The header now comes from the app: `noindexValue` in `src/lib/seo/noindex.ts`, applied to every proxy response by `mark` in `src/proxy.ts`, switched on by `NOINDEX=true`, which `deploy-web.sh` sets for staging and leaves empty for production. It is read at runtime rather than baked into the image on purpose: a build-time flag carried into production by a wrong deploy would hide the real directory from search, which is the worse of the two mistakes.
 
 - [ ] **Step 8: Prove the key vault references actually resolved**
 
@@ -3230,7 +3239,7 @@ Read only. Nothing on that host changes.
 
 ```bash
 mkdir -p /tmp/cms-move && cd /tmp/cms-move
-ssh newvps 'docker exec -u postgres kelele-cms-postgres pg_dump -d directus_prod --no-owner --no-privileges' > dump-prod.sql
+ssh newvps 'docker exec kelele-cms-postgres pg_dump -U directus -d directus_prod --no-owner --no-privileges' > dump-prod.sql
 ssh newvps 'rm -rf /root/cms-export && mkdir -p /root/cms-export && docker cp kelele-cms-directus-prod:/directus/uploads /root/cms-export/uploads'
 rsync -az newvps:/root/cms-export/uploads/ ./uploads-prod/
 ssh newvps 'rm -rf /root/cms-export'
