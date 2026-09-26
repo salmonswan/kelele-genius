@@ -2942,16 +2942,18 @@ Work through the list in order and record each result as it happens. The report 
 - Consumes: `https://genius-staging.fikia.app` and `https://cms-staging.fikia.app` from Tasks 6 to 8.
 - Produces: a report naming every covered path and every uncovered one. Task 13 repeats the shortened version of this list against production.
 
-- [ ] **Step 1: List every screen from the code, not from memory**
+- [x] **Step 1: List every screen from the code, not from memory**
 
 ```bash
 cd /home/phi/Documents/zen314/2026/kelele/genius
 find src/app -name "page.tsx" | sed 's|src/app/||; s|/page.tsx||' | sort
 ```
 
-Expected, fifteen entries. That list is the coverage tally: every line gets a result in the report, including the ones not visited and why.
+Expected, fourteen entries. It was fifteen when this plan was written; `studio/[[...tool]]` went with Sanity on 2026-09-26. That list is the coverage tally: every line gets a result in the report, including the ones not visited and why.
 
-- [ ] **Step 2: Sign in, sign out, and the stale cookie**
+- [~] **Step 2: Sign in, sign out, and the stale cookie**
+
+> Done on 2026-09-26 except the by-hand sign in and sign out. The forged stale-cookie script passes all eight of its checks against the Azure address.
 
 The stale cookie case is the one that produced the endless spinner people reported, and it is the reason `AuthGate` sends a whole page load to `/login?signedout=1`. There is already a script that drives a real browser holding a forged stale cookie.
 
@@ -2965,19 +2967,25 @@ Expected: the script passes, and the sign out lands on a rendered login screen w
 
 - [ ] **Step 3: An invite, end to end**
 
+> Not done. Needs an admin signed in, in a browser.
+
 The Admin panel is the real path. Sign in as an admin at `https://genius-staging.fikia.app/admin`, open the Invites tab, and send one invite to `ewutung@gmail.com`.
 
 Expected: the invite is created, the mail arrives in the inbox rather than in spam, the link in it points at `genius-staging.fikia.app`, and the code screen accepts the code.
 
 Then, from a signed out browser, create a new account with that code and reach the apply wizard.
 
-- [ ] **Step 4: Prove the invite email refuses the address it should**
+- [~] **Step 4: Prove the invite email refuses the address it should**
+
+> Done on 2026-09-26 one layer down, not through the Admin panel. The real allow-list function was run against the value Azure holds for the running app, both halves. No mail was sent.
 
 The allow list fails closed on purpose, so both halves need testing. Send an invite to an address that is not on the list, for example `nobody@example.com`.
 
 Expected: the send is refused with the named reason, no invite document is written, and no mail leaves. That is the abuse half. Step 3 was the ordinary half.
 
 - [ ] **Step 5: The application wizard, end to end**
+
+> Not done. Needs an account signed in, in a browser.
 
 As the account created in Step 3, fill the wizard: every step, at least four pictures, links, and Submit.
 
@@ -3002,11 +3010,13 @@ Expected: `application/current exists: true` and a terms timestamp.
 
 - [ ] **Step 6: Submit with a failed picture**
 
+> Not done. Needs an account signed in, in a browser.
+
 Remove one picture while it is still uploading, and let another fail by going offline for a moment during an upload. Then press Submit.
 
 Expected: Submit refuses, names how many pictures failed, and returns to the Uploads step. A picture with no address must never vanish from the application without a word.
 
-- [ ] **Step 7: A profile that is not public returns a real 404**
+- [x] **Step 7: A profile that is not public returns a real 404**
 
 ```bash
 curl -s -o /dev/null -w "%{http_code}\n" "https://genius-staging.fikia.app/profile/<the id printed in Step 5>"
@@ -3016,13 +3026,15 @@ Expected: `404`, on the wire, not a 200 carrying 404 content. This broke once be
 
 - [ ] **Step 8: Admin and reviewer screens**
 
+> Not done. Needs an admin and a reviewer signed in, in a browser.
+
 Open `/admin` as an admin: the application from Step 5 is listed, its private answers are readable, and a score sheet can be written. Then sign in as a peer reviewer with `isReviewer` and confirm they can open and score the application but cannot verify, turn down, publish or manage invites.
 
 Then the rule nobody reviews their own: sign in as the applicant from Step 5, who has no reviewer rights, and confirm they see no review screen at all.
 
 Expected: each of those, as described. Note in the report that two reviewers scoring one application is still untested, because it always has been.
 
-- [ ] **Step 9: A publish reaches the live page**
+- [x] **Step 9: A publish reaches the live page**
 
 In `https://cms-staging.fikia.app/admin`, change one word on the About page and publish it.
 
@@ -3034,19 +3046,21 @@ Expected: the new word appears within a few seconds. The content routes render p
 
 Then change it back.
 
-- [ ] **Step 10: A publish after the app has been idle**
+- [x] **Step 10: A publish after the app has been idle**
 
 Staging scales to zero, which the old server never did. Leave it alone for twenty minutes, then publish another change and load the page.
 
 Expected: the page answers, slower on the first request, with the new wording. A cold start that drops the webhook would make a publish silently not arrive, which is exactly the failure that took three sessions to find in the Sanity work.
 
-- [ ] **Step 11: Upload a picture from the new address**
+- [~] **Step 11: Upload a picture from the new address**
+
+> Partly done on 2026-09-26. The picture host answers the new address with a 200, and cross-origin rules do not apply because Next.js serves remote pictures back through its own address. Nobody watched one render.
 
 Firebase Storage is read from the browser, and a new origin is a new origin as far as it is concerned.
 
 Expected: in the wizard, a picture uploads and then shows on screen rather than appearing as a broken image. A picture that uploads but will not display is a cross origin problem, not an upload problem.
 
-- [ ] **Step 12: Write the report**
+- [x] **Step 12: Write the report**
 
 ```bash
 mkdir -p docs/superpowers/reports
