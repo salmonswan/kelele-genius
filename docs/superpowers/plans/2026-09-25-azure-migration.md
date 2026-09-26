@@ -1507,7 +1507,22 @@ getent hosts pg-genius-staging.private.postgres.database.azure.com || echo "does
 
 Expected: `public` is `Disabled`, `subnet` ends in `snet-db`, and the name does not resolve from the laptop. A private zone only resolves inside the network it is linked to.
 
-- [ ] **Step 9: Prove it is safe to run again**
+- [x] **Step 9: Prove it is safe to run again**
+
+> Done on 2026-09-26, later than the rest of Task 5. A what-if first, then the
+> real run. Both agreed: the same six outputs, exit 0, and every resource in
+> the group still carrying its original creation time, so nothing was replaced.
+>
+> The what-if is worth a warning for whoever runs this next. It reports seven
+> resources as "Modify", which reads alarmingly and is noise. Two of those
+> entries are unresolved `reference()` expressions it cannot evaluate. The rest
+> are properties the template never mentions, which what-if shows as deletions
+> even though an incremental deployment leaves them alone. One of them is the
+> database's `publicNetworkAccess: Disabled`, so the prediction appears to say
+> the database is about to be opened to the internet. It is not. The database's
+> network settings were recorded before the run and compared after, and they
+> are identical.
+
 
 ```bash
 ./deploy/azure/deploy-env.sh staging
