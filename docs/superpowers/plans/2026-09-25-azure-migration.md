@@ -1555,7 +1555,7 @@ nc -z -w 5 62.169.31.146 22 && echo "port 22 open" || echo "port 22 blocked"
 nc -z -w 5 github.com 22 && echo "github 22 open" || echo "github 22 blocked"
 ```
 
-If both are blocked, the local network is the cause, not the server: change networks and try again. The server also listens on 2222 as of 2026-09-25, so `ssh -p 2222 root@62.169.31.146` is the second way in. Do not go further until one of them answers.
+If both are blocked, the local network is the cause, not the server: change networks and try again. Contabo's VNC console is the other way in. The server briefly also listened on 2222 as a workaround; that was rolled back on 2026-09-26 and it is port 22 only again. Do not go further until 22 answers.
 
 - [ ] **Step 2: Take the dump and the files off Contabo**
 
