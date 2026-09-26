@@ -8,10 +8,13 @@
 // find. Reading it at runtime means turning it off is a setting, not a
 // rebuild.
 //
-// Takes the environment as an argument so a test can prove each branch without
-// setting and unsetting global state.
+// The environment is taken as an argument rather than read from process.env, so
+// a test can prove each branch without setting and unsetting global state. It is
+// typed as a plain string map rather than NodeJS.ProcessEnv because that type
+// requires NODE_ENV, which would make every test call site a type error that
+// `next build` does not check and only `tsc --noEmit` catches.
 export const NOINDEX_HEADER = "x-robots-tag";
 
-export function noindexValue(env: NodeJS.ProcessEnv): string | null {
+export function noindexValue(env: Record<string, string | undefined>): string | null {
   return env.NOINDEX === "true" ? "noindex, nofollow, noarchive" : null;
 }

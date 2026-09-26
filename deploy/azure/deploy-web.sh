@@ -77,8 +77,6 @@ az acr build --registry "$REGISTRY" --image "$TAG" "$ROOT" \
   --build-arg NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN="$(get NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN)" \
   --build-arg NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET="$(get NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET)" \
   --build-arg NEXT_PUBLIC_COMING_SOON=false \
-  --build-arg NEXT_PUBLIC_SANITY_PROJECT_ID="$(get NEXT_PUBLIC_SANITY_PROJECT_ID)" \
-  --build-arg NEXT_PUBLIC_SANITY_DATASET="$(get NEXT_PUBLIC_SANITY_DATASET)" \
   --build-arg NEXT_PUBLIC_CMS_URL="$cms_url" \
   --output none
 

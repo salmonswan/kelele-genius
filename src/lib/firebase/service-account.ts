@@ -4,9 +4,14 @@ import { readFileSync } from "node:fs";
 // gets it as a value, so no key file exists on any server. Local development
 // keeps a file on disk, which is easier to point at a different project.
 //
-// Takes the environment as an argument rather than reading process.env, so a
-// test can prove each branch without setting and unsetting global state.
-export function loadServiceAccount(env: NodeJS.ProcessEnv): Record<string, unknown> {
+// The environment is taken as an argument rather than read from process.env, so
+// a test can prove each branch without setting and unsetting global state. It is
+// typed as a plain string map rather than NodeJS.ProcessEnv because that type
+// requires NODE_ENV, which would make every test call site a type error that
+// `next build` does not check and only `tsc --noEmit` catches.
+export function loadServiceAccount(
+  env: Record<string, string | undefined>,
+): Record<string, unknown> {
   const inline = (env.FIREBASE_SERVICE_ACCOUNT_JSON ?? "").trim();
   if (inline.length > 0) {
     try {

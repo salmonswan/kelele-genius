@@ -1,6 +1,6 @@
 import type { CmsQuery } from "./url";
 
-// Sanity answered the About page in one query across three document types.
+// Sanity used to answer the About page in one query across three document types.
 // Directus reads one collection per request, so the About page makes three
 // requests instead and runs them together. They go to our own server rather
 // than a metered API, so the extra two cost nothing that matters.

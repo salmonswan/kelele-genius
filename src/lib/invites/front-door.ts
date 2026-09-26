@@ -10,7 +10,10 @@
 // With FRONT_DOOR_ID unset this returns true for everything. Staging has no
 // Front Door, local development has none, and production has none until the
 // switch, so the guard has to be invisible in all three.
-export function cameThroughFrontDoor(req: Request, env: NodeJS.ProcessEnv): boolean {
+export function cameThroughFrontDoor(
+  req: Request,
+  env: Record<string, string | undefined>,
+): boolean {
   const expected = (env.FRONT_DOOR_ID ?? "").trim().toLowerCase();
   if (expected.length === 0) return true;
   const seen = (req.headers.get("x-azure-fdid") ?? "").trim().toLowerCase();

@@ -47,7 +47,7 @@ jobs:
           # Zero would mean the variable is unset, and every build arg below
           # would then be empty. The Dockerfile refuses that, but it refuses
           # after a five minute build, so refuse here instead.
-          test "$n" -ge 9
+          test "$n" -ge 7
 
       - name: Build the image in Azure
         run: |
@@ -64,8 +64,6 @@ jobs:
             --build-arg NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN="$NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN" \
             --build-arg NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET="$NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET" \
             --build-arg NEXT_PUBLIC_COMING_SOON=false \
-            --build-arg NEXT_PUBLIC_SANITY_PROJECT_ID="$NEXT_PUBLIC_SANITY_PROJECT_ID" \
-            --build-arg NEXT_PUBLIC_SANITY_DATASET="$NEXT_PUBLIC_SANITY_DATASET" \
             --build-arg NEXT_PUBLIC_CMS_URL="$CMS"
 
       # --revision-suffix makes each deploy its own revision, so a bad one can

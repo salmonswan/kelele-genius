@@ -11,7 +11,8 @@ export const runtime = "nodejs";
 // every branch below logs. `docker logs <container>` is the only place the
 // operator can see which one was taken.
 //
-// Sanity signed the request body and next-sanity verified the signature.
+// Sanity used to sign the request body and next-sanity verified it. Directus
+// does not sign, so the shared secret below is what authenticates the call.
 // Directus sends a header instead, so the check is a constant time comparison
 // of a shared secret. Staging and production must hold different secrets.
 export async function POST(req: NextRequest) {

@@ -31,15 +31,18 @@ You can check out [the Next.js GitHub repository](https://github.com/vercel/next
 
 ## Environments
 
-| | URL | branch | Firebase project | Sanity dataset | server directory | port |
-|---|---|---|---|---|---|---|
-| production | https://genius.kelelecollective.org | `main` | `kelele-genius` | `production` | `/root/kelele_web_next` | 8032 |
-| staging | https://genius-staging.fikia.app | `develop` | `kelele-genius-staging` | `staging` | `/root/kelele_web_next_staging` | 8035 |
-| local | http://localhost:3000 | any | `kelele-genius-staging` | `staging` | n/a | 3000 |
+| | URL | branch | Firebase project | runs on |
+|---|---|---|---|---|
+| production | https://genius.kelelecollective.org | `main` | `kelele-genius` | Contabo, `/root/kelele_web_next`, port 8032 |
+| staging | https://genius-staging.fikia.app | `develop` | `kelele-genius-staging` | Azure Container Apps, `ca-genius-web-staging` |
+| local | http://localhost:3000 | any | `kelele-genius-staging` | n/a, port 3000 |
 
-Both run on the shared Contabo host (`62.169.31.146`), bound to loopback and
-reverse-proxied by the shared nginx. Neither container is reachable from the
-internet directly.
+Staging moved to Azure on 2026-09-25 and its CMS with it. Production still
+runs on the shared Contabo host (`62.169.31.146`), bound to loopback and
+reverse-proxied by the shared nginx, so its container is not reachable from
+the internet directly. See
+`docs/superpowers/plans/2026-09-25-azure-migration.md` for where the rest of
+the move stands.
 
 Staging has no password wall since 2026-09-19. It still sends
 `X-Robots-Tag: noindex` and a robots.txt that disallows everything, so search
@@ -97,23 +100,14 @@ Always deploy to staging and verify before deploying to prod.
 
 ## Content (CMS)
 
-Blog posts, the About page copy, FAQ entries and team members are edited in
-Sanity, not in code. The studio is embedded in this app at `/studio`:
-https://genius.kelelecollective.org/studio in production and
-https://genius-staging.fikia.app/studio in staging.
+Blog posts, the About page copy, FAQ entries, team members and the legal
+pages are edited in Directus, not in code. Directus runs on its own address,
+not inside this app: `https://cms-staging.fikia.app` for staging. Editors sign
+in there with a Directus account, which has nothing to do with Firebase Auth.
 
-Editors sign in with their own Sanity account. That login has nothing to do
-with Firebase Auth and nothing to do with the staging basic-auth password;
-the three are separate gates that happen to sit in front of the same app.
-Publishing a change in the studio updates the live site within seconds, with
-no deploy and no developer involved.
-
-The Sanity project id is `4gcqv0s2`. It is not a secret: it is inlined into
-the client bundle and appears in every API request the browser makes, so
-treating it as one would be theater. Each environment reads its own dataset,
-matching the Firebase split (see the Environments table above): production
-reads the `production` dataset, staging and local development both read
-`staging`.
+Each environment reads its own Directus, set by `NEXT_PUBLIC_CMS_URL`, which
+is inlined into the client bundle at build time. Local development reads the
+staging one. Never point it at production.
 
 ### Legal documents
 
@@ -150,87 +144,42 @@ used is kept in `scripts/legal-first-versions`. If the CMS cannot be reached,
 or holds no published version of a kind, the page says it is temporarily
 unavailable and returns 200. It never returns 404.
 
-### CORS origins
-
-This is the failure mode that is invisible until it bites: the studio talks
-to the Sanity API from whatever origin it is loaded on, and Sanity refuses
-any origin that is not registered against the project. An origin that is not
-registered shows the studio as "This Studio isn't connected to your project
-yet" with no other clue. Currently registered:
-
-- https://genius.kelelecollective.org
-- https://genius-staging.fikia.app
-- http://localhost:3000
-- http://localhost:3004
-
-A new origin, a preview deploy or a different local port, has to be added at
-https://www.sanity.io/manage/project/4gcqv0s2/api/cors before the studio will
-load there.
-
 ### How publishing reaches the live site
 
-`/about`, `/blog` and `/blog/[slug]` render on every request and read from
-Sanity's CDN, so a publish is visible the next time someone loads the page.
-Measured latency from publish to visible change was 1 to 2 seconds on
-staging and about 5 seconds on production.
+`/about`, `/blog` and `/blog/[slug]` render on every request and read Directus
+directly, so a publish is visible the next time someone loads the page. No
+deploy, no cache to expire, no developer involved.
 
-This wasn't the first design. ISR with tagged revalidation was tried first
-and appeared not to invalidate reliably in this standalone deployment. That
-diagnosis was wrong: a later check ran the real `.next/standalone/server.js`
-with `NEXT_PRIVATE_DEBUG_CACHE=1` and confirmed both `revalidateTag` and
-`revalidatePath` correctly expired the entry and re-rendered the page, and
-that the build does emit the Sanity tag on the page's cache entry. The actual
-cause was a race with Sanity's CDN: the published fetch used `useCdn: true`,
-which reads from `apicdn.sanity.io` and is eventually consistent. The webhook
-fired within a second of publishing, the tag expired, the re-render's fetch
-hit the CDN before it had caught up, and the still-stale value got cached
-again for a full hour. So the affected pages were made dynamic instead and
-the fetch itself was changed to skip caching, which sidesteps the race
-entirely. The tradeoff is a Sanity CDN request on every page view of those
-routes, which is comfortably inside the free plan's 1M CDN requests a month
-at this site's traffic.
+`/api/revalidate` still exists and Directus still calls it on a publish. It
+revalidates the relevant cache tags and is belt and braces in case caching
+comes back; it is not what makes a publish visible today. It is authenticated
+by the shared secret in `CMS_REVALIDATE_SECRET`, which Directus sends in a
+header. Directus does not sign the body, so there is nothing to verify beyond
+that secret. Staging and production must hold different secrets: this is inert
+while the routes are uncached, but the moment caching returns, a staging
+publish carrying production's secret would revalidate production's cache.
 
-Restoring caching is possible but means fixing the CDN race first, not
-re-adding tag invalidation, which was never broken: for example `useCdn:
-false` on the published path, or `cacheMode: 'noStale'`.
+If content ever stops updating, check the Directus flow that calls the webhook,
+then the app's logs for `[revalidate]`.
 
-A Sanity webhook, configured per dataset in the Sanity console, still calls
-`/api/revalidate` on each environment and revalidates the relevant cache
-tags. It's kept as belt and braces in case caching is reintroduced later, but
-it is not what makes publishing visible today; that's the per-request fetch
-above. The webhooks are not tracked in git, so if content ever stops
-updating, check the webhook configuration in the Sanity console first,
-alongside `docker logs <container> | grep '\[revalidate\]'` on the relevant
-server.
+#### Why these routes are dynamic, and the mistake worth not repeating
 
-Staging and production share one Sanity project, distinguished only by the
-`SANITY_REVALIDATE_SECRET` each webhook signs with. The two secrets must be
-set to different values: this is inert today because the routes are
-uncached, but the moment caching comes back, a staging publish signed with
-production's secret would revalidate production's cache.
+This was not the first design. ISR with tagged revalidation was tried first and
+appeared not to invalidate reliably. That diagnosis was wrong: a later check
+ran the real `.next/standalone/server.js` with `NEXT_PRIVATE_DEBUG_CACHE=1` and
+confirmed both `revalidateTag` and `revalidatePath` correctly expired the entry
+and re-rendered the page. The actual cause was a race with the CMS of the day,
+Sanity, whose CDN is eventually consistent: the webhook fired within a second
+of publishing, the tag expired, the re-render's fetch hit the CDN before it had
+caught up, and the still-stale value was cached again for a full hour.
 
-### Content migration
+Directus has no such CDN in front of it, so that specific race is gone. The
+lesson is not. Do not add caching back to `src/cms/fetch.ts` or make these
+routes static without proving end to end that a publish still reaches the live
+page. The failure is silent: the build succeeds, the page renders correctly,
+and it simply goes stale.
 
-Existing copy was ported into Sanity with a one-off script, kept here for
-reference if a dataset ever needs to be reseeded:
-
-```bash
-NEXT_PUBLIC_SANITY_PROJECT_ID=4gcqv0s2 SANITY_WRITE_TOKEN=<editor token> node scripts/migrate-content.mjs --dataset <staging|production>
-```
-
-The write token is passed inline on the command line and is never stored in
-any `.env` file.
-
-### Free plan limits, accepted deliberately
-
-- **Datasets are public.** Anyone who reads the project id, which is public
-  by necessity, can query the dataset directly. Published content is public
-  anyway, but this also means unpublished drafts are publicly readable.
-- **Only Administrator and Viewer roles exist.** Viewer cannot edit, so every
-  editor has to be an Administrator, which also lets them change schemas and
-  invite other users.
-
-Move to the Growth plan when either of those stops being acceptable: when a
-draft must genuinely stay confidential before publication, or when someone
-needs edit access without administrative rights. Upgrading requires no
-migration.
+Sanity itself was removed from this repository on 2026-09-26, along with the
+embedded studio, `src/sanity/`, and its three npm packages. The Sanity project
+still exists at sanity.io and still holds the original copy, so nothing was
+lost, but no code reads it.

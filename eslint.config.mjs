@@ -12,6 +12,12 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Agent scratch directories. Both hold throwaway checkouts of this same
+    // repository, so without these two lines `npm run lint` reports every
+    // problem in every copy: it measured 313502 problems, of which 3004 were
+    // from .claude alone, which made the command useless rather than noisy.
+    ".claude/**",
+    ".superpowers/**",
   ]),
 ]);
 

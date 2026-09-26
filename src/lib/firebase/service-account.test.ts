@@ -39,7 +39,7 @@ describe("loadServiceAccount", () => {
 
   it("names both settings when neither is usable", () => {
     expect(() => loadServiceAccount({})).toThrow(
-      /FIREBASE_SERVICE_ACCOUNT_JSON.*FIREBASE_SERVICE_ACCOUNT_PATH/s,
+      /FIREBASE_SERVICE_ACCOUNT_JSON[\s\S]*FIREBASE_SERVICE_ACCOUNT_PATH/,
     );
   });
 

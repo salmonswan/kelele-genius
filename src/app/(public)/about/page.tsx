@@ -7,7 +7,7 @@ import type { AboutContent, AboutPage, FaqEntry, TeamMember } from "@/types/cont
 
 // This route renders per request rather than being prerendered with tagged
 // revalidation. See README's "How publishing reaches the live site". The
-// reasoning was written about Sanity's CDN and the conclusion still holds for
+// reasoning was first written about Sanity's CDN and the conclusion holds for
 // Directus: reading fresh on every request is what makes a publish show up on
 // the very next load, and this site's traffic makes that cheap.
 export const dynamic = "force-dynamic";
@@ -18,7 +18,7 @@ export const dynamic = "force-dynamic";
 // own message rather than silently rendering a blank page.
 async function getAboutContent(): Promise<AboutContent | null> {
   try {
-    // Three reads rather than Sanity's one query, run together. They go to our
+    // Three reads rather than one query, run together. They go to our
     // own server, so the extra two cost nothing that matters.
     const [page, faqs, team] = await Promise.all([
       cmsFetch<AboutPage>({ query: ABOUT_PAGE_QUERY, tags: [TAG_ABOUT] }),

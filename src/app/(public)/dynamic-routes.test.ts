@@ -8,9 +8,9 @@ import { describe, expect, it } from "vitest";
 // test suite catches that regression: the build still succeeds and the page
 // still renders correctly either way, it just goes stale for up to an hour
 // after a publish. This reads the actual route files rather than importing
-// them, because importing pulls in the Sanity client module, which throws at
-// import time unless the full env is configured, and that would test the
-// environment instead of the opt-out.
+// them, because importing pulls in the CMS client module, which reads the CMS
+// address at import time, and that would test the environment instead of the
+// opt-out.
 const ROUTES = [
   "./about/page.tsx",
   "./blog/page.tsx",

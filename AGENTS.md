@@ -22,36 +22,40 @@ there.
 
 # Content (CMS)
 
-The studio lives at `/studio` and must stay excluded from the matcher in
-`src/proxy.ts`. Without that exclusion the coming-soon gate redirects editors
-to `/coming-soon` and they cannot reach the CMS at all.
+The CMS is Directus, on its own address. Sanity was removed from this
+repository on 2026-09-26: the embedded studio at `/studio`, the draft-mode
+route, `src/sanity/`, both root config files and the three npm packages are
+all gone, and there are no `NEXT_PUBLIC_SANITY_*` build values any more. The
+Sanity project itself still exists at sanity.io and still holds the original
+content, so nothing was lost, but no code reads it. Do not add it back to
+solve a content problem.
 
-`/api/revalidate` verifies the webhook signature itself. The staging nginx
-vhost exempts it from basic auth, which matters only if the staging password
-wall (off since 2026-09-19) is ever put back.
+Editors reach Directus at its own address, not through this app, so no route
+here needs excluding from the matcher in `src/proxy.ts`.
+
+`/api/revalidate` is authenticated by the shared secret in
+`CMS_REVALIDATE_SECRET`. Directus does not sign the body, so there is no
+signature to verify. The staging nginx vhost used to exempt this path from
+basic auth; staging runs on Azure now, with no nginx and no password wall.
 
 The content routes (`/about`, `/blog`, `/blog/[slug]`) render per request on
-purpose. Do not add caching back to `src/sanity/lib/fetch.ts` or make those
-routes static without re-verifying end to end that a publish still reaches
-the live page. Tag invalidation itself is fine (`revalidateTag` and
-`revalidatePath` were confirmed working against the real standalone server):
-the frozen page came from `useCdn: true` reading Sanity's CDN, which is
-eventually consistent, so a re-render triggered by the publish webhook could
-refetch the still-stale value and cache it for a full hour. If caching is
-reintroduced, fix that race first, for example `useCdn: false` on the
-published path or `cacheMode: 'noStale'`. See README's "How publishing
-reaches the live site" for the full account.
+purpose. Do not add caching back to `src/cms/fetch.ts` or make those routes
+static without re-verifying end to end that a publish still reaches the live
+page. Tag invalidation itself is fine (`revalidateTag` and `revalidatePath`
+were confirmed working against the real standalone server): the frozen page
+came from reading Sanity's CDN, which is eventually consistent, so a re-render
+triggered by the publish webhook could refetch the still-stale value and cache
+it for a full hour. Directus has no such CDN in front of it, but the lesson is
+the same: prove a publish arrives before trusting a cache. See README's "How
+publishing reaches the live site" for the full account.
 
-A Sanity fetch failure during `next build` is handled by `isProductionBuildPhase`
-in `src/sanity/lib/fetch.ts`, which throws instead of swallowing it so the
-failure fails the build rather than baking an error page into static HTML.
-This guard is currently dormant insurance: all three content routes are
-dynamic, so none of them renders at build time and the build-phase branch
-never runs today. Do not delete it; it protects the moment any of these
-routes goes back to being prerendered.
-
-Local development reads the `staging` Sanity dataset. Never repoint it at
-`production`.
+A CMS fetch failure during `next build` is handled by `isProductionBuildPhase`
+in `src/cms/fetch.ts`, which throws instead of swallowing it so the failure
+fails the build rather than baking an error page into static HTML. This guard
+is currently dormant insurance: all three content routes are dynamic, so none
+of them renders at build time and the build-phase branch never runs today. Do
+not delete it; it protects the moment any of these routes goes back to being
+prerendered.
 
 The legal pages (`/terms`, `/privacy`) read versioned rows from the Directus
 `legal_documents` collection. A published version is never edited, only

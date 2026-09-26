@@ -68,11 +68,11 @@ function decide(req: NextRequest) {
   return NextResponse.next();
 }
 
-// `studio` is excluded on purpose. The coming-soon gate redirects every
-// unmatched path, and without this exclusion editors are bounced out of the
-// CMS with no way back in. The studio is gated by Sanity's own login.
+// The CMS is Directus now, on its own address, so there is no editor route in
+// this app for the coming-soon gate to lock anybody out of. The `studio`
+// exclusion that used to sit here went with the Sanity studio.
 export const config = {
   matcher: [
-    "/((?!api|studio|_next/static|_next/image|favicon.ico|images|brand|profiles|portfolio).*)",
+    "/((?!api|_next/static|_next/image|favicon.ico|images|brand|profiles|portfolio).*)",
   ],
 };
