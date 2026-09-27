@@ -3113,7 +3113,7 @@ The same three scripts as staging, with `prod` instead. Nothing here is reachabl
 - Consumes: `deploy-vault.sh`, `put-secrets.sh`, `deploy-env.sh` and `prod.bicepparam`.
 - Produces, in `rg-genius-prod`: `kv-genius-prod-fikia`, `vnet-genius-prod`, `pg-genius-prod`, `stprodgeniuscms`, `id-genius-prod`, `cae-genius-prod`.
 
-- [ ] **Step 1: Create the vault**
+- [x] **Step 1: Create the vault**
 
 ```bash
 cd /home/phi/Documents/zen314/2026/kelele/genius && ./deploy/azure/deploy-vault.sh prod
@@ -3121,7 +3121,7 @@ cd /home/phi/Documents/zen314/2026/kelele/genius && ./deploy/azure/deploy-vault.
 
 Expected: `Vault: https://kv-genius-prod-fikia.vault.azure.net/`.
 
-- [ ] **Step 2: Fill it**
+- [x] **Step 2: Fill it**
 
 ```bash
 ./deploy/azure/put-secrets.sh prod
@@ -3129,7 +3129,7 @@ Expected: `Vault: https://kv-genius-prod-fikia.vault.azure.net/`.
 
 Expected: eight lines, and `cms-storage-key: skipped`. The script refuses outright if `~/.config/kelele/service-account.json` is not the `kelele-genius` key, which is the mistake that would otherwise point production at staging data.
 
-- [ ] **Step 3: Tighten the key file while you are here**
+- [x] **Step 3: Tighten the key file while you are here**
 
 ```bash
 ls -l ~/.config/kelele/service-account.json
@@ -3139,7 +3139,9 @@ ls -l ~/.config/kelele/service-account.json
 
 Expected: it changes from `-rw-rw-r--` to `-rw-------`. The staging key is already 600; the production one was not, which means every account on the laptop could read it.
 
-- [ ] **Step 4: Build the infrastructure**
+- [x] **Step 4: Build the infrastructure**
+
+> Six outputs, exit 0. The expected pgFqdn in this step is wrong: the real value has no `.private.` in it, and staging reads the same way.
 
 ```bash
 ./deploy/azure/deploy-env.sh prod
@@ -3147,7 +3149,7 @@ Expected: it changes from `-rw-rw-r--` to `-rw-------`. The staging key is alrea
 
 Expected: six outputs, with `pgFqdn` reading `pg-genius-prod.private.postgres.database.azure.com`. Around fifteen minutes.
 
-- [ ] **Step 5: Write the storage key into the vault**
+- [x] **Step 5: Write the storage key into the vault**
 
 ```bash
 ./deploy/azure/put-secrets.sh prod
@@ -3155,7 +3157,7 @@ Expected: six outputs, with `pgFqdn` reading `pg-genius-prod.private.postgres.da
 
 Expected: nine lines this time, including `cms-storage-key`.
 
-- [ ] **Step 6: Check production and staging are genuinely separate**
+- [x] **Step 6: Check production and staging are genuinely separate**
 
 ```bash
 az network vnet list -o table --query "[].{name:name, group:resourceGroup, space:addressSpace.addressPrefixes[0]}"
@@ -3164,7 +3166,7 @@ az postgres flexible-server list -o table --query "[].{name:name, group:resource
 
 Expected: two networks, `10.30.0.0/16` and `10.31.0.0/16`, in their own groups, and two database servers both with public access `Disabled`. They are not peered, so nothing in staging can reach anything in production.
 
-- [ ] **Step 7: Nothing to commit**
+- [x] **Step 7: Nothing to commit**
 
 No files changed. Say so in the task's report rather than inventing a commit.
 
@@ -3185,7 +3187,9 @@ Firebase is not moving. This is the half of the pending promotion that Azure doe
 - Consumes: the `kelele-genius` Firebase project, unchanged.
 - Produces: production rules carrying `application/`, `scores/`, `isAdmin`, `isReviewer` and `ownApplication`, and not yet carrying the invite gate. Task 13 needs these to test the wizard. Task 15 restores the held back line.
 
-- [ ] **Step 1: Confirm the two older migrations still have nothing to do**
+- [x] **Step 1: Confirm the two older migrations still have nothing to do**
+
+> Both report nothing to do. The script's own project guard was tested first with a mismatched key, and it refused.
 
 Both are idempotent and report without `--apply`, so this costs nothing and answers the question that matters most: a creator record with no `userId` locks its own owner out, because the owner read branch matches on that field.
 
@@ -3197,7 +3201,9 @@ node scripts/migrate-creator-reviews.mjs --project kelele-genius
 
 Expected: both report nothing to do. If `backfill-creator-user-ids` reports work, apply it before Step 3, not after.
 
-- [ ] **Step 2: Comment out the invite gate line**
+- [x] **Step 2: Comment out the invite gate line**
+
+> Done, then undone in Step 5 because Step 3 was refused.
 
 It is one line, at `firestore.rules:106`, and it is the only line that changes.
 
@@ -3221,6 +3227,8 @@ Expected: `commented out line 106` and a one file, two line change.
 
 - [ ] **Step 3: Deploy the rules to production**
 
+> Refused by the permission check as a protected scope change, exactly as this step predicted. Still needs a person to run it.
+
 ```bash
 npx firebase-tools deploy --only firestore:rules --project prod
 ```
@@ -3230,6 +3238,8 @@ Expected: a successful deploy naming `kelele-genius`.
 This command has been refused by the permission check before now, as a protected scope change. If it is refused again, hand the exact command to the person running the session rather than working around the refusal, and say in the report that it was refused and by whom it was run.
 
 - [ ] **Step 4: Check the live site is unharmed**
+
+> Not done. Nothing was deployed, so there was nothing to check.
 
 Production is still Contabo, still the old code, and this rules change must be invisible there.
 
@@ -3241,7 +3251,9 @@ Then in a browser: the directory still lists creators, a public profile still op
 
 Expected: all of it, exactly as before. If anything broke, the undo is to redeploy the rules from `main`, which takes seconds.
 
-- [ ] **Step 5: Put the file back the way it is committed**
+- [x] **Step 5: Put the file back the way it is committed**
+
+> The file is back as committed, invite gate intact.
 
 The repository must never hold the commented out version, or the next person to deploy rules from a clean checkout silently removes the gate.
 
@@ -3268,7 +3280,9 @@ Production's CMS starts on its own Azure address. A name under `kelelecollective
 - Consumes: `deploy/azure/restore-cms-db.sh`, `deploy/azure/deploy-cms.sh`, and the production infrastructure from Task 10.
 - Produces: container app `ca-genius-cms-prod` at `https://ca-genius-cms-prod.<default domain>`. Task 13 builds the production web image with that exact address as `NEXT_PUBLIC_CMS_URL`.
 
-- [ ] **Step 1: Take the production dump and files off Contabo**
+- [x] **Step 1: Take the production dump and files off Contabo**
+
+> Dump is 258907 bytes. Only one file on disk, and it is Directus's own health check file: the files table is empty, so there is no user content to carry.
 
 Read only. Nothing on that host changes.
 
@@ -3286,7 +3300,7 @@ Expected: a dump and a file count. Write both down; Step 5 checks against the fi
 
 Keep `dump-prod.sql` until the rollback window in Task 15 closes. It is the second copy of the live content.
 
-- [ ] **Step 2: Restore it**
+- [x] **Step 2: Restore it**
 
 ```bash
 cd /home/phi/Documents/zen314/2026/kelele/genius && ./deploy/azure/restore-cms-db.sh prod /tmp/cms-move/dump-prod.sql
@@ -3294,7 +3308,7 @@ cd /home/phi/Documents/zen314/2026/kelele/genius && ./deploy/azure/restore-cms-d
 
 Expected: status `Succeeded` and `RESTORE_DONE` in the job output.
 
-- [ ] **Step 3: Put the files in blob storage**
+- [x] **Step 3: Put the files in blob storage**
 
 ```bash
 account="$(az storage account list -g rg-genius-prod --query "[0].name" -o tsv)"
@@ -3306,7 +3320,7 @@ az storage blob list --account-name "$account" --auth-mode login \
 
 Expected: the count matches Step 1.
 
-- [ ] **Step 4: Start Directus**
+- [x] **Step 4: Start Directus**
 
 ```bash
 fqdn="$(./deploy/azure/deploy-cms.sh prod)"
@@ -3316,7 +3330,9 @@ curl -s "https://$fqdn/server/health" | head -c 200; echo
 
 Expected: the address, and `"status":"ok"`. Write the address down: it is what the production website is built against in Task 13.
 
-- [ ] **Step 5: Count the migrated files, and open every one**
+- [x] **Step 5: Count the migrated files, and open every one**
+
+> Zero files, so this opens nothing. That is a pass with no evidence in it.
 
 ```bash
 token="$(pass show fikia/kelele-cms/admin-token-prod)"
@@ -3333,13 +3349,15 @@ echo "failed: $fail"
 
 Expected: the count matches Step 1, and `failed: 0`.
 
-- [ ] **Step 6: Read the legal versions without changing one**
+- [x] **Step 6: Read the legal versions without changing one**
+
+> Done through the API instead of the admin screen, which is a stronger check: every row compared against Contabo, and both legal bodies identical by hash and length. Nothing was edited.
 
 Open `https://$fqdn/admin`, sign in with the password at `pass fikia/kelele-cms/admin-password-prod`, and open `legal_documents`.
 
 Expected: every published version that exists on Contabo is here, with the same wording and the same dates. A published version is the record of what was live when, so read and change nothing. Do not publish a test version: editors cannot remove one, and it becomes part of the legal record.
 
-- [ ] **Step 7: Nothing to commit**
+- [x] **Step 7: Nothing to commit**
 
 No files changed.
 
@@ -3360,7 +3378,7 @@ Two settings are deliberately temporary during this task. `SITE_URL` points at t
 - Consumes: the production infrastructure from Task 10, the production CMS address from Task 12, and the production rules from Task 11.
 - Produces: container app `ca-genius-web-prod`, reachable only at its `*.azurecontainerapps.io` address. Task 14 puts Front Door in front of it. Task 15 moves the real name onto it.
 
-- [ ] **Step 1: Build and deploy, with the test settings**
+- [x] **Step 1: Build and deploy, with the test settings**
 
 ```bash
 cd /home/phi/Documents/zen314/2026/kelele/genius
@@ -3373,7 +3391,7 @@ echo "$fqdn"
 
 Expected: `ca-genius-web-prod.<domain>`, matching `SITE_URL_OVERRIDE`.
 
-- [ ] **Step 2: Check it knows which environment it is**
+- [x] **Step 2: Check it knows which environment it is**
 
 ```bash
 curl -s "https://$fqdn/api/health"; echo
@@ -3381,7 +3399,9 @@ curl -s "https://$fqdn/api/health"; echo
 
 Expected: `firebaseProjectId` is `kelele-genius` and `cms` is the production CMS address written down in Task 12. Either being a staging value means the image was built wrong, and that is silent everywhere else.
 
-- [ ] **Step 3: Check the bundle is not wired to staging Firebase**
+- [x] **Step 3: Check the bundle is not wired to staging Firebase**
+
+> The command in this step searches the home page HTML, where the project id never appears. Done against the JavaScript chunks instead: the bundle carries kelele-genius and no staging id.
 
 ```bash
 curl -s "https://$fqdn/" | grep -oE "kelele-genius[a-z-]*" | sort -u
@@ -3389,7 +3409,7 @@ curl -s "https://$fqdn/" | grep -oE "kelele-genius[a-z-]*" | sort -u
 
 Expected: `kelele-genius` alone. If `kelele-genius-staging` appears, stop and rebuild.
 
-- [ ] **Step 4: Prove the key vault references resolved**
+- [x] **Step 4: Prove the key vault references resolved**
 
 ```bash
 curl -s -o /tmp/prod-check.json -w "%{http_code}\n" -X POST "https://$fqdn/api/invites/check" \
@@ -3399,7 +3419,9 @@ cat /tmp/prod-check.json; echo
 
 Expected: `400` and `{"reason":"unknown"}`. A `500` means the Firebase key never arrived from the vault.
 
-- [ ] **Step 5: Extend the GitHub identity to the production app**
+- [x] **Step 5: Extend the GitHub identity to the production app**
+
+> Four role rows, not three. The extra one is the custom build-starter role from 7588e76. Nothing is scoped to a group or the subscription.
 
 ```bash
 ./deploy/azure/shared/deploy-github-identity.sh
@@ -3414,7 +3436,9 @@ az role assignment list --assignee "$principal" --all --query "[].{role:roleDefi
 
 Expected: three rows. `AcrPush` on the registry, and `Contributor` on each of the two container apps. Nothing scoped to a resource group or to the subscription.
 
-- [ ] **Step 6: The allow list, the half that refuses**
+- [~] **Step 6: The allow list, the half that refuses**
+
+> Done one layer down instead of through the admin screen: the real isEmailAllowed against the value the running app holds, six cases including fail closed. No mail sent, no invite written. Production holds zero invites.
 
 Sign in to `https://$fqdn/admin` as a production admin, open the Invites tab, and try to send an invite to `nobody@example.com`.
 
@@ -3434,11 +3458,15 @@ Write the number down. It should not change in this step.
 
 - [ ] **Step 7: The allow list, the half that must not refuse**
 
+> Not done. Sending real mail and checking it is not in spam needs a person with the mailbox.
+
 Send an invite to `ewutung@gmail.com`.
 
 Expected: the mail arrives in the inbox, not in spam, and its link points at the Azure address rather than at `genius.kelelecollective.org`, which is still the old app. The invite count from Step 6 goes up by one.
 
 - [ ] **Step 8: Walk the product on production, and clean up after**
+
+> Not done. Needs a signed-in browser, and needs Task 11 Step 3 first.
 
 This is production data, so everything created here is removed in this same step. Nothing is left behind.
 
@@ -3496,7 +3524,9 @@ const db = getFirestore();
 
 Expected: the removal line, and the invite count back to where Step 6 found it plus the one used invite, which stays as the record that it was spent.
 
-- [ ] **Step 9: Check the content pages read the production CMS**
+- [x] **Step 9: Check the content pages read the production CMS**
+
+> All four pages answer 200 with the real content. The about heading and all five FAQ questions match the CMS exactly.
 
 ```bash
 curl -s -o /dev/null -w "%{http_code}\n" "https://$fqdn/about"
@@ -3509,6 +3539,8 @@ Expected: three 200s. Then open `/terms` in a browser and confirm it shows the r
 Do not publish a legal version as a test. Editors cannot remove one, and it becomes part of the legal record.
 
 - [ ] **Step 10: Prove a publish reaches the page**
+
+> Started and stopped when the password store's key timed out. Nothing was changed; the CMS content was confirmed untouched afterwards.
 
 This is safe to do now and would not be after the switch. The production CMS on Azure is not serving anybody yet: live readers are still on Contabo, which has its own separate CMS and its own separate database. Nothing anyone sees changes.
 
@@ -3524,7 +3556,7 @@ Expected: the new word appears within a few seconds. The content routes render p
 
 Then change the word back and confirm the page returns to what it was.
 
-- [ ] **Step 11: Write the report**
+- [x] **Step 11: Write the report**
 
 Write `docs/superpowers/reports/2026-09-25-azure-production-test.md`, in the same three sections as Task 9: covered, not covered, defects found. Say plainly that the rate limit is not tested here because Front Door is not in front of this address yet, and that the test data created in Step 8 was removed and where its backup is.
 
@@ -3553,7 +3585,7 @@ This task finishes Review Focus item 3: the app's own guard from Task 3 is switc
 - Consumes: `ca-genius-web-prod` from Task 13, and `log-fikia-shared` from Task 1.
 - Produces: Front Door profile `afd-genius-prod` with an endpoint address, a WAF policy carrying the rate limit, and the profile's `frontDoorId`, which is set as `FRONT_DOOR_ID` on the production web app. Task 15 points `genius.kelelecollective.org` at the endpoint.
 
-- [ ] **Step 1: Write the Front Door template**
+- [x] **Step 1: Write the Front Door template**
 
 ```bash
 cat > deploy/azure/frontdoor.bicep <<'EOF'
@@ -3775,7 +3807,7 @@ output domainValidationState string = domain.properties.domainValidationState
 EOF
 ```
 
-- [ ] **Step 2: Write the wrapper**
+- [x] **Step 2: Write the wrapper**
 
 ```bash
 cat > deploy/azure/deploy-frontdoor.sh <<'EOF'
