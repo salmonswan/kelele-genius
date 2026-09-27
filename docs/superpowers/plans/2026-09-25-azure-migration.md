@@ -3858,7 +3858,9 @@ EOF
 chmod +x deploy/azure/deploy-frontdoor.sh
 ```
 
-- [ ] **Step 3: Run it**
+- [x] **Step 3: Run it**
+
+> Front Door is up. Endpoint https://genius-prod-a2bka5cecacyc2gs.z02.azurefd.net, domain validation Pending, and the app's FRONT_DOOR_ID is set. The firewall policy is Prevention with one Block rule, InviteRateLimit, 5 a minute.
 
 ```bash
 cd /home/phi/Documents/zen314/2026/kelele/genius && ./deploy/azure/deploy-frontdoor.sh
@@ -3867,6 +3869,8 @@ cd /home/phi/Documents/zen314/2026/kelele/genius && ./deploy/azure/deploy-frontd
 Expected: an endpoint address, a validation state of `Pending`, and the one TXT record to add.
 
 - [ ] **Step 4: Ask for the TXT record, and wait**
+
+> Not done. The TXT record is `_dnsauth.genius.kelelecollective.org` with value `_jrdcw8gxq62t9sypd60vwbq4jnf7sng`. Only the Hoststar account holder can add it.
 
 Send the person who holds the Hoststar account the three lines the script printed. This record only proves the name is ours. It does not touch the A record that serves the site, and nothing about `genius.kelelecollective.org` changes while it is added.
 
@@ -3877,6 +3881,8 @@ dig +short TXT _dnsauth.genius.kelelecollective.org
 Expected: the token, once it is in. Then run `./deploy/azure/deploy-frontdoor.sh` again and watch `Domain validation` become `Approved`. A managed certificate follows within a few minutes.
 
 - [ ] **Step 5: Check the site answers through Front Door**
+
+> Not done. Front Door still answers its own 404 sixteen minutes after creation, although the endpoint, route, origin and firewall are all Enabled with provisioningState Succeeded, the route matches /* and linkToDefaultDomain is Enabled, and the probe path answers 200 at the origin. Detaching the unvalidated custom domain from the route made no difference and was put back. Either it needs longer to propagate or it needs the domain validated first; this was not established.
 
 The endpoint address works before the custom name does, which is how this gets tested without touching anything live.
 
@@ -3889,6 +3895,8 @@ curl -s -o /dev/null -w "%{http_code}\n" "https://$endpoint/"
 Expected: the production health JSON, and a 200.
 
 - [ ] **Step 6: The rate limit, the half it is named after**
+
+> Not done. Needs Step 5 first.
 
 Twenty fast tries at the check route, from one address, through Front Door.
 
@@ -3905,6 +3913,8 @@ Expected: the first few answer 400, and the rest answer 429. If every one of the
 One thing to know before reading the numbers: Front Door counts per address at each of its edge locations separately, so the number allowed through can be higher than five. That is a property of the service, not a fault, and it is why the count is read from the log rather than assumed.
 
 - [ ] **Step 7: The rate limit, the half nobody tests**
+
+> Not done. Needs Step 5 first. This is the half that matters most: five a minute is shared by everyone behind one address, and Ugandan mobile networks put many people behind one.
 
 A limit that refuses ordinary use is an outage. Drive the real join flow through Front Door: sign in, mistype a code twice, then enter a correct one and finish.
 
@@ -3925,7 +3935,9 @@ Expected: the ordinary join costs a small number of requests and `refused` is `0
 
 Write the real numbers into the task's report. This is the half that passed identically before and after the fix in the CMS incident, so a number is the only evidence.
 
-- [ ] **Step 8: Prove the way around it is closed**
+- [x] **Step 8: Prove the way around it is closed**
+
+> Both invite routes answer 404 when reached directly on the container app address, going around Front Door. Before FRONT_DOOR_ID was set the same request answered 400 and spent a Firestore read.
 
 ```bash
 origin="$(az containerapp show -g rg-genius-prod -n ca-genius-web-prod --query properties.configuration.ingress.fqdn -o tsv)"
@@ -3935,7 +3947,9 @@ curl -s -o /dev/null -w "%{http_code}\n" -X POST "https://$origin/api/invites/ch
 
 Expected: `404`. Before Task 3 and this task's `FRONT_DOOR_ID`, that request would have answered 400 and spent a Firestore read without ever meeting the rate limit.
 
-- [ ] **Step 9: Prove the guard refuses nothing it should not**
+- [x] **Step 9: Prove the guard refuses nothing it should not**
+
+> The guard refuses nothing else: /, /about, /login, /blog and /api/health all still answer 200 on the container app's own address.
 
 ```bash
 curl -s -o /dev/null -w "%{http_code}\n" "https://$origin/"
@@ -3946,7 +3960,9 @@ curl -s -o /dev/null -w "%{http_code}\n" -X POST "https://$endpoint/api/invites/
 
 Expected: the container app still serves ordinary pages on its own address, and the check route still answers 400 through Front Door. The guard is on the two invite routes only, and only for requests that did not come through Front Door. If the last line answers 404, the profile id set on the app does not match the one Front Door sends, and every real join would be refused.
 
-- [ ] **Step 10: Commit**
+- [x] **Step 10: Commit**
+
+> Committed in 8538e97, with Steps 4 to 7 still open.
 
 ```bash
 git add deploy/azure/frontdoor.bicep deploy/azure/deploy-frontdoor.sh
