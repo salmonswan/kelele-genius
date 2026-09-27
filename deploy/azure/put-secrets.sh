@@ -10,8 +10,10 @@ case "$ENV" in
   *) echo "Usage: $0 prod|staging"; exit 2 ;;
 esac
 
-VAULT="kv-genius-$ENV"
 GROUP="rg-genius-$ENV"
+HERE="$(cd "$(dirname "$0")" && pwd)"
+source "$HERE/env/names.sh"
+VAULT="$(vault_name "$ENV")"
 
 if [ "$ENV" = "prod" ]; then
   SA_FILE="$HOME/.config/kelele/service-account.json"

@@ -31,10 +31,16 @@ hyphens, so they run the words together.
 | Front Door profile | `afd-` | `afd-genius-prod` |
 
 Key vault, storage account and registry names have to be unique across the
-whole of Azure, not just this subscription. If one is taken, add `fikia` to
-the end (`kv-genius-prod-fikia`, `stprodgeniuscmsfikia`, `crfikiashared`) and
-change the value in the environment's `.bicepparam` file. Nothing else needs
-to know.
+whole of Azure, not just this subscription. `kv-genius-prod` turned out to be
+taken by a stranger, so production's vault is `kv-genius-prod-fikia`.
+
+If another name is taken, add `fikia` to the end (`stprodgeniuscmsfikia`,
+`crfikiashared`) and change the value in the environment's `.bicepparam` file.
+For the key vault that really is the only change: every script asks
+`deploy/azure/env/names.sh` for the name instead of building it out of the
+environment. The storage account name is only in the `.bicepparam` too, because
+the scripts look it up by group rather than by name. The registry name is
+written in three scripts, so change it with grep, not with this paragraph.
 
 ## Groups
 

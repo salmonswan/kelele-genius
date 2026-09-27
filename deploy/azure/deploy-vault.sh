@@ -13,8 +13,9 @@ esac
 SUBSCRIPTION="db9ff67f-d735-4a59-803b-51516b5fb2a2"
 LOCATION="southafricanorth"
 GROUP="rg-genius-$ENV"
-VAULT="kv-genius-$ENV"
 HERE="$(cd "$(dirname "$0")" && pwd)"
+source "$HERE/env/names.sh"
+VAULT="$(vault_name "$ENV")"
 
 who="$(az account show --query user.name -o tsv)"
 if [ "$who" != "ewutung@fikia.ug" ]; then

@@ -18,6 +18,9 @@ esac
 
 SUBSCRIPTION="db9ff67f-d735-4a59-803b-51516b5fb2a2"
 GROUP="rg-genius-$ENV"
+HERE="$(cd "$(dirname "$0")" && pwd)"
+source "$HERE/env/names.sh"
+VAULT="$(vault_name "$ENV")"
 REGISTRY="crfikia"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$HERE/../.." && pwd)"
@@ -82,7 +85,7 @@ az acr build --registry "$REGISTRY" --image "$TAG" "$ROOT" \
 
 uami_id="$(az identity show -g "$GROUP" -n "id-genius-$ENV" --query id -o tsv)"
 cae_id="$(az containerapp env show -g "$GROUP" -n "cae-genius-$ENV" --query id -o tsv)"
-vault_uri="$(az keyvault show -g "$GROUP" -n "kv-genius-$ENV" --query properties.vaultUri -o tsv)"
+vault_uri="$(az keyvault show -g "$GROUP" -n "$VAULT" --query properties.vaultUri -o tsv)"
 
 # Front Door only exists in front of production, and only from Task 15 onward.
 # Reading the value back rather than setting it here keeps a redeploy from

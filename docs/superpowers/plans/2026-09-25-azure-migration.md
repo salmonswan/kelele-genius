@@ -165,10 +165,16 @@ hyphens, so they run the words together.
 | Front Door profile | `afd-` | `afd-genius-prod` |
 
 Key vault, storage account and registry names have to be unique across the
-whole of Azure, not just this subscription. If one is taken, add `fikia` to
-the end (`kv-genius-prod-fikia`, `stprodgeniuscmsfikia`, `crfikiashared`) and
-change the value in the environment's `.bicepparam` file. Nothing else needs
-to know.
+whole of Azure, not just this subscription. `kv-genius-prod` turned out to be
+taken by a stranger, so production's vault is `kv-genius-prod-fikia`.
+
+If another name is taken, add `fikia` to the end (`stprodgeniuscmsfikia`,
+`crfikiashared`) and change the value in the environment's `.bicepparam` file.
+For the key vault that really is the only change: every script asks
+`deploy/azure/env/names.sh` for the name instead of building it out of the
+environment. The storage account name is only in the `.bicepparam` too, because
+the scripts look it up by group rather than by name. The registry name is
+written in three scripts, so change it with grep, not with this paragraph.
 
 ## Groups
 
@@ -1410,7 +1416,7 @@ cat > deploy/azure/env/prod.bicepparam <<'EOF'
 using './main.bicep'
 
 param env = 'prod'
-param kvName = 'kv-genius-prod'
+param kvName = 'kv-genius-prod-fikia'
 param storageName = 'stprodgeniuscms'
 param vnetPrefix = '10.30.0.0/16'
 param appsSubnetPrefix = '10.30.0.0/23'
@@ -1419,7 +1425,7 @@ param operatorObjectId = readEnvironmentVariable('AZ_OPERATOR_OBJECT_ID')
 param pgAdminPassword = az.getSecret(
   'db9ff67f-d735-4a59-803b-51516b5fb2a2',
   'rg-genius-prod',
-  'kv-genius-prod',
+  'kv-genius-prod-fikia',
   'cms-db-password'
 )
 EOF
@@ -3105,7 +3111,7 @@ The same three scripts as staging, with `prod` instead. Nothing here is reachabl
 
 **Interfaces:**
 - Consumes: `deploy-vault.sh`, `put-secrets.sh`, `deploy-env.sh` and `prod.bicepparam`.
-- Produces, in `rg-genius-prod`: `kv-genius-prod`, `vnet-genius-prod`, `pg-genius-prod`, `stprodgeniuscms`, `id-genius-prod`, `cae-genius-prod`.
+- Produces, in `rg-genius-prod`: `kv-genius-prod-fikia`, `vnet-genius-prod`, `pg-genius-prod`, `stprodgeniuscms`, `id-genius-prod`, `cae-genius-prod`.
 
 - [ ] **Step 1: Create the vault**
 
@@ -3113,7 +3119,7 @@ The same three scripts as staging, with `prod` instead. Nothing here is reachabl
 cd /home/phi/Documents/zen314/2026/kelele/genius && ./deploy/azure/deploy-vault.sh prod
 ```
 
-Expected: `Vault: https://kv-genius-prod.vault.azure.net/`.
+Expected: `Vault: https://kv-genius-prod-fikia.vault.azure.net/`.
 
 - [ ] **Step 2: Fill it**
 

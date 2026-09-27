@@ -13,6 +13,8 @@ esac
 SUBSCRIPTION="db9ff67f-d735-4a59-803b-51516b5fb2a2"
 GROUP="rg-genius-$ENV"
 HERE="$(cd "$(dirname "$0")" && pwd)"
+source "$HERE/env/names.sh"
+VAULT="$(vault_name "$ENV")"
 
 who="$(az account show --query user.name -o tsv)"
 if [ "$who" != "ewutung@fikia.ug" ]; then echo "Signed in as $who. Refusing."; exit 2; fi
@@ -21,7 +23,7 @@ az account set --subscription "$SUBSCRIPTION"
 uami_id="$(az identity show -g "$GROUP" -n "id-genius-$ENV" --query id -o tsv)"
 cae_id="$(az containerapp env show -g "$GROUP" -n "cae-genius-$ENV" --query id -o tsv)"
 cae_domain="$(az containerapp env show -g "$GROUP" -n "cae-genius-$ENV" --query properties.defaultDomain -o tsv)"
-vault_uri="$(az keyvault show -g "$GROUP" -n "kv-genius-$ENV" --query properties.vaultUri -o tsv)"
+vault_uri="$(az keyvault show -g "$GROUP" -n "$VAULT" --query properties.vaultUri -o tsv)"
 pg_fqdn="$(az postgres flexible-server show -g "$GROUP" -n "pg-genius-$ENV" --query fullyQualifiedDomainName -o tsv)"
 storage="$(az storage account list -g "$GROUP" --query "[0].name" -o tsv)"
 
