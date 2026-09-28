@@ -3882,7 +3882,24 @@ Expected: the token, once it is in. Then run `./deploy/azure/deploy-frontdoor.sh
 
 - [ ] **Step 5: Check the site answers through Front Door**
 
-> Not done. Front Door still answers its own 404 sixteen minutes after creation, although the endpoint, route, origin and firewall are all Enabled with provisioningState Succeeded, the route matches /* and linkToDefaultDomain is Enabled, and the probe path answers 200 at the origin. Detaching the unvalidated custom domain from the route made no difference and was put back. Either it needs longer to propagate or it needs the domain validated first; this was not established.
+> Not done, and the cause is not established. Front Door still answers its own
+> 404 twenty two minutes after creation, although the endpoint, route, origin,
+> firewall and diagnostic setting are all Enabled with provisioningState
+> Succeeded, the route matches `/*` with `linkToDefaultDomain` Enabled, and the
+> probe path answers 200 at the origin.
+>
+> Two things were tried and neither settled it. Detaching the unvalidated custom
+> domain from the route changed nothing within four minutes, but that test is
+> worthless: if a change needs longer than twenty minutes to appear, four
+> minutes of watching proves nothing either way. The domain was put back. And no
+> `FrontDoorAccessLog` row has reached `log-fikia-shared` in forty five minutes,
+> so Front Door's own account of what it decided is not available yet, even
+> though the diagnostic setting exists and names both log categories.
+>
+> Do Step 4 first, then run `./deploy/azure/deploy-frontdoor.sh` again. If it
+> still answers 404 after that, the access log should by then say why, and that
+> is the thing to read rather than guessing at the configuration, which is
+> already correct as far as every field can show.
 
 The endpoint address works before the custom name does, which is how this gets tested without touching anything live.
 
