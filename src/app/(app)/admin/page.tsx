@@ -24,6 +24,7 @@ import { useAuthStore, useCurrentUser } from "@/stores/auth";
 import { useAllCreators, useReviewCreators } from "@/hooks/use-creators";
 import { StatusBadge } from "@/components/status-badge";
 import { InvitesPanel } from "@/components/admin/invites-panel";
+import { PeoplePanel } from "@/components/admin/people-panel";
 import { ApplicationDetails } from "@/components/admin/application-details";
 import { ScorePanel } from "@/components/admin/score-panel";
 import { updateCreator, togglePublic } from "@/lib/firestore/creators";
@@ -190,7 +191,7 @@ function AdminBody({
   const [notYetFeedback, setNotYetFeedback] = useState<NotYetFeedback | null>(
     null,
   );
-  const [tab, setTab] = useState<"applications" | "invites">("applications");
+  const [tab, setTab] = useState<"applications" | "invites" | "people">("applications");
 
   const counts = useMemo(() => {
     const c = {
@@ -217,14 +218,14 @@ function AdminBody({
         </h1>
         <p className="mt-1 text-sm text-kelele-gray-mid">
           {isAdmin
-            ? "Manage creator applications and invites"
+            ? "Manage creator applications, invites and people"
             : "Score applications and mark them ready for a decision"}
         </p>
       </header>
 
       {isAdmin && (
       <div className="mt-6 flex gap-2" role="tablist">
-        {(["applications", "invites"] as const).map((t) => (
+        {(["applications", "invites", "people"] as const).map((t) => (
           <button
             key={t}
             type="button"
@@ -238,7 +239,7 @@ function AdminBody({
                 : "bg-white border-kelele-gray-border text-kelele-dark hover:bg-kelele-gray-light")
             }
           >
-            {t === "applications" ? "Applications" : "Invites"}
+            {t === "applications" ? "Applications" : t === "invites" ? "Invites" : "People"}
           </button>
         ))}
       </div>
@@ -353,9 +354,13 @@ function AdminBody({
         />
       )}
         </>
-      ) : (
+      ) : tab === "invites" ? (
         <div className="mt-6">
           <InvitesPanel />
+        </div>
+      ) : (
+        <div className="mt-6">
+          <PeoplePanel currentUid={reviewerUid} />
         </div>
       )}
     </div>
