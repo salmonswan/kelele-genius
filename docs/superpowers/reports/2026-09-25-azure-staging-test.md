@@ -184,3 +184,63 @@ The configuration carries the shared secret as a header value, and my
 redaction missed it, so `CMS_REVALIDATE_SECRET` for staging is now in this
 session's transcript. Nothing was changed. Rotating it is a decision for
 Solomon, not something to do unasked.
+
+## Invite attempt limit, 2026-10-02
+
+The app now counts invite tries itself: five in any 60 seconds per address,
+shared by `/api/invites/check` and `/api/invites/redeem`. Staging runs image
+`genius-web:5dbc8a1` with `INVITE_SOURCE=ingress`. The design is in
+`docs/superpowers/specs/2026-10-02-invite-attempt-limit-design.md`.
+
+### Tested
+
+- **Abuse.** `scripts/check-invite-limit.sh` sent 20 wrong codes in 24
+  seconds, each on its own connection. Tries 1 to 5 were let in. Tries 6 to
+  20 were refused by the app with 429.
+- **A forged address buys nothing.** Three more tries straight afterwards
+  carried `X-Forwarded-For: 203.0.113.9`. All three were refused. The app log
+  showed the same key as before, so the forged value was ignored.
+- **The key is the caller's real address.** The key in the app log matches
+  the SHA-256 of this machine's public IPv4 address.
+- **The allowance comes back.** A single try some hours later was let in.
+  The exact boundary (refused at 59.999 seconds, let in at 60) is covered by
+  the emulator test, not by a live test.
+- **Normal use, in a real browser.** Chrome, driven by
+  `.superpowers/sdd/2026-10-02-invite-attempt-limit/normal-use.mjs`, opened
+  `/apply`, entered two wrong codes, then a good one. The page made exactly
+  four counted calls: three checks (400, 400, 200) and one redeem (200). No
+  429. The application wizard opened on its first step. The app log shows the
+  same four, `admitted n=1` to `n=4`, under one key.
+- **Cleanup rule.** The time-to-live rule on `inviteAttempts.expiresAt` was
+  deployed to the staging project.
+
+The walk made one invite and one account on staging and deleted both.
+
+### Not tested
+
+- Nobody watched a count document being deleted by the cleanup rule.
+- The new message for a 429 straight after signup was not seen on screen.
+- The invite-code-only screen (`invite-code-step.tsx`) was not walked.
+- No phone, and no accessibility tool.
+
+### What went wrong on the way
+
+- **The first abuse run reported a failure that was not one.** It let in 9
+  of 20. The run had taken 96 seconds, so earlier tries had left the 60
+  second window and later ones were rightly let in. The script counted tries
+  and ignored the clock. It now fails only when six tries are let in inside
+  one minute, and judges an exact count only when the run fits in 55 seconds.
+- **The slowness was this machine, not staging.** Name lookups stalled for
+  five seconds on about one request in three. Passing `-4` to curl removed
+  it.
+- **`date +%s%3N` printed nanoseconds and garbage here.** The script uses
+  bash's own `EPOCHREALTIME` instead.
+
+### One open question
+
+A try sent while staging was asleep was counted under a different key from
+every other try from this machine. It was one request, held while the app
+woke up. The cause is not known. If the waking path reports an inside
+address, everyone who wakes staging shares one allowance for that first
+request. Production keeps one copy awake and reads a different header, so
+this cannot happen there the same way. It has not been looked into.
