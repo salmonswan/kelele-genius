@@ -150,7 +150,11 @@ export function JoinAsCreator({
       onBusyChange(false);
       onCodeAbandoned(formatInviteCode(normalisedCode));
       if (redeemRes.status === 429) {
-        toast.error(REFUSAL_MESSAGES["rate-limited"]);
+        // The account exists by now, and the plain "too many tries" line
+        // would leave the person thinking nothing was made.
+        toast.error(
+          "Your account was created, but there were too many tries. Wait a minute, then enter your code below.",
+        );
         return;
       }
       const data = await redeemRes.json().catch(() => ({}));

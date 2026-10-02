@@ -1,14 +1,14 @@
 import { NextResponse } from "next/server";
 import { verifyBearer } from "@/lib/auth/verify-request";
 import { redeemInvite } from "@/lib/invites/server";
-import { cameThroughFrontDoor } from "@/lib/invites/front-door";
+import { inviteSource } from "@/lib/invites/source";
+import { countAttempt, refuseSource } from "@/lib/invites/gate";
 
 export const runtime = "nodejs";
 
 export async function POST(req: Request) {
-  if (!cameThroughFrontDoor(req, process.env)) {
-    return NextResponse.json({ reason: "unknown" }, { status: 404 });
-  }
+  const source = inviteSource(req, process.env);
+  if (!source.ok) return refuseSource(source);
 
   const who = await verifyBearer(req);
   if ("error" in who) return who.error;
@@ -22,6 +22,10 @@ export async function POST(req: Request) {
   if (typeof code !== "string") {
     return NextResponse.json({ reason: "unknown" }, { status: 400 });
   }
+
+  // The same allowance as the check route, on purpose: both try a code.
+  const refused = await countAttempt(source.address);
+  if (refused) return refused;
 
   try {
     const decision = await redeemInvite(who.uid, code);
