@@ -39,15 +39,22 @@ echo "  Value: $token"
 # An empty body is turned away before the count, so this writes nothing and
 # uses none of anyone's allowance. 404 means the app did not see the secret
 # header yet. One try every 20 seconds stays under Front Door's own limit.
+#
+# A new rule reaches Front Door's servers one by one. On 2026-10-02 that took
+# about ten minutes, and one server still answered 404 after another had
+# answered 400. So wait up to twenty minutes, and ask for three good answers
+# in a row before calling it ready.
 echo
 echo "Waiting for the invite routes to answer through Front Door ..."
-for i in $(seq 1 30); do
+good=0
+for i in $(seq 1 60); do
   code="$(curl -s -o /dev/null -w '%{http_code}' -X POST "https://$endpoint/api/invites/check" \
           -H 'Content-Type: application/json' -d '{}' || echo 000)"
   echo "  try $i: $code"
-  if [ "$code" = "400" ]; then echo "Ready."; exit 0; fi
+  if [ "$code" = "400" ]; then good=$((good + 1)); else good=0; fi
+  if [ "$good" -ge 3 ]; then echo "Ready."; exit 0; fi
   sleep 20
 done
-echo "Not ready after ten minutes. The last answer was $code."
+echo "Not ready after twenty minutes. The last answer was $code."
 echo "404 means the app is not seeing the secret header. 503 means the app's own settings are wrong."
 exit 1

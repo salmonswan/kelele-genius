@@ -19,11 +19,15 @@ printed, never a value. Both Firebase key files on the laptop are now readable
 only by their owner; the production one was readable by every account on the
 machine before this.
 
-The CMS content came across whole. Rather than reading the legal pages in a
-browser, every row was compared against Contabo: one about heading, five FAQ
-entries, two team members, all identical, and both published legal documents
-match byte for byte by hash and by length. Nothing in the production CMS was
+The CMS content the site shows came across. Rather than reading the legal pages
+in a browser, these rows were compared against Contabo: one about heading, five
+FAQ entries, two team members, all identical, and both published legal
+documents match by hash and by length. Nothing in the production CMS was
 edited.
+
+Corrected 2026-10-02: this paragraph used to say "every row" and "byte for
+byte". The rows named above are the ones that were compared. No other
+collection was, and the comparison was not rerun for this correction.
 
 The website knows which environment it is. `/api/health` reports
 `kelele-genius` and the production CMS address. The browser bundle carries
@@ -72,8 +76,10 @@ Whether a publish reaches the page on the Azure address. The check was started
 and stopped when the password store's key timed out, before anything was
 changed. The production CMS content was confirmed untouched afterwards.
 
-The invite rate limit, both halves. It needs Front Door's domain validated,
-which needs one TXT record at Hoststar that only the account holder can add.
+The invite rate limit, both halves, was not covered on 2026-09-28. This used to
+say it needed Front Door's domain validated. That was wrong: Front Door serves
+on its own address without the custom domain, and the limit was tested there.
+See "Invite attempt limit, 2026-10-02" below.
 
 Nothing was tested on a phone, and nothing with accessibility tools.
 
@@ -83,8 +89,9 @@ Nothing was tested on a phone, and nothing with accessibility tools.
 whole of Azure, not just one subscription, so the plan was never entitled to
 that name. Production's vault is `kv-genius-prod-fikia`. The plan also claimed
 that changing one parameter file was enough and nothing else needed to know,
-and that was false: six scripts built the name out of the environment instead.
-They now ask one helper, so the claim is true. Fixed in `192718c`.
+and that was false: five scripts built the name out of the environment instead.
+They now ask one helper, so the claim is true. Fixed in `192718c`. (This used
+to say six. The commit changed five scripts and added the helper.)
 
 Production's CMS holds no uploaded files at all. The one file on disk is
 Directus's own health check file, and the files table is empty. The plan's step
@@ -109,3 +116,68 @@ chunks instead.
 The plan expects three role assignments on the deploy identity. There are four,
 because `7588e76` added a custom role that lets it start a build without
 letting it delete images.
+
+## Invite attempt limit, 2026-10-02
+
+The app now counts invite tries itself, and proves a request came through
+Front Door with a secret header. The design is in
+`docs/superpowers/specs/2026-10-02-invite-attempt-limit-design.md`. Production
+runs image `genius-web:465e6a2` with `INVITE_SOURCE=front-door`. Its site
+address and invite allow list were read back first and kept as they were.
+
+Still true: `genius.kelelecollective.org` points at Contabo. No real person
+reaches any of this yet.
+
+### What was changed
+
+- One new secret, `front-door-origin-secret`, in `kv-genius-prod-fikia`. Its
+  source is `pass kelele/azure/front-door-origin-secret`. No other secret was
+  written or changed.
+- The production app was rebuilt and redeployed. `FRONT_DOOR_ID` is gone.
+- Front Door gained one rule that overwrites `X-Origin-Secret` on every
+  request it forwards.
+
+### Tested
+
+- **The container app's own address refuses the invite routes.** `check`
+  answered 404 with no extra header, with the real Front Door id, with a
+  made-up secret, and with all three forged headers together. `redeem`
+  answered 404 with the real Front Door id. Before this work the real id
+  opened the route. `/api/health` there still answers 200.
+- **Front Door overwrites a forged secret.** Three requests through Front
+  Door carrying a made-up `X-Origin-Secret` answered 400, the same as three
+  plain ones.
+- **Exactly five.** Eight wrong codes on separate connections in 8 seconds:
+  five let in, three refused by the app. On 2026-09-30 all eight passed.
+- **A forged address buys nothing.** Two more tries carrying
+  `X-Azure-SocketIP: 203.0.113.9` were refused. The app log shows one key for
+  every try, and that key is the hash of this machine's real address.
+- **The pages.** `/api/health`, `/`, `/about`, `/blog`, `/terms`, `/privacy`
+  and `/login` answer 200 through Front Door.
+
+The test left one count document in the production database. It was deleted,
+and `inviteAttempts` is empty.
+
+### Not tested
+
+- No signed-in journey of any kind on production. No invite was made, checked
+  with a good code, or used.
+- The custom address `genius.kelelecollective.org` through Front Door.
+- The allowance coming back after a minute, on production.
+- Front Door's own limit taking part: it refused nothing in these runs.
+- The cleanup rule for old count documents is not deployed to production.
+- Changing the secret later, with the previous value still accepted.
+
+### Defects found
+
+- **The rule took about ten minutes to reach Front Door.** The deploy
+  finished at 09:13:51 UTC. The invite route answered 404 through Front Door
+  until about 09:23, and the script's last allowed try was the first to pass.
+  One request with a made-up secret at 09:24:06 still got 404, from a server
+  that did not have the rule yet. Ten seconds later three in a row passed.
+  The script's ten minute wait is too short to rely on.
+- **During that wait the invite routes are closed.** That is safe, and it did
+  not matter today because nobody uses this address. After the cutover, a
+  first-time deploy of the rule would close invites for those minutes. A
+  change of secret would not, as long as the previous value is still set on
+  the app.
