@@ -244,3 +244,21 @@ woke up. The cause is not known. If the waking path reports an inside
 address, everyone who wakes staging shares one allowance for that first
 request. Production keeps one copy awake and reads a different header, so
 this cannot happen there the same way. It has not been looked into.
+
+### The odd key, looked into on 2026-10-02
+
+One try sent while staging was asleep was counted under key `00f421cbd301`.
+That key is the hash of `100.100.0.42`, an address inside Container Apps, not
+the caller's. So while staging wakes from zero, the last value of
+`X-Forwarded-For` is Azure's own, and every caller held during the wake shares
+one allowance of five. Once awake, the key is the caller's again.
+
+Found by hashing likely address ranges until one matched. The header itself
+was never seen, so where the caller's real address sits in it during a wake is
+not known. Not fixed. Production keeps one copy awake and reads a different
+header, so it does not have this.
+
+Two other keys in the log are explained. `9fb882024d5d` is `20.119.103.49`,
+the pipeline's own check after a deploy. `c03cbfb25fd5` was every test on the
+night of 2026-10-02 and was not matched to an address.
+

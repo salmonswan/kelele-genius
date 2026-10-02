@@ -165,7 +165,10 @@ and `inviteAttempts` is empty.
 - The custom address `genius.kelelecollective.org` through Front Door.
 - The allowance coming back after a minute, on production.
 - Front Door's own limit taking part: it refused nothing in these runs.
-- The cleanup rule for old count documents is not deployed to production.
+- A count document being removed by the cleanup rule. The rule itself was
+  deployed later on 2026-10-02 and read back, with
+  `npx firebase-tools deploy --only firestore:indexes --project prod`. The
+  one index production already had was left as it was.
 - Changing the secret later, with the previous value still accepted.
 
 ### Defects found
