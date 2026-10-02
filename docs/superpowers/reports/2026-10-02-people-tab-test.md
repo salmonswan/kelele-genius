@@ -109,6 +109,46 @@ Production has not been counted. That is a step in the release list at the
 end of the plan, and it matters: if the live record carries an old name, no
 reviewer will see it.
 
+## Release to production, 2026-10-02
+
+In this order, each on the owner's word:
+
+1. The permission migration ran on production. One record changed:
+   the first admin's role went from `admin` to `finder` with `isAdmin` set.
+   A second run found nothing left. No account uses the old form now.
+2. The live creator records were read. There is one, verified, stored
+   under the old name "Graphic Design". It carries the "Admins only" mark
+   and no reviewer could open it. It needs no review, so nothing was
+   changed.
+3. The rules were deployed and read back. They carry the category checks
+   and the invite gate.
+4. `main` was fast-forwarded to `develop`, 119 commits. Production had
+   been running `develop`'s code since the move to Azure, deployed by
+   hand, so the only new code was this feature.
+
+Tested on production, under the real name: the pages answer 200, the
+health check names the production project and CMS, both People routes
+answer 401 with no sign-in and with a made-up token, and the invite guard
+still holds. The owner opened the People tab as an admin and reported it
+working.
+
+Not tested on production: a reviewer signing in and seeing only their
+category, since there are no reviewers there yet, and the first admin
+signing in with the migrated record.
+
+Defects found during the release:
+
+- **The production pipeline had never run on Azure, and its first run
+  failed.** It looked the CMS address up in Azure, which the deploy
+  identity may not read. Nothing was deployed and the site stayed up. The
+  app went out with `deploy/azure/deploy-web.sh prod` instead. The address
+  is now written into the pipeline, as staging's is, and the next run
+  passed every step. Production runs `genius-web:25d9465`.
+- **Production holds two test accounts** from before this work,
+  `test-creative@kelele.test` and `test-finder@kelele.test`. The one
+  public creator profile may belong to the first. Not confirmed, and not
+  touched.
+
 ## Left for later
 
 The final review listed ten smaller points. Three were fixed on the owner's
