@@ -3,10 +3,10 @@
 Written 2026-10-02. Covers the plan in
 `docs/superpowers/plans/2026-10-02-people-tab.md`.
 
-The work is built and committed on `develop`, and not pushed. The new rules
-are deployed to the staging Firebase project. The app was tested as a local
-build pointed at staging data. Nothing here has touched production, and the
-staging website itself still runs the older code until `develop` is pushed.
+The work is on `develop` and pushed. Staging runs it, as image
+`genius-web:6197663`, with the new rules. It was tested first as a local
+build pointed at staging data, then on the staging website itself. Nothing
+here has touched production.
 
 ## Tested
 
@@ -51,6 +51,9 @@ staging website itself still runs the older code until `develop` is pushed.
   dropped one is removed.
 - **The older walks.** `reviewer-check.mjs` and `permissions-check.mjs` were
   moved to the new field and both still pass.
+- **The staging website itself.** After the push, the same three walks
+  ran against `https://genius-staging.fikia.app`: 25, 28 and 14 checks, all
+  pass.
 - **By eye.** The People tab and the open edit form were looked at in
   screenshots at 1400 and 390 wide.
 
@@ -59,8 +62,6 @@ Every script deleted the accounts and records it made, and said so.
 ## Not tested
 
 - Production. Nothing was deployed or run there.
-- The staging website itself. The app ran as a local build, started with
-  `next start` and not the standalone server file the deploy uses.
 - Two admins removing each other at the same moment, as a real race. The
   transaction rereads the caller, and a test proves a caller who has lost
   the power is refused, but no test raced two real requests against
