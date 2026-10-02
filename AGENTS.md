@@ -6,7 +6,8 @@ This version has breaking changes — APIs, conventions, and file structure may 
 
 # Environments
 
-Two environments, both on the shared Contabo host. `develop` deploys staging
+Two environments, both on Azure. Staging left the shared Contabo host on
+2026-09-25 and production on 2026-10-02. `develop` deploys staging
 (`genius-staging.fikia.app`), `main` deploys production
 (`genius.kelelecollective.org`). See README.md for the full table.
 
@@ -70,11 +71,13 @@ unavailable message with a 200, never a 404.
 
 # Creator data
 
-Creator reads are restricted to three readers: admins, the record's owner matched on `userId`, and records that are both `isPublic` and of status `verified` or `verifiedEmerging`. A client query against `creators` must carry `where` clauses matching one of those branches because Firestore rejects a query that could return a document the caller cannot read rather than filtering it. Adding an unconstrained `onSnapshot` back will break the directory outright, not degrade it.
+Creator reads are restricted to four readers: admins, a reviewer whose categories include the record's `primarySkill`, the record's owner matched on `userId`, and records that are both `isPublic` and of status `verified` or `verifiedEmerging`. A client query against `creators` must carry `where` clauses matching one of those branches because Firestore rejects a query that could return a document the caller cannot read rather than filtering it. Adding an unconstrained `onSnapshot` back will break the directory outright, not degrade it.
 
-The three query shapes live in `src/lib/firestore/creators.ts` as `subscribeCreators` (public), `subscribeMyCreators` (owner) and `subscribeAllCreators` (admin), with hooks `useCreators`, `useMyCreator` and `useAllCreators`. Each one matches a branch of the rule. Changing one without the other breaks it.
+The four query shapes live in `src/lib/firestore/creators.ts` as `subscribeCreators` (public), `subscribeMyCreators` (owner), `subscribeReviewCreators` (a reviewer's categories) and `subscribeAllCreators` (admin), with hooks `useCreators`, `useMyCreator`, `useReviewCreators` and `useAllCreators`. Each one matches a branch of the rule. Changing one without the other breaks it.
 
-Reviewer notes live at `creators/{id}/review/current`, admin only. They are deliberately not on the creator document because every read path that returns a creator would serialize them, which is how they reached public profile HTML before. `creatorToFirestore` no longer writes them and `scripts/seed-test-users.mjs` no longer stamps them. Do not put them back on the creator document.
+A reviewer's list query must name their categories: `subscribeReviewCreators` asks for `primarySkill in <their list>`, and the rule refuses anything wider. The rule reads `resource.data.primarySkill` directly and not through `get()`, because that is what lets Firestore match it to the query. An application whose `primarySkill` is missing, old or dropped matches no category, so only admins can open it. `scripts/check-reviewer-rules.mjs` checks all of this against staging and refuses any other project. Run it a minute after a rules deploy, not straight away: a release takes a moment to spread, and a run in that gap fails checks that pass on the next run.
+
+Reviewer notes live at `creators/{id}/review/current`. Only an admin writes them. Admins, a reviewer of that category, and the applicant they are about can read them. They are deliberately not on the creator document because every read path that returns a creator would serialize them, which is how they reached public profile HTML before. `creatorToFirestore` no longer writes them and `scripts/seed-test-users.mjs` no longer stamps them. Do not put them back on the creator document.
 
 `/profile/{id}` is gated on verified-and-public through `fetchPublicCreatorServer` and returns a real 404 otherwise, so the URL does not confirm that someone applied. Note the Admin SDK bypasses Firestore rules entirely, so this gate is the only thing protecting that page; no rule change substitutes for it.
 
@@ -85,11 +88,19 @@ The composite index on `creators` over `isPublic` then `status` is required by t
 Submitting an application switches the account from "finder" to "creative", through `/api/apply/creative-role`, since `firestore.rules` stops a user changing their own role and the switch has to happen server-side. Sign-in re-runs the same check, so a switch that failed at submit time heals itself the next time the person signs in. This route must never grant or remove "admin".
 
 What an account IS and what it MAY DO are separate fields. `role` is
-"finder" or "creative". `isReviewer` may open and score applications;
-`isAdmin` may also verify, turn down, publish and manage invites, and every
-admin counts as a reviewer. Only an admin writes either field: the rules
-refuse an update that changes one unless an admin makes it, so nobody
-promotes themselves. Which dashboard someone sees follows whether they hold
+"finder" or "creative". `reviewCategories` is a list of talent categories:
+a reviewer may open and score only applications whose `primarySkill` is in
+it. `isReviewer` is no longer stored. It is worked out: an admin, or a list
+that is not empty. `isAdmin` may also verify, turn down, publish, manage
+invites and change powers, and every admin counts as a reviewer of every
+category. Only an admin writes either field: the rules refuse an update
+that changes one unless an admin makes it, so nobody promotes themselves.
+Powers are changed only through `PUT /api/people/{uid}/powers`, from the
+People tab on the admin screen. It refuses removing your own admin power,
+removing the last admin, and editing a record that still uses the old
+`role: admin` form. The decision is the pure function in
+`src/lib/people/decide.ts`; the transaction around it reads every admin
+record, so two admins removing each other at once cannot both succeed. Which dashboard someone sees follows whether they hold
 a creator record, never their powers, because a reviewer with a profile is
 the normal case. The old `role == "admin"` is still accepted in
 `firestore.rules`, `userFromFirestore` and `requireAdmin` so a deploy cannot
@@ -97,8 +108,8 @@ lock admins out before `scripts/migrate-admin-permissions.mjs` runs; on
 production, rules first, then the app, then the script. Drop those halves
 only once every admin record carries `isAdmin`.
 
-A reviewer scores, an admin decides. A peer reviewer reads every
-application, writes one score sheet of their own at
+A reviewer scores, an admin decides. A peer reviewer reads the
+applications in their categories, writes one score sheet of their own at
 `creators/{id}/scores/{uid}`, and sets `ready` on it to hand it over. They
 cannot verify, turn down, publish or manage invites, and they cannot read
 another reviewer's sheet, so two reviewers never see each other's marks
