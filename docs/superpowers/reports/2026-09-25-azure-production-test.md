@@ -60,10 +60,10 @@ needs, so that query will not break at the cutover.
 
 ## Not covered
 
-The production Firestore rules were never deployed. The command was refused as
-a protected scope change, so it is still waiting for a person to run. Anything
-that depends on it is therefore untested, which includes an application being
-submitted at all.
+The production Firestore rules were not deployed on 2026-09-28. The first
+stage went out on 2026-10-02: see "First-stage rules, 2026-10-02" at the end.
+No application has been submitted on production since, so that is still
+untested.
 
 Anything needing a signed-in browser: the application wizard end to end, Submit
 with a failed picture, the admin screens, the reviewer screens, and two
@@ -184,3 +184,78 @@ and `inviteAttempts` is empty.
   first-time deploy of the rule would close invites for those minutes. A
   change of secret would not, as long as the previous value is still set on
   the app.
+
+## First-stage rules, 2026-10-02
+
+Stage A of `docs/superpowers/plans/2026-09-20-production-cutover.md` ran:
+the rules went to `kelele-genius` with the one invite gate line commented
+out. The file in the repository was put back straight after, so it still
+carries the gate.
+
+### Tested
+
+- The deployed rules were read back. They carry `application/`, `scores/`,
+  `invites`, `applyGrants`, the permission helpers and `ownApplication`, and
+  the gate line is commented out.
+- The public directory query, run with no sign-in, returned one creator and
+  no error. The count before the deploy was not taken, so this proves the
+  query still works, not that the number is unchanged.
+- With no sign-in, a plain read of `creators` and a read of `invites` were
+  both refused with 403.
+- `/`, `/login`, `/apply` and `/api/health` answer 200 on the Contabo site
+  and through Front Door.
+
+### Not tested
+
+- Any signed-in read or write on production: an existing creator opening
+  their dashboard, an admin opening the review screen, an application being
+  submitted.
+- The gate itself. It is not on production yet. It goes in after the switch,
+  as Stage C.
+
+## One application walked on production, 2026-10-02
+
+The owner approved one run. A real browser went through Front Door's own
+address with one throwaway account, one invite and one application named
+"TEST please ignore". The script is
+`.superpowers/sdd/2026-09-18-creator-invites/prod-apply-walk.mjs`. It refuses
+without `--yes-production` and without the production key.
+
+### Tested
+
+- The join screen took the invite code and opened the application. The
+  invite was marked used and the grant was written.
+- Every step of the application, five pictures, and Submit. Submit without
+  the terms box ticked was refused. With it ticked, Submit took 5.6 seconds.
+- One creator record was saved, pending and private. The private answers and
+  the terms time were in their own document, and none were on the creator
+  record.
+- The account became a creative and holds no powers.
+- All five pictures were 2 MB or less.
+- The pending profile answered 404 to a stranger.
+- The applicant's dashboard opened and showed the application as Pending and
+  Private. The screenshot was looked at.
+- Four calls to the app's own routes, all 200: invite check, session, invite
+  redeem, and the switch to creative.
+
+### Cleaned up
+
+Everything was deleted, and production was then searched. The account, the
+creator record, the private answers, the grant, the user record, the invite,
+the pictures and the count document are all gone. Creators are back at 1 and
+invites at 0, the numbers from before the run.
+
+### Not tested
+
+- The admin and reviewer screens on production. That needs an account with
+  admin power there, and none was made.
+- Editing an application after it was sent.
+- A failed picture, on production.
+- Whether an invite email arrives. The invite was written straight to the
+  database.
+- The custom address, a phone, and accessibility tools.
+
+### Seen
+
+- Submit took 5.6 seconds on production against 1.5 on staging. One run
+  each, so this is a note and not a finding.
