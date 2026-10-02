@@ -36,6 +36,7 @@ if [ "$ENV" = "staging" ]; then
   # Staging must not turn up in search results. Nothing sits in front of the
   # app on Azure, so this is the only place it can be asked for now.
   noindex="true"
+  invite_source="ingress"
   min=0; max=2
 else
   ENVFILE="$ROOT/.env.production"
@@ -45,6 +46,7 @@ else
   site_url="${SITE_URL_OVERRIDE:-https://genius.kelelecollective.org}"
   allowlist="${ALLOWLIST_OVERRIDE:-*}"
   noindex=""
+  invite_source="front-door"
   min=1; max=3
 fi
 [ -f "$ENVFILE" ] || { echo "No $ENVFILE. It holds this environment's NEXT_PUBLIC_ values."; exit 2; }
@@ -87,11 +89,9 @@ uami_id="$(az identity show -g "$GROUP" -n "id-genius-$ENV" --query id -o tsv)"
 cae_id="$(az containerapp env show -g "$GROUP" -n "cae-genius-$ENV" --query id -o tsv)"
 vault_uri="$(az keyvault show -g "$GROUP" -n "$VAULT" --query properties.vaultUri -o tsv)"
 
-# Front Door only exists in front of production, and only from Task 15 onward.
-# Reading the value back rather than setting it here keeps a redeploy from
-# quietly turning the guard off again.
-fdid="$(az containerapp show -g "$GROUP" -n "ca-genius-web-$ENV" \
-        --query "properties.template.containers[0].env[?name=='FRONT_DOOR_ID'].value | [0]" -o tsv 2>/dev/null || true)"
+# Set to true only while the Front Door secret is being changed. The vault
+# must then also hold front-door-origin-secret-previous.
+with_previous="${WITH_PREVIOUS_ORIGIN_SECRET:-false}"
 
 az deployment group create \
   --resource-group "$GROUP" \
@@ -100,6 +100,6 @@ az deployment group create \
   --parameters env="$ENV" environmentId="$cae_id" uamiId="$uami_id" vaultUri="$vault_uri" \
                registryServer="$registry_server" image="$registry_server/$TAG" \
                siteUrl="$site_url" inviteSenderAddress="invites@genius.kelelecollective.org" \
-               inviteAllowlist="$allowlist" frontDoorId="${fdid:-}" noindex="$noindex" \
+               inviteAllowlist="$allowlist" inviteSource="$invite_source" withPreviousOriginSecret="$with_previous" noindex="$noindex" \
                minReplicas="$min" maxReplicas="$max" \
   --query "properties.outputs.fqdn.value" -o tsv

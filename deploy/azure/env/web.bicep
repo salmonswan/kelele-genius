@@ -20,8 +20,12 @@ param inviteSenderAddress string
 @description('Addresses invites may go to. A single * means anyone. Empty refuses every send, on purpose.')
 param inviteAllowlist string
 
-@description('Set on production only, once Front Door is in front. Empty means the guard is off.')
-param frontDoorId string = ''
+@description('How the invite routes learn who is calling. front-door needs front-door-origin-secret in the vault.')
+@allowed([ 'front-door', 'ingress' ])
+param inviteSource string
+
+@description('True only while the origin secret is being changed, so the app accepts the old value and the new one.')
+param withPreviousOriginSecret bool = false
 
 @description('Staging only. "true" asks search engines to stay away. On Contabo this was a line in the nginx vhost, and there is no nginx here.')
 param noindex string = ''
@@ -34,6 +38,29 @@ var tags = {
   env: env
   owner: 'fikia'
 }
+
+// Only production has Front Door, so only production has this secret. A
+// reference to a vault entry that does not exist fails the whole deploy,
+// which is why staging must not carry one.
+var originSecrets = inviteSource == 'front-door' ? concat([
+  {
+    name: 'front-door-origin-secret'
+    keyVaultUrl: '${vaultUri}secrets/front-door-origin-secret'
+    identity: uamiId
+  }
+], withPreviousOriginSecret ? [
+  {
+    name: 'front-door-origin-secret-previous'
+    keyVaultUrl: '${vaultUri}secrets/front-door-origin-secret-previous'
+    identity: uamiId
+  }
+] : []) : []
+
+var originEnv = inviteSource == 'front-door' ? concat([
+  { name: 'FRONT_DOOR_ORIGIN_SECRET', secretRef: 'front-door-origin-secret' }
+], withPreviousOriginSecret ? [
+  { name: 'FRONT_DOOR_ORIGIN_SECRET_PREVIOUS', secretRef: 'front-door-origin-secret-previous' }
+] : []) : []
 
 resource web 'Microsoft.App/containerApps@2024-03-01' = {
   name: 'ca-genius-web-${env}'
@@ -66,7 +93,7 @@ resource web 'Microsoft.App/containerApps@2024-03-01' = {
           identity: uamiId
         }
       ]
-      secrets: [
+      secrets: concat([
         {
           name: 'firebase-service-account'
           keyVaultUrl: '${vaultUri}secrets/firebase-service-account'
@@ -92,14 +119,14 @@ resource web 'Microsoft.App/containerApps@2024-03-01' = {
           keyVaultUrl: '${vaultUri}secrets/cms-revalidate-secret'
           identity: uamiId
         }
-      ]
+      ], originSecrets)
     }
     template: {
       containers: [
         {
           name: 'web'
           image: image
-          env: [
+          env: concat([
             { name: 'NODE_ENV', value: 'production' }
             // The key arrives as a value out of the vault, so no key file
             // exists on any server.
@@ -111,9 +138,9 @@ resource web 'Microsoft.App/containerApps@2024-03-01' = {
             { name: 'SITE_URL', value: siteUrl }
             { name: 'INVITE_SENDER_ADDRESS', value: inviteSenderAddress }
             { name: 'INVITE_EMAIL_ALLOWLIST', value: inviteAllowlist }
-            { name: 'FRONT_DOOR_ID', value: frontDoorId }
+            { name: 'INVITE_SOURCE', value: inviteSource }
             { name: 'NOINDEX', value: noindex }
-          ]
+          ], originEnv)
           resources: {
             cpu: json('0.5')
             memory: '1Gi'

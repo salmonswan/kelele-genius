@@ -84,6 +84,11 @@ put_from_pass cms-preview-token           "fikia/kelele-cms/preview-token-$ENV"
 put_from_pass cms-preview-secret          "fikia/kelele-cms/preview-secret-$ENV"
 put_from_pass cms-revalidate-secret       "fikia/kelele-cms/revalidate-secret-$ENV"
 
+# Front Door sits in front of production only.
+if [ "$ENV" = "prod" ]; then
+  put_from_pass front-door-origin-secret kelele/azure/front-door-origin-secret
+fi
+
 # The storage account does not exist until deploy-env.sh has run, so this part
 # is skipped the first time and picked up on the second. Directus 11 reads blob
 # storage with an account key; it has no managed identity driver.

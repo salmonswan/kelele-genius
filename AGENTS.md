@@ -129,6 +129,23 @@ docs/superpowers/plans/2026-09-20-production-cutover.md, which is the only
 correct order and is not obvious from either paragraph alone. `scripts/check-invite-rules.mjs` checks the rules against
 staging and refuses any other project.
 
+The two routes that try a code, `/api/invites/check` and
+`/api/invites/redeem`, share one allowance of five tries in any 60 seconds
+per address. The app counts it, in `inviteAttempts`, one document per
+address inside a transaction (`src/lib/invites/attempts.ts`). Front Door has
+a limit of its own, but each of its servers counts alone, so at five a
+minute it leaks: eight requests passed it on 2026-09-30. Do not remove the
+app's count on the grounds that Front Door has one.
+
+`INVITE_SOURCE` says where the caller's address may be read from:
+`front-door` on production, `ingress` on staging. There is no value that
+means open, and a deployed server without it answers 503 on both routes.
+The pipelines only swap the image, so the setting has to be on the
+container app before code that needs it arrives. On production the proof
+that a request came through Front Door is the `X-Origin-Secret` header,
+never `X-Azure-FDID`: that id is public, and anyone calling the container
+app's own address can send it.
+
 Answers only reviewers see live at `creators/{id}/application/current`:
 references, comments, certificates, how the applicant heard about the
 platform, which gallery pictures were made with AI, and when the terms were

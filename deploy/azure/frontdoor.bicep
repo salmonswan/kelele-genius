@@ -15,6 +15,10 @@ param originHost string
 @description('log-fikia-shared, so the access log can be read and counted.')
 param workspaceResourceId string
 
+@description('What Front Door writes into X-Origin-Secret. Comes from the key vault through frontdoor.bicepparam, so it is never on a command line.')
+@secure()
+param originSecret string
+
 var tags = {
   project: 'genius'
   env: 'prod'
@@ -77,6 +81,36 @@ resource origin 'Microsoft.Cdn/profiles/originGroups/origins@2023-05-01' = {
   }
 }
 
+// The app refuses the invite routes unless a request carries this header.
+// Overwrite, not Append: a caller who sends a header of their own has it
+// replaced. Note that Front Door keeps the value as plain text, so anyone
+// who can read this profile in Azure can read it.
+resource originRules 'Microsoft.Cdn/profiles/ruleSets@2023-05-01' = {
+  parent: profile
+  name: 'origin'
+}
+
+resource originSecretRule 'Microsoft.Cdn/profiles/ruleSets/rules@2023-05-01' = {
+  parent: originRules
+  name: 'OriginSecret'
+  properties: {
+    order: 1
+    conditions: []
+    actions: [
+      {
+        name: 'ModifyRequestHeader'
+        parameters: {
+          typeName: 'DeliveryRuleHeaderActionParameters'
+          headerAction: 'Overwrite'
+          headerName: 'X-Origin-Secret'
+          value: originSecret
+        }
+      }
+    ]
+    matchProcessingBehavior: 'Continue'
+  }
+}
+
 resource domain 'Microsoft.Cdn/profiles/customDomains@2023-05-01' = {
   parent: profile
   name: domainResourceName
@@ -101,6 +135,11 @@ resource route 'Microsoft.Cdn/profiles/afdEndpoints/routes@2023-05-01' = {
     originGroup: {
       id: originGroup.id
     }
+    ruleSets: [
+      {
+        id: originRules.id
+      }
+    ]
     supportedProtocols: [ 'Http', 'Https' ]
     patternsToMatch: [ '/*' ]
     forwardingProtocol: 'HttpsOnly'
@@ -110,7 +149,7 @@ resource route 'Microsoft.Cdn/profiles/afdEndpoints/routes@2023-05-01' = {
     // No caching. Every page here renders per request on purpose, and a cached
     // signed in page would be served to the next person.
   }
-  dependsOn: [ origin ]
+  dependsOn: [ origin, originSecretRule ]
 }
 
 resource waf 'Microsoft.Network/FrontDoorWebApplicationFirewallPolicies@2022-05-01' = {
@@ -142,7 +181,8 @@ resource waf 'Microsoft.Network/FrontDoorWebApplicationFirewallPolicies@2022-05-
           // for. Guessing a code is hopeless anyway (31 to the power of 8 is
           // about 850 billion): this caps what a stranger can spend, because
           // both routes answer without a sign-in and each one costs a
-          // Firestore read.
+          // Firestore read. Front Door counts per server, so this is a rough
+          // shield. The app keeps the exact count.
           rateLimitThreshold: 5
           matchConditions: [
             {

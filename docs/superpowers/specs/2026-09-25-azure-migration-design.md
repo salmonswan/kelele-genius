@@ -122,7 +122,9 @@ gives the invite rate limit as a firewall rule on `/api/invites/check` and
 `/api/invites/redeem`. That limit was required by the invites spec, was
 never applied on Contabo, and Container Apps cannot do it alone.
 
-Staging has no Front Door and no rate limit. Nobody but the team uses it.
+Staging has no Front Door. Since 2026-10-02 it has the app's own count of
+invite tries, the same as production. See
+`2026-10-02-invite-attempt-limit-design.md`.
 
 Attaching `genius.kelelecollective.org` needs two records at Hoststar, once.
 That is the only step of the whole move that cannot be done from here.

@@ -177,6 +177,9 @@ a message the admin page shows.
 
 ## Rate limit
 
+- **Superseded on Azure**: the limit is now counted by the app. See
+  `2026-10-02-invite-attempt-limit-design.md`. The nginx notes below
+  describe the Contabo server.
 - **Pending**: nginx on both site vhosts should add `location =
   /api/invites/check` to the same `limit_req` zone `/api/invites/redeem`
   already uses, so the two share one budget (roughly 5 a minute per
