@@ -22,6 +22,11 @@ jobs:
       REGISTRY: crfikia
       SITE: https://genius.kelelecollective.org
       PROJECT: kelele-genius
+      # The production CMS runs on its own Azure address for now. That address
+      # is fixed for the life of the container apps environment, so it is
+      # written here, as staging's is. Looking it up at run time needs a
+      # permission the deploy identity does not hold, and should not.
+      CMS: https://ca-genius-cms-prod.purplesky-91da5e5b.southafricanorth.azurecontainerapps.io
     steps:
       - uses: actions/checkout@v4
 
@@ -33,13 +38,6 @@ jobs:
 
       - name: Install the container apps commands
         run: az extension add --name containerapp --upgrade --only-show-errors
-
-      # The production CMS runs on its own Azure address for now, and that
-      # address is fixed for the life of the container apps environment.
-      - name: Work out the CMS address
-        run: |
-          domain="$(az containerapp env show -g "$GROUP" -n cae-genius-prod --query properties.defaultDomain -o tsv)"
-          echo "CMS=https://ca-genius-cms-prod.$domain" >> "$GITHUB_ENV"
 
       - name: Read this environment's build values
         run: |
