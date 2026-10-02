@@ -21,11 +21,32 @@ service cloud.firestore {
         (me().role == 'admin' || me().isAdmin == true);
     }
 
-    // Every admin is a reviewer. A peer reviewer is not an admin.
+    // Every admin is a reviewer. A peer reviewer holds a list of talent
+    // categories. The old isReviewer switch no longer counts by itself.
+    function reviewList() {
+      return me().get('reviewCategories', []);
+    }
+
     function isReviewer() {
       return isAdmin() || (isSignedIn() &&
         exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
-        me().isReviewer == true);
+        reviewList().size() > 0);
+    }
+
+    // A reviewer opens an application only when its main skill is in their
+    // list. An admin opens every one.
+    function reviewsCategory(skill) {
+      return isAdmin() || (isSignedIn() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        skill in reviewList());
+    }
+
+    // The same check for a document under creators/{id}, which has to look
+    // the main skill up on its parent.
+    function canReview(id) {
+      return isAdmin() || (
+        exists(/databases/$(database)/documents/creators/$(id)) &&
+        reviewsCategory(get(/databases/$(database)/documents/creators/$(id)).data.get('primarySkill', '')));
     }
 
     // Nobody reviews their own application. This is refused here, not merely
@@ -38,10 +59,12 @@ service cloud.firestore {
     }
 
     // Nobody grants themselves either power, and nobody takes one away from
-    // themselves by accident either: only an admin writes these two fields.
+    // themselves by accident either: only an admin writes these fields. The
+    // old isReviewer switch is still guarded, so nobody can plant one.
     function keepsOwnPowers() {
       return request.resource.data.get('isAdmin', false) == resource.data.get('isAdmin', false)
-        && request.resource.data.get('isReviewer', false) == resource.data.get('isReviewer', false);
+        && request.resource.data.get('isReviewer', false) == resource.data.get('isReviewer', false)
+        && request.resource.data.get('reviewCategories', []) == resource.data.get('reviewCategories', []);
     }
 
     // ── users/{uid} ────────────────────────────────────────────
@@ -54,7 +77,8 @@ service cloud.firestore {
         && request.auth.uid == uid
         && request.resource.data.role in ['finder', 'creative']
         && request.resource.data.get('isAdmin', false) == false
-        && request.resource.data.get('isReviewer', false) == false;
+        && request.resource.data.get('isReviewer', false) == false
+        && request.resource.data.get('reviewCategories', []).size() == 0;
 
       allow update: if isAdmin()
         || (isSignedIn()
@@ -75,9 +99,11 @@ service cloud.firestore {
       // src/lib/firestore/creators.ts. Firestore rejects any query that could
       // return a document the caller cannot read, so a query that does not
       // match one of these branches fails outright rather than filtering.
-      // A peer reviewer reads the same records an admin does, because the
-      // review screen lists every application; they simply cannot write one.
-      allow read: if isReviewer()
+      // A peer reviewer reads only the applications in their categories,
+      // and their list query must name those categories. The main skill is
+      // read directly here, not through get(), so that Firestore can match
+      // it to the query's where clause.
+      allow read: if reviewsCategory(resource.data.primarySkill)
         || (isSignedIn()
             && resource.data.userId is string
             && resource.data.userId == request.auth.uid)
@@ -138,7 +164,7 @@ service cloud.firestore {
       // (the public directory, the finder-facing queries) can serialise them
       // to a stranger; only the owner and admins can reach this document.
       match /review/{doc} {
-        allow read: if isReviewer()
+        allow read: if canReview(id)
           || (isSignedIn()
               && get(/databases/$(database)/documents/creators/$(id)).data.userId is string
               && get(/databases/$(database)/documents/creators/$(id)).data.userId == request.auth.uid);
@@ -154,13 +180,13 @@ service cloud.firestore {
       //
       // An admin reads every sheet, because the decision is theirs and they
       // need to see what the reviewers said. A peer reviewer reads and writes
-      // their own sheet and no one else's, so two reviewers cannot see each
-      // other's marks before they finish. Neither may touch a sheet on their
-      // own application.
+      // their own sheet and no one else's, and only on applications in their
+      // categories, so two reviewers cannot see each other's marks before
+      // they finish. Neither may touch a sheet on their own application.
       match /scores/{reviewerUid} {
         allow read: if isAdmin()
-          || (isReviewer() && reviewerUid == request.auth.uid);
-        allow write: if isReviewer()
+          || (canReview(id) && reviewerUid == request.auth.uid);
+        allow write: if canReview(id)
           && reviewerUid == request.auth.uid
           && !ownApplication(id);
       }
@@ -173,7 +199,7 @@ service cloud.firestore {
       // creator as it will be after the batch (getAfter): on a first
       // application the creator does not exist yet when the rule runs.
       match /application/{doc} {
-        allow read: if isReviewer()
+        allow read: if canReview(id)
           || (isSignedIn()
               && get(/databases/$(database)/documents/creators/$(id)).data.userId is string
               && get(/databases/$(database)/documents/creators/$(id)).data.userId == request.auth.uid);
