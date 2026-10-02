@@ -315,10 +315,34 @@ above that say the name still points at Contabo describe the days before.
   would not open. Clearing the machine's saved answers fixed it. Other
   visitors can be in the same position for up to a day.
 
+### The invite gate, same day
+
+The rules went out again at about 14:50 UTC with the gate line in, an hour
+after the switch and not a day. The old site's log was read first: since the
+switch only the owner's own browser had reached it. The log has no site
+name in it, so visits were counted by referrer, which misses a first page
+load.
+
+Tested: the deployed rules were read back and carry the gate line. The
+public directory query with no sign-in returns one creator and no error.
+With no sign-in, a list of `creators`, `invites` and `applyGrants` and a
+creator create are all refused with 403. The pages answer 200.
+
+One invited application was then walked under the real name with
+`prod-apply-walk.mjs`: invite, join screen, every step, five pictures,
+Submit, dashboard. All checks passed, Submit took 3.0 seconds, and
+everything was deleted afterwards. So an invited person can still apply with
+the gate in, and an invite works to the end under the real name.
+
+Not tested: the refusal on production. No signed-in account without a grant
+tried to apply there. That was proven on staging with the same file.
+
+Known cost: until the old record has expired everywhere, an uninvited person
+who still reaches the old site and submits an application gets a raw error.
+
 ### Still owed
 
-- The second rules deploy, with the invite gate, once nobody reaches the old
-  site. Then the permission migration and the stored links cleanup.
+- The permission migration and the stored links cleanup.
 - A lasting record for the name. Front Door's addresses are not promised
   fixed, and the certificate (valid to 2027-03-27) does not renew by itself
   without a CNAME.
