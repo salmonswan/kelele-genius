@@ -8,6 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
+    "test:emulator": "npx firebase-tools emulators:exec --only firestore --project demo-genius \"vitest run --config vitest.emulator.config.ts\"",
     "audit:seed": "node --env-file=.env.local scripts/seed-test-users.mjs",
     "audit:capture": "node --env-file=.env.local scripts/capture.mjs",
     "audit:diff": "node scripts/diff.mjs",

@@ -14,5 +14,7 @@ export default defineConfig({
   test: {
     environment: "node",
     include: ["src/**/*.test.ts", "scripts/**/*.test.mjs"],
+    // These need the Firestore emulator. npm run test:emulator runs them.
+    exclude: ["**/node_modules/**", "**/*.emulator.test.ts"],
   },
 });
