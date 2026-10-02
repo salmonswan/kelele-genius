@@ -31,9 +31,10 @@ export async function listPeople(): Promise<Person[]> {
     .sort((a, b) => (a.name || a.email).localeCompare(b.name || b.email));
 }
 
-// Reads the target and every admin record inside the transaction, so two
-// admins removing each other at the same moment cannot both succeed: the
-// second one's reads are stale and Firestore reruns it.
+// Reads the caller, the target and every admin record inside the
+// transaction. Two admins removing each other at the same moment cannot
+// both succeed: the second one's reads are stale, Firestore reruns it, and
+// on the rerun its caller is no longer an admin.
 export async function setPowers(
   callerUid: string,
   targetUid: string,
@@ -42,7 +43,8 @@ export async function setPowers(
   const users = adminDb.collection("users");
   return adminDb.runTransaction(async (tx) => {
     const targetRef = users.doc(targetUid);
-    const [targetSnap, newAdmins, oldAdmins] = await Promise.all([
+    const [callerSnap, targetSnap, newAdmins, oldAdmins] = await Promise.all([
+      tx.get(users.doc(callerUid)),
       tx.get(targetRef),
       tx.get(users.where("isAdmin", "==", true)),
       tx.get(users.where("role", "==", "admin")),
@@ -50,9 +52,11 @@ export async function setPowers(
     const adminUids = [
       ...new Set([...newAdmins.docs, ...oldAdmins.docs].map((d) => d.id)),
     ];
+    const caller = callerSnap.data();
     const data = targetSnap.data();
     const decision = decidePowers({
       callerUid,
+      callerIsAdmin: caller?.isAdmin === true || caller?.role === "admin",
       targetUid,
       target: targetSnap.exists
         ? { role: data?.role, isAdmin: data?.isAdmin }

@@ -39,34 +39,44 @@ describe("decidePowers", () => {
   it("lets an admin make someone a reviewer", () => {
     const change = { isAdmin: false, reviewCategories: ["Photographer"] };
     expect(decidePowers({
-      callerUid: "a", targetUid: "b", target: plain, adminUids: ["a"], change,
+      callerUid: "a", callerIsAdmin: true, targetUid: "b", target: plain, adminUids: ["a"], change,
     })).toEqual({ ok: true, change });
   });
 
   it("lets an admin make someone an admin", () => {
     const change = { isAdmin: true, reviewCategories: [] };
     expect(decidePowers({
-      callerUid: "a", targetUid: "b", target: plain, adminUids: ["a"], change,
+      callerUid: "a", callerIsAdmin: true, targetUid: "b", target: plain, adminUids: ["a"], change,
     })).toEqual({ ok: true, change });
   });
 
   it("lets an admin remove another admin when one remains", () => {
     const change = { isAdmin: false, reviewCategories: [] };
     expect(decidePowers({
-      callerUid: "a", targetUid: "b", target: admin, adminUids: ["a", "b"], change,
+      callerUid: "a", callerIsAdmin: true, targetUid: "b", target: admin, adminUids: ["a", "b"], change,
     })).toEqual({ ok: true, change });
   });
 
   it("lets an admin change their own categories", () => {
     const change = { isAdmin: true, reviewCategories: ["Writer"] };
     expect(decidePowers({
-      callerUid: "a", targetUid: "a", target: admin, adminUids: ["a"], change,
+      callerUid: "a", callerIsAdmin: true, targetUid: "a", target: admin, adminUids: ["a"], change,
     })).toEqual({ ok: true, change });
+  });
+
+  it("refuses a caller who is no longer an admin", () => {
+    // The route checked the caller before the transaction began. Another
+    // admin removed their power in between.
+    const d = decidePowers({
+      callerUid: "a", callerIsAdmin: false, targetUid: "b", target: admin,
+      adminUids: ["b", "c"], change: { isAdmin: false, reviewCategories: [] },
+    });
+    expect(d).toEqual({ ok: false, status: 403, error: "Only admins can do this." });
   });
 
   it("refuses an account that does not exist", () => {
     const d = decidePowers({
-      callerUid: "a", targetUid: "b", target: null, adminUids: ["a"],
+      callerUid: "a", callerIsAdmin: true, targetUid: "b", target: null, adminUids: ["a"],
       change: { isAdmin: false, reviewCategories: [] },
     });
     expect(d).toEqual({ ok: false, status: 404, error: "That account no longer exists." });
@@ -74,7 +84,7 @@ describe("decidePowers", () => {
 
   it("refuses removing your own admin power", () => {
     const d = decidePowers({
-      callerUid: "a", targetUid: "a", target: admin, adminUids: ["a", "b"],
+      callerUid: "a", callerIsAdmin: true, targetUid: "a", target: admin, adminUids: ["a", "b"],
       change: { isAdmin: false, reviewCategories: [] },
     });
     expect(d).toEqual({
@@ -87,7 +97,7 @@ describe("decidePowers", () => {
     // The caller's own record lost its power a moment ago, in another
     // request, so the target is the only admin left.
     const d = decidePowers({
-      callerUid: "a", targetUid: "b", target: admin, adminUids: ["b"],
+      callerUid: "a", callerIsAdmin: true, targetUid: "b", target: admin, adminUids: ["b"],
       change: { isAdmin: false, reviewCategories: [] },
     });
     expect(d).toEqual({
@@ -98,7 +108,7 @@ describe("decidePowers", () => {
 
   it("refuses a record that still uses the old admin role", () => {
     const d = decidePowers({
-      callerUid: "a", targetUid: "b", target: { role: "admin", isAdmin: undefined },
+      callerUid: "a", callerIsAdmin: true, targetUid: "b", target: { role: "admin", isAdmin: undefined },
       adminUids: ["a", "b"], change: { isAdmin: false, reviewCategories: [] },
     });
     expect(d).toEqual({

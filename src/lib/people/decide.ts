@@ -12,7 +12,7 @@ export interface PowersChange {
 
 export type Decision =
   | { ok: true; change: PowersChange }
-  | { ok: false; status: 400 | 404 | 409; error: string };
+  | { ok: false; status: 400 | 403 | 404 | 409; error: string };
 
 /**
  * Reads the request body. Null means it is not usable. Both powers are
@@ -38,13 +38,19 @@ export function parsePowers(
 
 export function decidePowers(input: {
   callerUid: string;
+  // Read inside the transaction. The route checked it once already, but
+  // another admin may have removed the caller's power since then.
+  callerIsAdmin: boolean;
   targetUid: string;
   target: { role: unknown; isAdmin: unknown } | null;
   // Every account that is an admin now, in the new form or the old one.
   adminUids: readonly string[];
   change: PowersChange;
 }): Decision {
-  const { callerUid, targetUid, target, adminUids, change } = input;
+  const { callerUid, callerIsAdmin, targetUid, target, adminUids, change } = input;
+  if (!callerIsAdmin) {
+    return { ok: false, status: 403, error: "Only admins can do this." };
+  }
   if (target === null) {
     return { ok: false, status: 404, error: "That account no longer exists." };
   }

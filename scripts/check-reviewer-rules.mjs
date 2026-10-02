@@ -99,6 +99,7 @@ try {
   const ownPhoto = await makeCreator(reviewer.uid, "Photographer");
   const bareReviewer = await makeAccount("bare-reviewer", { reviewCategories: ["Photographer"] });
   const ownBare = await makeCreator(bareReviewer.uid, null);
+  const twoCats = await makeAccount("two-categories", { reviewCategories: ["Photographer", "Illustrator"] });
   const emptyList = await makeAccount("empty", { reviewCategories: [] });
   const oldSwitch = await makeAccount("old-switch", { isReviewer: true });
   const admin = await makeAccount("admin", { isAdmin: true });
@@ -151,6 +152,26 @@ try {
       { reviewCategories: ["Photographer", "Illustrator"] }, { merge: true }));
   await expectIt("reviewer can still edit their own name", "allowed",
     () => setDoc(doc(db, "users", reviewer.uid), { name: "Renamed" }, { merge: true }));
+  await signOut(auth);
+
+  // ── A reviewer with two categories ───────────────────────────────
+  await signInWithEmailAndPassword(auth, twoCats.email, PASSWORD);
+  let both = [];
+  await expectIt("a reviewer with two categories lists both in one query", "allowed", async () => {
+    both = (await getDocs(bySkill("Photographer", "Illustrator"))).docs.map((d) => d.id);
+  });
+  check("that list holds an application from each category", both.includes(photo) && both.includes(illus));
+  await expectIt("they can also list one category alone", "allowed", () => getDocs(bySkill("Illustrator")));
+  await expectIt("they are still refused a third category", "denied",
+    () => getDocs(bySkill("Photographer", "Illustrator", "Writer")));
+  await expectIt("they read an application in their second category", "allowed",
+    () => getDoc(doc(db, "creators", illus)));
+  await expectIt("they write their own score sheet in it", "allowed",
+    () => setDoc(doc(db, "creators", illus, "scores", twoCats.uid), { ready: false }));
+  await expectIt("they read their own score sheet back", "allowed",
+    () => getDoc(doc(db, "creators", illus, "scores", twoCats.uid)));
+  await expectIt("they cannot read another reviewer's score sheet", "denied",
+    () => getDoc(doc(db, "creators", photo, "scores", reviewer.uid)));
   await signOut(auth);
 
   // ── A reviewer whose own record has no main skill ─────────────────
