@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Loader2 } from "lucide-react";
 import { auth } from "@/lib/firebase/client";
 import { skillsList } from "@/lib/constants";
+import { splitKnown } from "@/lib/people/decide";
 import { FieldLabel } from "@/components/ui/field-label";
 
 interface Person {
@@ -203,7 +204,10 @@ function PowersForm({
   onSaved: (change: { isAdmin: boolean; reviewCategories: string[] }) => void;
 }) {
   const [isAdmin, setIsAdmin] = useState(person.isAdmin);
-  const [categories, setCategories] = useState<string[]>(person.reviewCategories);
+  // A category can be renamed or dropped after it was given. The server
+  // refuses a name it does not know, so only current ones go into the form.
+  const { kept, dropped } = splitKnown(person.reviewCategories, skillsList);
+  const [categories, setCategories] = useState<string[]>(kept);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const oldForm = person.role === "admin";
@@ -257,6 +261,12 @@ function PowersForm({
         {isAdmin && (
           <p className="mt-1 text-xs text-kelele-gray-mid">
             An admin can open every category. The ticks are kept in case the admin power is removed later.
+          </p>
+        )}
+        {dropped.length > 0 && (
+          <p className="mt-1 text-xs text-kelele-red">
+            {dropped.join(", ")} {dropped.length === 1 ? "is" : "are"} no longer
+            a category. Saving removes {dropped.length === 1 ? "it" : "them"}.
           </p>
         )}
         <div className="mt-2 grid grid-cols-2 gap-x-6 gap-y-1.5 sm:grid-cols-3">

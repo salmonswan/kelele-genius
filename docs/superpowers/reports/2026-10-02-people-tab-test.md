@@ -25,7 +25,7 @@ staging website itself still runs the older code until `develop` is pushed.
   another reviewer's.
 - **The rules that were not meant to change.** `check-invite-rules.mjs` and
   `check-application-rules.mjs` both still pass.
-- **The decision.** 14 unit tests in `src/lib/people/decide.test.ts`: each
+- **The decision.** 18 unit tests in `src/lib/people/decide.test.ts`: each
   refusal, and each ordinary change going through.
 - **The transaction and the routes.** 7 tests in
   `src/lib/people/server.test.ts` against a stand-in database, and 7 in
@@ -34,10 +34,10 @@ staging website itself still runs the older code until `develop` is pushed.
   writes nothing, and that someone who is not an admin gets 403 on both
   routes.
 - **The user record.** 9 unit tests in `src/types/user.test.ts`.
-- **The whole unit suite.** 400 tests pass, the 37 above among them. The type check passes. The
+- **The whole unit suite.** 404 tests pass, the 41 above among them. The type check passes. The
   production build passes.
-- **A real browser, local build on staging data.** `people-check.mjs`, 20
-  checks, all pass. An admin searches, uses each of the four filters, gives
+- **A real browser, local build on staging data.** `people-check.mjs`, 25
+  checks, all pass, run again after the review fixes. An admin searches, uses each of the four filters, gives
   an account the Photographer category, and sees the badge. The stored
   record holds the list and no admin power. The admin's own switch is
   locked, and the server refuses the change as well. The server refuses an
@@ -45,7 +45,10 @@ staging website itself still runs the older code until `develop` is pushed.
   another admin. The new reviewer signs in, sees the Photographer
   application and not the Illustrator one, has no People tab, and is
   refused both routes. When the power is removed they are sent away from
-  the review screen.
+  the review screen. An application saved under an old skill name carries
+  an "Admins only" mark for the admin and is hidden from the reviewer. A
+  reviewer holding a dropped category can be opened and saved, and the
+  dropped one is removed.
 - **The older walks.** `reviewer-check.mjs` and `permissions-check.mjs` were
   moved to the new field and both still pass.
 - **By eye.** The People tab and the open edit form were looked at in
@@ -91,8 +94,15 @@ Every script deleted the accounts and records it made, and said so.
 
 On staging, 10 of 11 creator records carry an old skill name such as
 "Photography" or "Graphic Design". Those match no category, so no reviewer
-can open them, only an admin. They are seeded test records. The seed script
-now writes a current name for new ones.
+can open them, only an admin. They were seeded test records. Both seed
+scripts now write current names, and the eight seeded records were rewritten
+on staging. A few hand-made test records there still carry old names.
+
+One staging record shows "Photography" on screen and has no mark. Its stored
+`primarySkill` is a current name while its `mainSkill.discipline` is an old
+one. The mark follows the stored name the rules use, so it is right about
+who can open the record, but the two fields disagree. That is point 4 in
+"Left for later".
 
 Production has not been counted. That is a step in the release list at the
 end of the plan, and it matters: if the live record carries an old name, no
@@ -100,27 +110,24 @@ reviewer will see it.
 
 ## Left for later
 
-The final review listed ten smaller points. None was fixed. In rough order
-of how much a person would notice:
+The final review listed ten smaller points. Three were fixed on the owner's
+word: a reviewer holding a renamed or dropped category can be saved again,
+an admin sees an "Admins only" mark on an application no reviewer can
+open, and `scripts/seed-staging-creators.mjs` writes current skill names
+(it was rerun on staging). The other seven, in rough order of how much a
+person would notice:
 
-1. A reviewer's category that is later renamed makes their row impossible
-   to save from the screen. The form sends the old name and the server
-   refuses it.
-2. An admin cannot see which applications no reviewer can open. A record
-   stored under an old skill name shows under its new name, with no mark.
-3. `scripts/seed-staging-creators.mjs` still writes old skill names, so a
-   reseed of staging hides every seeded application from reviewers again.
-4. Two admins editing the same person at once: the second save silently
+1. Two admins editing the same person at once: the second save silently
    overwrites the first.
-5. A reviewer briefly sees "No applications in your categories yet" while
+2. A reviewer briefly sees "No applications in your categories yet" while
    the list is still loading.
-6. A malformed answer from the list route shows as "No accounts match".
-7. The rules do not tie `primarySkill` to `mainSkill.discipline`. The app
+3. A malformed answer from the list route shows as "No accounts match".
+4. The rules do not tie `primarySkill` to `mainSkill.discipline`. The app
    always writes them the same. A hand-written request need not.
-8. Stale comments in `firestore.rules`, and the unused `isReviewer()`
+5. Stale comments in `firestore.rules`, and the unused `isReviewer()`
    helper.
-9. `userToFirestore` is called by nothing. The real writer is
+6. `userToFirestore` is called by nothing. The real writer is
    `src/lib/auth/create-account.ts`.
-10. The rules check does not cover the private answers under a record with
+7. The rules check does not cover the private answers under a record with
     no main skill, or the public directory query run by a signed-in
     reviewer.

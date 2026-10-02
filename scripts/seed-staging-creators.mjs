@@ -142,7 +142,7 @@ const SEED_DOCUMENTS = [
     data: creator({
       name: "Amina Nakato",
       initials: "AN",
-      discipline: "Graphic Design",
+      discipline: "Graphic Designer",
       specification: "Brand Identity",
       yearsOfExperience: 6,
       bio: "Brand identity and packaging designer based in Kampala.",
@@ -158,7 +158,7 @@ const SEED_DOCUMENTS = [
     data: creator({
       name: "David Okello",
       initials: "DO",
-      discipline: "Photography",
+      discipline: "Photographer",
       specification: "Portrait",
       yearsOfExperience: 8,
       bio: "Portrait and event photographer covering Kampala and Entebbe.",
@@ -175,7 +175,7 @@ const SEED_DOCUMENTS = [
     data: creator({
       name: "Grace Namutebi",
       initials: "GN",
-      discipline: "Illustration",
+      discipline: "Illustrator",
       yearsOfExperience: 2,
       bio: "Illustrator working across editorial and children's books.",
       location: "Kampala",
@@ -194,7 +194,7 @@ const SEED_DOCUMENTS = [
     data: creator({
       name: "Brian Ssentongo",
       initials: "BS",
-      discipline: "Videography",
+      discipline: "Cinematographer",
       yearsOfExperience: 3,
       bio: "Documentary and corporate videographer, still under review.",
       location: "Kampala",
@@ -212,7 +212,7 @@ const SEED_DOCUMENTS = [
     data: creator({
       name: "Patrick Mugisha",
       initials: "PM",
-      discipline: "Content Creation",
+      discipline: "Content Creator",
       yearsOfExperience: 1,
       bio: "Social media content creator.",
       location: "Kampala",
@@ -235,7 +235,7 @@ const SEED_DOCUMENTS = [
     data: creator({
       name: "Sarah Nabirye",
       initials: "SN",
-      discipline: "Fashion",
+      discipline: "Set Designer",
       specification: "Styling",
       yearsOfExperience: 2,
       bio: "Fashion stylist building out a client portfolio.",
@@ -260,7 +260,7 @@ const SEED_DOCUMENTS = [
     data: creator({
       name: "Joseph Kato",
       initials: "JK",
-      discipline: "Music Production",
+      discipline: "Audio Producer",
       yearsOfExperience: 10,
       bio: "Audio engineer and music producer, currently fully booked.",
       location: "Kampala",
@@ -279,7 +279,7 @@ const SEED_DOCUMENTS = [
     data: creator({
       name: "Esther Auma",
       initials: "EA",
-      discipline: "Editorial",
+      discipline: "Writer",
       yearsOfExperience: 5,
       bio: "Editorial illustrator, profile predates account linking.",
       location: "Kampala",

@@ -82,3 +82,31 @@ export function decidePowers(input: {
   }
   return { ok: true, change };
 }
+
+/**
+ * Splits a stored list into categories that still exist and ones that do
+ * not. A discipline can be renamed or dropped after someone was given it,
+ * and the server refuses a name it does not know, so the form must not
+ * send one back.
+ */
+export function splitKnown(
+  categories: readonly string[],
+  known: readonly string[],
+): { kept: string[]; dropped: string[] } {
+  return {
+    kept: categories.filter((c) => known.includes(c)),
+    dropped: categories.filter((c) => !known.includes(c)),
+  };
+}
+
+/**
+ * Whether any reviewer could ever open an application with this stored main
+ * skill. The rules match the stored name exactly, so a record saved under
+ * an old or dropped name, or with none, is open to admins only.
+ */
+export function reviewerCanOpen(
+  primarySkill: string,
+  known: readonly string[],
+): boolean {
+  return known.includes(primarySkill);
+}

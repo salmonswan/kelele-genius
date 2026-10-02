@@ -47,6 +47,8 @@ import {
   type CreatorScore,
 } from "@/types/creator-score";
 import { BAND_LABELS, scoreResult } from "@/lib/review/scoring";
+import { skillsList } from "@/lib/constants";
+import { reviewerCanOpen } from "@/lib/people/decide";
 import type { Creator, CreatorStatus } from "@/types/creator";
 
 type Filter =
@@ -327,6 +329,7 @@ function AdminBody({
             >
               <RowHeader
                 creator={c}
+                adminsOnly={isAdmin && !reviewerCanOpen(c.primarySkill, skillsList)}
                 expanded={expandedId === c.id}
                 onToggle={() =>
                   setExpandedId(expandedId === c.id ? null : c.id)
@@ -392,10 +395,14 @@ function StatCard({
 
 function RowHeader({
   creator,
+  adminsOnly,
   expanded,
   onToggle,
 }: {
   creator: Creator;
+  // True when the stored main skill is not a current category, so no
+  // reviewer can open this application. Shown to admins only.
+  adminsOnly: boolean;
   expanded: boolean;
   onToggle: () => void;
 }) {
@@ -416,6 +423,14 @@ function RowHeader({
           {creator.mainSkill.discipline} · {creator.location || "No district"}
         </div>
       </div>
+      {adminsOnly && (
+        <span
+          title="The main skill saved on this application is not a current category, so no reviewer can open it."
+          className="px-2 py-0.5 rounded-full bg-kelele-orange-glow text-[11px] font-semibold text-kelele-orange"
+        >
+          Admins only
+        </span>
+      )}
       <StatusBadge status={creator.status} />
       {!creator.isPublic && (
         <span className="px-2 py-0.5 rounded-full bg-kelele-gray-light text-[11px] font-semibold text-kelele-gray-mid">

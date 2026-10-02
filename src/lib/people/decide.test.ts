@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { decidePowers, parsePowers } from "./decide";
+import { decidePowers, parsePowers, reviewerCanOpen, splitKnown } from "./decide";
 
 const KNOWN = ["Photographer", "Illustrator", "Writer"];
 
@@ -115,5 +115,31 @@ describe("decidePowers", () => {
       ok: false, status: 409,
       error: "This account uses the old admin record. Run the permission migration first.",
     });
+  });
+});
+
+describe("splitKnown", () => {
+  it("keeps current categories and names the ones that are gone", () => {
+    expect(splitKnown(["Writer", "Scenography", "Photographer"], KNOWN)).toEqual({
+      kept: ["Writer", "Photographer"],
+      dropped: ["Scenography"],
+    });
+  });
+
+  it("drops nothing from a list of current categories", () => {
+    expect(splitKnown(["Photographer"], KNOWN)).toEqual({ kept: ["Photographer"], dropped: [] });
+    expect(splitKnown([], KNOWN)).toEqual({ kept: [], dropped: [] });
+  });
+});
+
+describe("reviewerCanOpen", () => {
+  it("is true for a current category", () => {
+    expect(reviewerCanOpen("Photographer", KNOWN)).toBe(true);
+  });
+
+  it("is false for an old name, a dropped name and no name", () => {
+    expect(reviewerCanOpen("Photography", KNOWN)).toBe(false);
+    expect(reviewerCanOpen("Scenography", KNOWN)).toBe(false);
+    expect(reviewerCanOpen("", KNOWN)).toBe(false);
   });
 });
