@@ -21,7 +21,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuthStore, useCurrentUser } from "@/stores/auth";
-import { useAllCreators } from "@/hooks/use-creators";
+import { useAllCreators, useReviewCreators } from "@/hooks/use-creators";
 import { StatusBadge } from "@/components/status-badge";
 import { InvitesPanel } from "@/components/admin/invites-panel";
 import { ApplicationDetails } from "@/components/admin/application-details";
@@ -154,6 +154,7 @@ export default function AdminPage() {
       reviewerName={user.name}
       reviewerUid={user.uid}
       isAdmin={user.isAdmin}
+      reviewCategories={user.reviewCategories}
     />
   );
 }
@@ -162,12 +163,18 @@ function AdminBody({
   reviewerName,
   reviewerUid,
   isAdmin,
+  reviewCategories,
 }: {
   reviewerName: string;
   reviewerUid: string;
   isAdmin: boolean;
+  reviewCategories: string[];
 }) {
-  const { creators: allCreators, isLoading } = useAllCreators();
+  // An admin lists everything. A peer reviewer lists only their categories,
+  // and the rules refuse the wider query, so only one of these may run.
+  const all = useAllCreators(isAdmin);
+  const mine = useReviewCreators(reviewCategories, !isAdmin);
+  const { creators: allCreators, isLoading, error: listError } = isAdmin ? all : mine;
   // A peer reviewer never sees their own application here. An admin does,
   // because the list and the counts are how they run the place, but the
   // panel below refuses every action on it, and so do the rules.
@@ -297,13 +304,19 @@ function AdminBody({
       </div>
 
       <div className="mt-5 bg-white rounded-xl border border-kelele-gray-border overflow-hidden">
-        {isLoading && creators.length === 0 ? (
+        {listError ? (
+          <div className="py-12 text-center text-sm text-kelele-red">
+            Could not load applications. Refresh the page to try again.
+          </div>
+        ) : isLoading && creators.length === 0 ? (
           <div className="py-16 flex justify-center">
             <div className="h-8 w-8 border-2 border-kelele-pink border-t-transparent rounded-full animate-spin" />
           </div>
         ) : filtered.length === 0 ? (
           <div className="py-12 text-center text-sm text-kelele-gray-mid">
-            No creators match this filter.
+            {!isAdmin && creators.length === 0
+              ? `No applications in your categories yet: ${reviewCategories.join(", ")}.`
+              : "No creators match this filter."}
           </div>
         ) : (
           filtered.map((c, i) => (

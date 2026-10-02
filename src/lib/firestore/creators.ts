@@ -23,7 +23,7 @@ import {
 
 export const creatorsCol = collection(db, "creators");
 
-// Three shapes, one per audience, because Firestore rejects a query that
+// Four shapes, one per audience, because Firestore rejects a query that
 // could return a document the reader is not allowed to read. Each of these
 // matches one branch of the read rule in firestore.rules.
 const PUBLIC_STATUSES = ["verified", "verifiedEmerging"] as const;
@@ -57,6 +57,27 @@ export function subscribeAllCreators(
 ): () => void {
   return onSnapshot(
     creatorsCol,
+    (snap) => onNext(mapSnapshot(snap.docs)),
+    (err) => onError?.(err),
+  );
+}
+
+/**
+ * The applications a peer reviewer may open: those whose main skill is in
+ * their categories. The rule refuses this query unless it names categories
+ * the reviewer holds, so never widen it. An empty list asks for nothing.
+ */
+export function subscribeReviewCreators(
+  categories: readonly string[],
+  onNext: (creators: Creator[]) => void,
+  onError?: (e: unknown) => void,
+): () => void {
+  if (categories.length === 0) {
+    onNext([]);
+    return () => {};
+  }
+  return onSnapshot(
+    query(creatorsCol, where("primarySkill", "in", [...categories])),
     (snap) => onNext(mapSnapshot(snap.docs)),
     (err) => onError?.(err),
   );
