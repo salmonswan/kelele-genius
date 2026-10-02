@@ -26,7 +26,7 @@ staging website itself still runs the older code until `develop` is pushed.
 - **The decision.** 13 unit tests in `src/lib/people/decide.test.ts`: each
   refusal, and each ordinary change going through.
 - **The user record.** 9 unit tests in `src/types/user.test.ts`.
-- **The whole unit suite.** 398 tests pass. The type check passes. The
+- **The whole unit suite.** 385 tests pass, the 22 above among them. The type check passes. The
   production build passes.
 - **A real browser, local build on staging data.** `people-check.mjs`, 20
   checks, all pass. An admin searches, uses each of the four filters, gives
