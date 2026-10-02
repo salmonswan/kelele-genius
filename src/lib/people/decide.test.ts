@@ -1,0 +1,109 @@
+import { describe, expect, it } from "vitest";
+import { decidePowers, parsePowers } from "./decide";
+
+const KNOWN = ["Photographer", "Illustrator", "Writer"];
+
+describe("parsePowers", () => {
+  it("accepts a switch and known categories", () => {
+    expect(parsePowers({ isAdmin: false, reviewCategories: ["Writer", "Photographer"] }, KNOWN))
+      .toEqual({ isAdmin: false, reviewCategories: ["Photographer", "Writer"] });
+  });
+
+  it("removes repeats and keeps the list's own order", () => {
+    expect(parsePowers({ isAdmin: true, reviewCategories: ["Writer", "Writer"] }, KNOWN))
+      .toEqual({ isAdmin: true, reviewCategories: ["Writer"] });
+  });
+
+  it("accepts an empty list", () => {
+    expect(parsePowers({ isAdmin: false, reviewCategories: [] }, KNOWN))
+      .toEqual({ isAdmin: false, reviewCategories: [] });
+  });
+
+  it("refuses a category that is not in the list", () => {
+    expect(parsePowers({ isAdmin: false, reviewCategories: ["Juggler"] }, KNOWN)).toBeNull();
+  });
+
+  it("refuses a body with a missing or wrong field", () => {
+    expect(parsePowers({ reviewCategories: [] }, KNOWN)).toBeNull();
+    expect(parsePowers({ isAdmin: "yes", reviewCategories: [] }, KNOWN)).toBeNull();
+    expect(parsePowers({ isAdmin: true, reviewCategories: "Writer" }, KNOWN)).toBeNull();
+    expect(parsePowers({ isAdmin: true, reviewCategories: [3] }, KNOWN)).toBeNull();
+    expect(parsePowers(null, KNOWN)).toBeNull();
+  });
+});
+
+describe("decidePowers", () => {
+  const plain = { role: "creative", isAdmin: false };
+  const admin = { role: "finder", isAdmin: true };
+
+  it("lets an admin make someone a reviewer", () => {
+    const change = { isAdmin: false, reviewCategories: ["Photographer"] };
+    expect(decidePowers({
+      callerUid: "a", targetUid: "b", target: plain, adminUids: ["a"], change,
+    })).toEqual({ ok: true, change });
+  });
+
+  it("lets an admin make someone an admin", () => {
+    const change = { isAdmin: true, reviewCategories: [] };
+    expect(decidePowers({
+      callerUid: "a", targetUid: "b", target: plain, adminUids: ["a"], change,
+    })).toEqual({ ok: true, change });
+  });
+
+  it("lets an admin remove another admin when one remains", () => {
+    const change = { isAdmin: false, reviewCategories: [] };
+    expect(decidePowers({
+      callerUid: "a", targetUid: "b", target: admin, adminUids: ["a", "b"], change,
+    })).toEqual({ ok: true, change });
+  });
+
+  it("lets an admin change their own categories", () => {
+    const change = { isAdmin: true, reviewCategories: ["Writer"] };
+    expect(decidePowers({
+      callerUid: "a", targetUid: "a", target: admin, adminUids: ["a"], change,
+    })).toEqual({ ok: true, change });
+  });
+
+  it("refuses an account that does not exist", () => {
+    const d = decidePowers({
+      callerUid: "a", targetUid: "b", target: null, adminUids: ["a"],
+      change: { isAdmin: false, reviewCategories: [] },
+    });
+    expect(d).toEqual({ ok: false, status: 404, error: "That account no longer exists." });
+  });
+
+  it("refuses removing your own admin power", () => {
+    const d = decidePowers({
+      callerUid: "a", targetUid: "a", target: admin, adminUids: ["a", "b"],
+      change: { isAdmin: false, reviewCategories: [] },
+    });
+    expect(d).toEqual({
+      ok: false, status: 409,
+      error: "You cannot remove your own admin power. Ask another admin.",
+    });
+  });
+
+  it("refuses a change that leaves no admin", () => {
+    // The caller's own record lost its power a moment ago, in another
+    // request, so the target is the only admin left.
+    const d = decidePowers({
+      callerUid: "a", targetUid: "b", target: admin, adminUids: ["b"],
+      change: { isAdmin: false, reviewCategories: [] },
+    });
+    expect(d).toEqual({
+      ok: false, status: 409,
+      error: "This is the last admin. Make someone else an admin first.",
+    });
+  });
+
+  it("refuses a record that still uses the old admin role", () => {
+    const d = decidePowers({
+      callerUid: "a", targetUid: "b", target: { role: "admin", isAdmin: undefined },
+      adminUids: ["a", "b"], change: { isAdmin: false, reviewCategories: [] },
+    });
+    expect(d).toEqual({
+      ok: false, status: 409,
+      error: "This account uses the old admin record. Run the permission migration first.",
+    });
+  });
+});
