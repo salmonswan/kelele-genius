@@ -104,7 +104,7 @@ export function PeoplePanel({ currentUid }: { currentUid: string }) {
             className="mt-1.5 w-full rounded-[10px] border border-kelele-gray-border px-3 py-2.5 text-sm"
           />
         </div>
-        <div className="flex gap-2" role="group" aria-label="Filter accounts">
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Filter accounts">
           {FILTERS.map(([value, label]) => (
             <button
               key={value}

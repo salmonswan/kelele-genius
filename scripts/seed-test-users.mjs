@@ -55,7 +55,7 @@ async function ensureUser({ email, password, displayName, role }) {
     .join("");
 
   // "admin" is a power now, not an account type: the account stays a finder
-  // or a creative and carries isAdmin/isReviewer beside it.
+  // or a creative and carries isAdmin beside it.
   const isAdmin = role === "admin";
   await db.doc(`users/${userRecord.uid}`).set(
     {
@@ -63,7 +63,6 @@ async function ensureUser({ email, password, displayName, role }) {
       email,
       role: isAdmin ? "finder" : role,
       isAdmin,
-      isReviewer: isAdmin,
       initials,
       bookmarks: [],
       createdAt: FieldValue.serverTimestamp(),
@@ -90,7 +89,7 @@ async function ensureCreativeProfile(uid, displayName, email) {
     .join("");
 
   const mainSkill = {
-    discipline: "Graphic Design",
+    discipline: "Graphic Designer",
     specification: "Brand Identity",
     yearsOfExperience: 4,
   };

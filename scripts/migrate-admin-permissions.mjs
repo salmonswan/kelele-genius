@@ -1,6 +1,7 @@
 // One-off, idempotent migration. Splits what an account IS from what it MAY
-// DO: every user with role "admin" gets isAdmin and isReviewer, and their
-// role becomes "creative" if they hold a creator record, otherwise "finder".
+// DO: every user with role "admin" gets isAdmin, and their role becomes
+// "creative" if they hold a creator record, otherwise "finder". An admin
+// needs no reviewer field: an admin opens every category.
 //
 // The old role is still accepted by the rules and the app while this runs,
 // so an account is never without its powers for a moment. Deploy the rules
@@ -51,19 +52,9 @@ for (const doc of admins.docs) {
     .limit(1)
     .get();
   const role = creators.empty ? "finder" : "creative";
-  const patch = { role, isAdmin: true, isReviewer: true };
-  console.log(`  ${doc.data().email ?? doc.id}: role admin -> ${role}, isAdmin and isReviewer set`);
+  const patch = { role, isAdmin: true };
+  console.log(`  ${doc.data().email ?? doc.id}: role admin -> ${role}, isAdmin set`);
   if (apply) await doc.ref.update(patch);
-  changed++;
-}
-
-// Anyone already carrying isAdmin must carry isReviewer too, or an admin
-// made before this migration would fail a reviewer check.
-const flagged = await db.collection("users").where("isAdmin", "==", true).get();
-for (const doc of flagged.docs) {
-  if (doc.data().isReviewer === true) continue;
-  console.log(`  ${doc.data().email ?? doc.id}: isAdmin without isReviewer, adding it`);
-  if (apply) await doc.ref.update({ isReviewer: true });
   changed++;
 }
 
