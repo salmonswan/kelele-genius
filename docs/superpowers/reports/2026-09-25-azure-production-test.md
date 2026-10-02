@@ -259,3 +259,68 @@ invites at 0, the numbers from before the run.
 
 - Submit took 5.6 seconds on production against 1.5 on staging. One run
   each, so this is a note and not a finding.
+
+## The switch, 2026-10-02
+
+`genius.kelelecollective.org` moved to Azure at about 13:40 UTC. Sections
+above that say the name still points at Contabo describe the days before.
+
+### What was changed
+
+- At Hoststar, the A record for `genius` (62.169.31.146) was replaced by two
+  A records, 150.171.109.4 and 150.171.109.7, which are Front Door. Their
+  lifetime is 3600 seconds.
+- The production app was redeployed with a plain `deploy-web.sh prod`. It
+  runs `genius-web:b3a3ffc`, its site address is the real name, and the
+  invite allow list is `*`. Both were read back.
+- `ewutung@gmail.com` was made an admin on production, at the owner's
+  request. There are now two admins.
+
+### Tested
+
+- Both name servers and three public resolvers return the two new records.
+- Under the real name, on each address: health, home, login, apply, about,
+  terms, privacy and blog answer 200 with a valid certificate. `/admin`
+  redirects when not signed in. Plain http redirects to https.
+- The invite route answers 400 to an empty body under the real name, and
+  the container app's own address still refuses it with 404.
+- The owner signed in under the real name, opened the admin screen, sent an
+  invite and cancelled an older one. Both show in the database.
+- The invite email arrived, and its link opened the join screen under the
+  real name.
+
+### Not tested
+
+- Using an invite to the end under the real name. The invite is still
+  waiting and no grant was written. That step was walked on Front Door's own
+  address earlier the same day.
+- The reviewer screens, and a decision on an application, on production.
+- A phone, and accessibility tools.
+
+### Defects found
+
+- **The name was empty for about an hour.** The plan said to change the A
+  record to a CNAME. A CNAME cannot share a name with any other record, and
+  `genius` also holds two TXT records for the invite email sender. The A
+  record was deleted, the CNAME would not save, and new visitors got no
+  answer until the two A records went in. The plan was wrong, and nobody
+  listed the other records on the name before the change.
+- **Production ran with two test settings until the switch.** The site
+  address was the container app's own address and the allow list held two
+  addresses. Invite links pointed at an address that refuses the invite
+  routes. The pipeline only swaps the image, so it would never have fixed
+  this. Fixed by the redeploy above.
+- **A saved address hides the switch.** The owner's browser kept reaching
+  Contabo, where the old code does not know `isAdmin`, so the admin screen
+  would not open. Clearing the machine's saved answers fixed it. Other
+  visitors can be in the same position for up to a day.
+
+### Still owed
+
+- The second rules deploy, with the invite gate, once nobody reaches the old
+  site. Then the permission migration and the stored links cleanup.
+- A lasting record for the name. Front Door's addresses are not promised
+  fixed, and the certificate (valid to 2027-03-27) does not renew by itself
+  without a CNAME.
+- Turning off the old site on Contabo, after its access log shows visitors
+  have stopped arriving.
