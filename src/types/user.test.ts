@@ -2,19 +2,18 @@ import { describe, expect, it } from "vitest";
 import { buildInitials, userFromFirestore, userToFirestore } from "./user";
 
 describe("userFromFirestore", () => {
-  it("reads the new shape", () => {
+  it("reads the category list", () => {
     const u = userFromFirestore("uid-1", {
       name: "Tobi",
       email: "tobi@kelele.test",
       role: "creative",
-      isReviewer: true,
-      isAdmin: true,
+      reviewCategories: ["Photographer", "Illustrator"],
       initials: "TF",
       bookmarks: ["a"],
     });
-    expect(u.role).toBe("creative");
+    expect(u.reviewCategories).toEqual(["Photographer", "Illustrator"]);
     expect(u.isReviewer).toBe(true);
-    expect(u.isAdmin).toBe(true);
+    expect(u.isAdmin).toBe(false);
   });
 
   it("still honours an old record whose power is its role", () => {
@@ -23,15 +22,16 @@ describe("userFromFirestore", () => {
     expect(u.isReviewer).toBe(true);
   });
 
-  it("makes every admin a reviewer", () => {
+  it("makes every admin a reviewer, with or without a list", () => {
     const u = userFromFirestore("uid-3", { role: "finder", isAdmin: true });
     expect(u.isReviewer).toBe(true);
+    expect(u.reviewCategories).toEqual([]);
   });
 
-  it("keeps a reviewer out of admin", () => {
+  it("does not count the old switch on its own", () => {
     const u = userFromFirestore("uid-4", { role: "creative", isReviewer: true });
-    expect(u.isReviewer).toBe(true);
-    expect(u.isAdmin).toBe(false);
+    expect(u.isReviewer).toBe(false);
+    expect(u.reviewCategories).toEqual([]);
   });
 
   it("gives an ordinary account neither power", () => {
@@ -40,10 +40,16 @@ describe("userFromFirestore", () => {
     expect(u.isAdmin).toBe(false);
   });
 
-  it("does not take a power from a value that is not true", () => {
-    const u = userFromFirestore("uid-6", { role: "finder", isAdmin: "yes", isReviewer: 1 });
+  it("ignores a list that is not a list of names", () => {
+    const u = userFromFirestore("uid-6", {
+      role: "finder",
+      isAdmin: "yes",
+      reviewCategories: "Photographer",
+    });
     expect(u.isAdmin).toBe(false);
-    expect(u.isReviewer).toBe(false);
+    expect(u.reviewCategories).toEqual([]);
+    const v = userFromFirestore("uid-6b", { reviewCategories: ["Photographer", 3, ""] });
+    expect(v.reviewCategories).toEqual(["Photographer"]);
   });
 
   it("falls back to finder for an unknown role", () => {
@@ -53,13 +59,14 @@ describe("userFromFirestore", () => {
 });
 
 describe("userToFirestore", () => {
-  it("writes both powers", () => {
+  it("writes no power at all", () => {
     const written = userToFirestore({
       name: "Tobi",
       email: "tobi@kelele.test",
       role: "creative",
       isReviewer: true,
-      isAdmin: false,
+      isAdmin: true,
+      reviewCategories: ["Photographer"],
       initials: "TF",
       bookmarks: [],
     });
@@ -67,8 +74,6 @@ describe("userToFirestore", () => {
       name: "Tobi",
       email: "tobi@kelele.test",
       role: "creative",
-      isReviewer: true,
-      isAdmin: false,
       initials: "TF",
       bookmarks: [],
     });
