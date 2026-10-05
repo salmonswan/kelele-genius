@@ -227,6 +227,65 @@ the rule every application fails to save. That is the opposite order to the
 invite gate above, which is why the cutover plan splits the rules deploy in
 two.
 
+# Emails to applicants
+
+Everything the app emails goes through `src/lib/mail/`. Read
+`docs/superpowers/specs/2026-10-05-applicant-emails-design.md` first.
+
+The app writes to the address on the applicant's ACCOUNT
+(`applicantAddress`), never to the email in their contact details. The
+contact email is whatever a creator types for clients, and nobody confirms
+it. The account's address is the one that gets confirmed before a first
+application, so it is the one a decision can safely go to.
+
+Wording lives in the CMS, in `email_templates`, one row per key. The app
+falls back to `src/lib/mail/defaults.json` whenever the CMS cannot be
+reached or holds no published row for a key (`loadTemplate`), and logs
+which it used. Do not remove the fallback to "trust the CMS": without it a
+CMS outage silently stops decisions reaching people. `defaults.json` is
+also what `scripts/cms-schema.mjs` gives the CMS as its first rows, so the
+two cannot drift. A new email needs its key in `TEMPLATE_KEYS`, a built-in
+copy, and a label in the CMS script; tests hold the three together.
+
+Three emails send by themselves, once per application: `received` (the
+form reports a first Submit through `/api/apply/creative-role`),
+`review_started` (the review screen reports a saved score sheet, and the
+server checks the sheet exists before writing to anyone) and
+`reapply_reminder` (the daily route). "Once" is `sendOnce`: it claims a
+`mailLog` entry in a transaction before sending. Never send one of these
+outside it. A failure to send never fails the thing that caused it.
+
+A decision is never emailed by itself. After Verify, Emerging, Not Yet or
+Reject the admin sees the text in `DecisionEmailBox`, edits it and presses
+Send. Closing sends nothing, and the review panel then says the decision
+email was not sent. `checkOutgoing` refuses a send while a placeholder or
+the feedback marker is still in the text. Do not add an automatic send to a
+decision: a wrong click would send a rejection that cannot be taken back.
+
+`mailLog` records every send, with who sent it for the ones sent by hand.
+It holds no address, on purpose. Only the server writes it.
+
+The allow list (`INVITE_EMAIL_ALLOWLIST`) applies to every email. Staging
+holds two test addresses, so a test can never write to a real person. A
+walk that needs a real email uses one of those two.
+
+A first application needs a confirmed address:
+`request.auth.token.email_verified` in the creator create rule. Redeeming
+an invite confirms it at once when the account's address is the one the
+invite was sent to (`confirmIfInvited`). Otherwise the form shows a line
+with a button, and the link lands on this site's own `/confirm` page. Do
+NOT pass Firebase a return address when making the link, and do not link to
+Firebase's own page: Firebase refuses a return address that is not on a
+list in its console, staging's was not, and the link could not be made at
+all. Only the one-time code is taken from Firebase's link
+(`ownConfirmLink`). The rule must reach an environment AFTER the app that
+offers the link, the same order as the invite gate. Firebase makes one link
+a minute per address.
+
+The daily reminder route, `/api/cron/reapply-reminders`, needs
+`CRON_SECRET`. There is no value that means open: without it the route
+answers 503.
+
 # Signing in
 
 The server session cookie is `__kelele_session`, named once in
