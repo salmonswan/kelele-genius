@@ -8,6 +8,7 @@ import { specialtyLabels } from "@/lib/constants";
 import { FieldError, FormCard, TextField } from "./form-primitives";
 import { useObjectUrl } from "./use-object-url";
 import { experienceBand, skillLabel } from "@/types/creator";
+import { DraftPreviewButton } from "./draft-preview";
 
 export function StepReview({
   form,
@@ -38,6 +39,9 @@ export function StepReview({
       title="Review your application"
       subtitle="Double-check everything below. You can go back to any step to edit."
     >
+      <div className="mb-4">
+        <DraftPreviewButton form={form} />
+      </div>
       <Row label="Name" value={form.name} />
       {form.artistName && <Row label="Also known as" value={form.artistName} />}
       <Row label="Email" value={form.email} />

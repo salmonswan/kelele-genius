@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import Link from "next/link";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import {
   Check,
@@ -49,7 +49,10 @@ import {
 import { BAND_LABELS, scoreResult } from "@/lib/review/scoring";
 import { skillsList } from "@/lib/constants";
 import { reviewerCanOpen } from "@/lib/people/decide";
-import type { Creator, CreatorStatus } from "@/types/creator";
+import { decisionGate } from "@/lib/review/decision";
+import { resolveAssetUrl } from "@/lib/assets";
+import { ProfilePreviewButton } from "@/components/profile/profile-preview";
+import { toPublicCreator, type Creator, type CreatorStatus } from "@/types/creator";
 
 type Filter =
   | "all"
@@ -412,9 +415,7 @@ function RowHeader({
       onClick={onToggle}
       className="w-full text-left px-4 py-3 flex items-center gap-3.5 hover:bg-kelele-gray-light/70"
     >
-      <div className="w-10 h-10 rounded-full bg-kelele-pink text-white flex items-center justify-center font-heading font-bold text-[13px] shrink-0">
-        {creator.initials}
-      </div>
+      <RowAvatar creator={creator} />
       <div className="flex-1 min-w-0">
         <div className="text-sm font-semibold text-kelele-dark truncate">
           {creator.name}
@@ -443,6 +444,32 @@ function RowHeader({
         <ChevronDown size={18} className="text-kelele-gray-mid" />
       )}
     </button>
+  );
+}
+
+// The applicant's profile picture, the size of the row. Falls back to their
+// initials when there is no picture or it fails to load, so a bad address
+// never leaves a broken image on the board.
+function RowAvatar({ creator }: { creator: Creator }) {
+  const [failed, setFailed] = useState(false);
+  const src = creator.profilePhotoUrl ? resolveAssetUrl(creator.profilePhotoUrl) : "";
+  if (src && !failed) {
+    return (
+      <Image
+        src={src}
+        alt=""
+        width={40}
+        height={40}
+        unoptimized
+        onError={() => setFailed(true)}
+        className="w-10 h-10 rounded-full object-cover bg-kelele-gray-light shrink-0"
+      />
+    );
+  }
+  return (
+    <div className="w-10 h-10 rounded-full bg-kelele-pink text-white flex items-center justify-center font-heading font-bold text-[13px] shrink-0">
+      {creator.initials}
+    </div>
   );
 }
 
@@ -479,8 +506,16 @@ function ReviewPanel({
   const [otherSheets, setOtherSheets] = useState<CreatorScore[]>([]);
   const [saving, setSaving] = useState<string | null>(null);
 
+  // True once the admin has a sheet of their own: one was stored, or they
+  // started filling one in. An admin who only decides never writes one.
+  const [ownSheetUsed, setOwnSheetUsed] = useState(false);
+
   const result = scoreResult(score, SCORE_LABELS);
-  const canVerify = result.blockers.length === 0;
+  // A reviewer scores, an admin decides. Verify needs one review marked
+  // ready with nothing blocking, from any reviewer. The admin's own sheet
+  // counts if they wrote one, but they do not have to.
+  const gate = decisionGate([...otherSheets, score], SCORE_LABELS);
+  const canVerify = gate.canVerify;
 
   useEffect(() => {
     let cancelled = false;
@@ -510,6 +545,7 @@ function ReviewPanel({
             ? { ...storedScore, reviewerUid, reviewerName }
             : emptyScore(reviewerUid, reviewerName),
         );
+        setOwnSheetUsed(storedScore !== null);
         setOtherSheets(sheets.filter((s) => s.reviewerUid !== reviewerUid));
         setReviewLoad("ready");
       } catch (err) {
@@ -562,7 +598,7 @@ function ReviewPanel({
     // the evaluation spec, so verifying past them is refused here as well as
     // greyed out on the button, which a keyboard or a stale click can reach.
     if ((status === "verified" || status === "verifiedEmerging") && !canVerify) {
-      toast.error(`Cannot verify yet: ${result.blockers.join(", ")}.`);
+      toast.error(`Cannot verify yet. ${gate.reasons.join(". ")}.`);
       return;
     }
     setSaving(status);
@@ -594,7 +630,9 @@ function ReviewPanel({
       // subcollections first: if the status update then fails, the notes and
       // the scores are still saved rather than lost.
       await saveCreatorReview(creator.id, nextReview);
-      await saveCreatorScore(creator.id, score);
+      // Only when the admin has a sheet. Saving an untouched one would add
+      // an empty review under the admin's name to every decision.
+      if (ownSheetUsed) await saveCreatorScore(creator.id, score);
       await updateCreator(creator.id, patch);
       setReview(nextReview);
       toast.success(`Marked ${creator.name} as ${status}`);
@@ -659,6 +697,7 @@ function ReviewPanel({
     try {
       await saveCreatorScore(creator.id, next);
       setScore(next);
+      setOwnSheetUsed(true);
       toast.success(
         ready === undefined
           ? "Scores saved"
@@ -723,12 +762,16 @@ function ReviewPanel({
             </div>
           )}
 
-          <Link
-            href={`/profile/${creator.id}`}
-            className="mt-5 inline-flex items-center gap-1.5 text-sm font-semibold text-kelele-pink hover:underline"
-          >
-            Open full profile <ExternalLink size={14} />
-          </Link>
+          {/* Not a link to /profile/{id}: that page answers 404 until the
+              profile is verified and public, which is every application a
+              reviewer is looking at. */}
+          <div className="mt-5">
+            <ProfilePreviewButton
+              creator={toPublicCreator(creator)}
+              label="View full profile"
+              note="This is how the profile will look once it is published. Only reviewers and the applicant can see it now."
+            />
+          </div>
         </div>
 
         <div className="flex-1 min-w-[320px]">
@@ -742,25 +785,75 @@ function ReviewPanel({
             </div>
           ) : (
             <>
-          <ScorePanel
-            score={score}
-            result={result}
-            discipline={creator.mainSkill.discipline}
-            saving={saving === "scores"}
-            disabled={reviewLoad !== "ready"}
-            onChange={(patch) => setScore((prev) => ({ ...prev, ...patch }))}
-            onSave={() => saveScores()}
-          />
+          {isAdmin && reviewLoad === "ready" && (
+            <OtherSheets
+              sheets={otherSheets}
+              discipline={creator.mainSkill.discipline}
+            />
+          )}
 
-          <ReadyButton
-            ready={score.ready}
-            readyAt={score.readyAt}
-            busy={saving === "ready"}
-            disabled={reviewLoad !== "ready" || saving !== null}
-            onClick={() => saveScores(!score.ready)}
-          />
-
-          {isAdmin && <OtherSheets sheets={otherSheets} />}
+          {/* An admin decides from the reviewers' sheets above, so their own
+              sheet is folded away until they want one. A peer reviewer's
+              sheet is the whole job, so it is always open. */}
+          {isAdmin ? (
+            <details
+              className="mt-5 rounded-xl border border-kelele-gray-border bg-white p-4"
+              open={ownSheetUsed}
+              onToggle={(e) => {
+                if (e.currentTarget.open) setOwnSheetUsed(true);
+              }}
+            >
+              <summary className="cursor-pointer text-sm font-semibold text-kelele-dark">
+                {score.ready ? "My own score (marked ready)" : "Add my own score"}
+              </summary>
+              <p className="mt-2 text-[13px] text-kelele-gray-mid">
+                Optional. You can decide from the reviewers&apos; sheets alone.
+              </p>
+              <div className="mt-4">
+                <ScorePanel
+                  score={score}
+                  result={result}
+                  discipline={creator.mainSkill.discipline}
+                  saving={saving === "scores"}
+                  disabled={reviewLoad !== "ready"}
+                  onChange={(patch) => {
+                    setOwnSheetUsed(true);
+                    setScore((prev) => ({ ...prev, ...patch }));
+                  }}
+                  onSave={() => saveScores()}
+                />
+                <ReadyButton
+                  ready={score.ready}
+                  readyAt={score.readyAt}
+                  busy={saving === "ready"}
+                  disabled={reviewLoad !== "ready" || saving !== null}
+                  onClick={() => saveScores(!score.ready)}
+                />
+              </div>
+            </details>
+          ) : (
+            <>
+              <ScorePanel
+                score={score}
+                result={result}
+                discipline={creator.mainSkill.discipline}
+                saving={saving === "scores"}
+                disabled={reviewLoad !== "ready"}
+                onChange={(patch) => {
+                    setOwnSheetUsed(true);
+                    setScore((prev) => ({ ...prev, ...patch }));
+                  }}
+                onSave={() => saveScores()}
+              />
+              <ReadyButton
+                ready={score.ready}
+                readyAt={score.readyAt}
+                busy={saving === "ready"}
+                disabled={reviewLoad !== "ready" || saving !== null}
+                onClick={() => saveScores(!score.ready)}
+              />
+            </>
+          )}
 
           {isAdmin && (
           <div className="mt-5">
@@ -789,8 +882,7 @@ function ReviewPanel({
 
           {isAdmin && reviewLoad === "ready" && !canVerify && (
             <div className="mt-5 text-sm font-semibold text-kelele-red">
-              Verify and Emerging are off until these are settled:{" "}
-              {result.blockers.join(", ")}.
+              Verify and Emerging are off. {gate.reasons.join(". ")}.
             </div>
           )}
 
@@ -909,13 +1001,31 @@ function ReadyButton({
 
 // What the admin needs before deciding: whose sheets are in, which are
 // finished, and what each one says.
-function OtherSheets({ sheets }: { sheets: CreatorScore[] }) {
-  if (sheets.length === 0) return null;
+function OtherSheets({
+  sheets,
+  discipline,
+}: {
+  sheets: CreatorScore[];
+  discipline: string;
+}) {
+  // Said out loud rather than left blank: an admin opening an application
+  // nobody has scored yet should not wonder whether the reviews failed to
+  // load.
+  if (sheets.length === 0) {
+    return (
+      <div className="rounded-xl border border-kelele-gray-border bg-white p-4 text-sm text-kelele-gray-mid">
+        <div className="text-[11px] font-semibold uppercase tracking-widest">
+          Reviews
+        </div>
+        <p className="mt-2">No reviewer has scored this application yet.</p>
+      </div>
+    );
+  }
   const readyCount = sheets.filter((s) => s.ready).length;
   return (
-    <div className="mt-5 rounded-xl border border-kelele-gray-border bg-white p-4">
+    <div className="rounded-xl border border-kelele-gray-border bg-white p-4">
       <div className="text-[11px] font-semibold uppercase tracking-widest text-kelele-gray-mid">
-        Other reviewers ({readyCount} of {sheets.length} ready)
+        Reviews ({readyCount} of {sheets.length} ready)
       </div>
       <div className="mt-3 flex flex-col gap-3">
         {sheets.map((s) => {
@@ -950,6 +1060,23 @@ function OtherSheets({ sheets }: { sheets: CreatorScore[] }) {
                   {c}
                 </p>
               ))}
+              <details className="mt-2">
+                <summary className="cursor-pointer text-[13px] font-semibold text-kelele-pink">
+                  Show the full sheet
+                </summary>
+                <div className="mt-3">
+                  <ScorePanel
+                    score={s}
+                    result={r}
+                    discipline={discipline}
+                    saving={false}
+                    disabled={false}
+                    readOnly
+                    onChange={() => {}}
+                    onSave={() => {}}
+                  />
+                </div>
+              </details>
             </div>
           );
         })}

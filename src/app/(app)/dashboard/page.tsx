@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Bookmark, Compass, Eye, Sparkles } from "lucide-react";
+import { ProfilePreviewButton } from "@/components/profile/profile-preview";
 import { OwnerActions } from "@/components/profile/owner-actions";
 import { useAuthStore, useCurrentUser } from "@/stores/auth";
 import { useCreators, useMyCreator } from "@/hooks/use-creators";
@@ -186,6 +187,14 @@ function CreativeDashboardBody({ uid }: { uid: string }) {
               application. */}
           <div className="flex flex-col items-end gap-2 shrink-0">
             <OwnerActions creator={myProfile} />
+            {/* For a profile that is not live yet. A live one gets the
+                link to its real page below. */}
+            {!isPubliclyListed(myProfile) && (
+              <ProfilePreviewButton
+                creator={myProfile}
+                label="Preview profile"
+              />
+            )}
             {isPubliclyListed(myProfile) && (
               <Link
                 href={`/profile/${myProfile.id}`}

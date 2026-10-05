@@ -11,8 +11,6 @@ import {
   addTools,
   emptyForm,
   hasImage,
-  projectHasContent,
-  SAMPLE_GRADIENT_COLORS,
   STEP_TITLES,
   UPLOADS_STEP,
   TOTAL_STEPS,
@@ -22,26 +20,16 @@ import {
   type SetForm,
 } from "@/lib/apply/schema";
 import { applicationToForm } from "@/lib/apply/converters";
+import { buildCreatorDraft } from "@/lib/apply/build-draft";
 import { uploadSummary } from "@/lib/apply/uploads";
 import { softwareList } from "@/lib/constants";
 import {
   addCreator,
   fetchCreatorApplication,
   upsertCreator,
-  type ApplicationAnswers,
 } from "@/lib/firestore/creators";
 
 import { auth } from "@/lib/firebase/client";
-import { buildInitials } from "@/types/user";
-import {
-  experienceToLevel,
-  type CreatorDraft,
-  type CreatorProject,
-  type ExternalLink,
-  type GalleryImage,
-  type PortfolioItem,
-  type SkillEntry,
-} from "@/types/creator";
 import { useAuthStore, useCurrentUser } from "@/stores/auth";
 import { StepAbout } from "./step-about";
 import { StepSkills } from "./step-skills";
@@ -314,110 +302,13 @@ export function ApplyWizard({
 
       const urls = new Map<ImageEntry, string>();
       entries.forEach((e, i) => urls.set(e, settled[i] ?? ""));
-      const upload = async (e: ImageEntry) => urls.get(e) ?? "";
-
-      const heroUrls: string[] = [];
-      for (const h of form.heroImages.filter(hasImage)) heroUrls.push(await upload(h));
-      const portfolio: PortfolioItem[] = heroUrls.map((url, i) => ({
-        id: `hero_${i}`,
-        title: "",
-        skill: form.mainDiscipline ?? "",
-        url: "",
-        coverImageUrl: url,
-        videoUrl: null,
-        coverColors: SAMPLE_GRADIENT_COLORS[i % SAMPLE_GRADIENT_COLORS.length],
-      }));
-
-      const gallery: GalleryImage[] = [];
-      const aiImageUrls: string[] = [];
-      for (const g of form.gallery.filter(hasImage)) {
-        const imageUrl = await upload(g);
-        gallery.push({ id: `gallery_${gallery.length}`, imageUrl });
-        if (g.ai) aiImageUrls.push(imageUrl);
-      }
-
-      const projects: CreatorProject[] = [];
-      for (const p of form.projects.filter(projectHasContent)) {
-        const imageUrls: string[] = [];
-        for (const img of p.images.filter(hasImage)) imageUrls.push(await upload(img));
-        projects.push({
-          id: `project_${projects.length}`,
-          title: p.title.trim(),
-          videoUrls: p.videoUrls.map((u) => u.trim()).filter(Boolean),
-          imageUrls,
-        });
-      }
-
-      const answers: ApplicationAnswers = {
-        references: form.references.trim(),
-        comments: form.comments.trim(),
-        certificates: form.certificates.trim(),
-        heardAbout: form.heardAbout.trim(),
-        aiImageUrls,
-      };
-
-      const mainSkill: SkillEntry = {
-        discipline: form.mainDiscipline ?? "",
-        specifications: form.mainSpecifications,
-        yearsOfExperience: form.mainYears,
-      };
-      const sideSkills: SkillEntry[] = form.sideSkills
-        .filter((s) => s.discipline !== null)
-        .map((s) => ({
-          discipline: s.discipline as string,
-          specifications: s.specifications,
-          yearsOfExperience: s.years,
-        }));
-      const clients = form.clients
-        .map((c) => c.trim())
-        .filter((c) => c.length > 0);
-      const externalLinks: ExternalLink[] = form.externalLinks
-        .filter(
-          (e) => e.label.trim().length > 0 && e.url.trim().length > 0,
-        )
-        .map((e) => ({ label: e.label.trim(), url: e.url.trim() }));
-
-      const creatorData: CreatorDraft = {
-        name: form.name.trim(),
-        initials: buildInitials(form.name.trim()),
-        companyName: form.company.trim(),
-        profilePhotoUrl: photoUrl,
-        artistName: form.artistName.trim() || null,
-        companyRole: form.companyRole,
-        mainSkill,
-        sideSkills,
-        specialties: form.specialties,
-        software: form.software,
-        services: form.services.trim(),
-        externalLinks,
-        featuredVideoUrls: form.videoUrls.map((u) => u.trim()).filter(Boolean),
-        clients,
-        primarySkill: mainSkill.discipline,
-        skills: [
-          mainSkill.discipline,
-          ...sideSkills.map((s) => s.discipline),
-        ],
-        level: experienceToLevel(form.mainYears),
-        priceRange: form.priceRange,
-        bio: form.bio.trim(),
-        location: form.location.trim(),
-        email: form.email.trim(),
-        phone: form.phone.trim(),
-        whatsapp: form.whatsapp.trim(),
-        portfolio,
-        gallery,
-        projects,
-        behance: form.behance.trim(),
-        instagram: form.instagram.trim(),
-        youtube: form.youtube.trim(),
-        linkedin: form.linkedin.trim(),
-        website: form.website.trim(),
-        portfolioOther: form.otherLink.trim(),
-        reviewNotes: "",
-        reviewedBy: "",
-        reviewedAt: "",
-        reapplyAfter: "",
-      };
+      // Built by the same function the profile preview uses, so what a
+      // person previewed is what gets saved.
+      const { creatorData, answers } = buildCreatorDraft(
+        form,
+        (e) => urls.get(e) ?? "",
+        photoUrl,
+      );
 
       if (editMode && editCreatorId) {
         await upsertCreator(editCreatorId, creatorData, answers);

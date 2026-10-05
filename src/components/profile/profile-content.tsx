@@ -13,9 +13,15 @@ import { PortfolioGallery } from "./portfolio-gallery";
 interface ProfileContentProps {
   creator: PublicCreator;
   variant?: "page" | "modal";
+  // A preview shows the profile as the public would see it, to a reviewer
+  // or to the person it belongs to. It leaves out the edit and bookmark
+  // buttons, which make no sense on a profile that is not live.
+  preview?: boolean;
+  // Replaces the line that says why the profile is not public yet.
+  previewNote?: string;
 }
 
-export function ProfileContent({ creator }: ProfileContentProps) {
+export function ProfileContent({ creator, preview = false, previewNote }: ProfileContentProps) {
   const pending =
     !creator.isPublic ||
     (creator.status !== "verified" && creator.status !== "verifiedEmerging");
@@ -27,8 +33,12 @@ export function ProfileContent({ creator }: ProfileContentProps) {
       <div className="px-6 pt-4 pb-6">
         {pending && (
           <div className="mb-4 px-4 py-3 rounded-[10px] bg-kelele-orange-glow border border-kelele-orange/30 text-[13px] text-kelele-orange">
-            This profile is {statusLabel(creator.status).toLowerCase()}. Only
-            you and reviewers can see it until it&apos;s published.
+            {previewNote ?? (
+              <>
+                This profile is {statusLabel(creator.status).toLowerCase()}.
+                Only you and reviewers can see it until it&apos;s published.
+              </>
+            )}
           </div>
         )}
 
@@ -77,10 +87,12 @@ export function ProfileContent({ creator }: ProfileContentProps) {
               </p>
             )}
 
-            <div className="mt-3 flex items-center gap-2">
-              <OwnerActions creator={creator} />
-              <BookmarkButton creatorId={creator.id} />
-            </div>
+            {!preview && (
+              <div className="mt-3 flex items-center gap-2">
+                <OwnerActions creator={creator} />
+                <BookmarkButton creatorId={creator.id} />
+              </div>
+            )}
           </div>
         </div>
 

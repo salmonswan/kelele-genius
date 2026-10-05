@@ -81,6 +81,17 @@ Reviewer notes live at `creators/{id}/review/current`. Only an admin writes them
 
 `/profile/{id}` is gated on verified-and-public through `fetchPublicCreatorServer` and returns a real 404 otherwise, so the URL does not confirm that someone applied. Note the Admin SDK bypasses Firestore rules entirely, so this gate is the only thing protecting that page; no rule change substitutes for it.
 
+A profile that is not public yet is shown through `ProfilePreviewButton`
+(`src/components/profile/profile-preview.tsx`), never through
+`/profile/{id}`. It opens the same `ProfileContent` layout in a window over
+the page, from a record the viewer was already allowed to load: a reviewer
+on the review panel, an applicant on their dashboard, and an applicant on
+the last step of the form, before anything is saved. Do not link a
+reviewer or a pending applicant to `/profile/{id}`; they get "not found",
+which is what that page is for. The form's preview and Submit both build
+the record with `buildCreatorDraft` in `src/lib/apply/build-draft.ts`, so
+a preview cannot drift from what gets saved. Keep it that way.
+
 `AuthGate` must keep skipping `/profile`. When it wrapped that route, the response started streaming before `notFound()` ran, and once streaming starts the HTTP status is already sent, so every non-public profile returned 200 with 404 content. The gate looked correct in a browser and was wrong on the wire.
 
 The composite index on `creators` over `isPublic` then `status` is required by the public query. Rules and indexes are deployed explicitly with `npx firebase-tools deploy --only firestore:rules,firestore:indexes --project <staging|prod>`, never by the GitHub Actions pipeline.
@@ -113,9 +124,16 @@ applications in their categories, writes one score sheet of their own at
 `creators/{id}/scores/{uid}`, and sets `ready` on it to hand it over. They
 cannot verify, turn down, publish or manage invites, and they cannot read
 another reviewer's sheet, so two reviewers never see each other's marks
-before they finish. The admin reads every sheet on an application and sees
-how many are ready. How many ready sheets a decision needs is the admin's
-judgement; nothing enforces a number.
+before they finish. The admin reads every sheet on an application, in
+full, and decides from them. The admin does not have to score: their own
+sheet is optional and folded away on the review panel. Verify and Emerging
+need at least one sheet marked ready, and no ready sheet with an unmet
+minimum or a red flag (`decisionGate` in `src/lib/review/decision.ts`). A
+sheet that is not marked ready counts for nothing either way. Not Yet and
+Reject are never gated. Deciding saves the admin's own sheet only if they
+have one, so a decision never adds an empty review under the admin's name.
+This gate lives in the screen: the rules let an admin change a status
+regardless, so it guards against a mistake, not against an admin.
 
 Nobody reviews their own application. `ownApplication()` in
 `firestore.rules` refuses a score, a review note, a status change and a

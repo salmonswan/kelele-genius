@@ -28,6 +28,7 @@ export function ScorePanel({
   discipline,
   saving,
   disabled,
+  readOnly = false,
   onChange,
   onSave,
 }: {
@@ -39,6 +40,9 @@ export function ScorePanel({
   // be wiped the moment it does, which is silent loss of a reviewer's work,
   // so the whole sheet stays inert until it is safe to touch.
   disabled: boolean;
+  // Another reviewer's sheet, shown to the admin who decides. Nothing in it
+  // can be changed and it has no save button.
+  readOnly?: boolean;
   onChange: (patch: Partial<CreatorScore>) => void;
   onSave: () => void;
 }) {
@@ -57,8 +61,8 @@ export function ScorePanel({
     // off every input inside it, and the browser keeps them out of the tab
     // order too.
     <fieldset
-      disabled={disabled}
-      className="flex flex-col gap-5 min-w-0 disabled:opacity-60"
+      disabled={disabled || readOnly}
+      className={"flex flex-col gap-5 min-w-0 " + (readOnly ? "" : "disabled:opacity-60")}
     >
       <div>
         <SectionLabel>Minimum requirements</SectionLabel>
@@ -154,15 +158,17 @@ export function ScorePanel({
 
       <Outcome result={result} />
 
-      <button
-        type="button"
-        onClick={onSave}
-        disabled={saving}
-        className="w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-[10px] border border-kelele-gray-border bg-white text-sm font-semibold hover:bg-kelele-gray-light disabled:opacity-50"
-      >
-        {saving && <Loader2 size={15} className="animate-spin" />}
-        Save scores
-      </button>
+      {!readOnly && (
+        <button
+          type="button"
+          onClick={onSave}
+          disabled={saving}
+          className="w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-[10px] border border-kelele-gray-border bg-white text-sm font-semibold hover:bg-kelele-gray-light disabled:opacity-50"
+        >
+          {saving && <Loader2 size={15} className="animate-spin" />}
+          Save scores
+        </button>
+      )}
     </fieldset>
   );
 }
