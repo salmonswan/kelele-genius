@@ -19,3 +19,22 @@ const RESEND_AFTER_MS = 60 * 1000;
 export function mayResend(lastSentAt: Date | null, now: Date): boolean {
   return !lastSentAt || now.getTime() - lastSentAt.getTime() >= RESEND_AFTER_MS;
 }
+
+/**
+ * The link the person is sent. Firebase makes a link to a page of its own,
+ * and would only return to this site afterwards if the site's address were
+ * on a list kept in the Firebase console. That list is one more setting to
+ * get wrong per environment, and it was wrong on staging. So only the
+ * one-time code is taken from Firebase's link, and the link sent points at
+ * this site's own /confirm page, which hands the code back to Firebase.
+ */
+export function ownConfirmLink(firebaseLink: string, siteUrl: string): string | null {
+  let code: string | null;
+  try {
+    code = new URL(firebaseLink).searchParams.get("oobCode");
+  } catch {
+    return null;
+  }
+  if (!code) return null;
+  return `${siteUrl.replace(/\/+$/, "")}/confirm?code=${encodeURIComponent(code)}`;
+}

@@ -1,7 +1,7 @@
 import "server-only";
 import { Timestamp } from "firebase-admin/firestore";
 import { adminAuth, adminDb } from "@/lib/firebase/admin";
-import { addressesMatch, mayResend } from "./confirm";
+import { addressesMatch, mayResend, ownConfirmLink } from "./confirm";
 import { firstNameOf } from "./once";
 import { EmailNotConfiguredError, MailRefusedError, sendMail } from "./send";
 import { loadTemplate } from "./templates-server";
@@ -48,7 +48,10 @@ export async function sendConfirmLink(uid: string): Promise<LinkResult> {
 
   const site = (process.env.SITE_URL ?? "").replace(/\/+$/, "");
   try {
-    const link = await adminAuth.generateEmailVerificationLink(account.email, { url: `${site}/apply` });
+    // No return address is passed. Firebase would refuse one that is not on
+    // its list of allowed domains, and the link goes to this site anyway.
+    const link = ownConfirmLink(await adminAuth.generateEmailVerificationLink(account.email), site);
+    if (!link) throw new Error("Firebase returned a link with no code in it");
     const template = await loadTemplate("confirm_address");
     const name = account.displayName ?? "";
     const rendered = renderEmail(template, { name, first_name: firstNameOf(name), link, site_url: site });
