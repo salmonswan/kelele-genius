@@ -70,7 +70,9 @@ if [ "$got_project" != "$want_project" ]; then
   exit 2
 fi
 
-TAG="genius-web:$(git -C "$ROOT" rev-parse --short HEAD)"
+# The tag names the environment as well as the commit, because the image is
+# built for one environment: see the note in the two deploy workflows.
+TAG="genius-web:$ENV-$(git -C "$ROOT" rev-parse --short HEAD)"
 registry_server="$(az acr show -n "$REGISTRY" --query loginServer -o tsv)"
 
 echo "Building $TAG in Azure ..."
