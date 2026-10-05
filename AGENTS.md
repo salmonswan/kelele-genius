@@ -175,6 +175,34 @@ that a request came through Front Door is the `X-Origin-Secret` header,
 never `X-Azure-FDID`: that id is public, and anyone calling the container
 app's own address can send it.
 
+Contact details are for members only and live at
+`creators/{id}/contact/current`: email, phone, WhatsApp, website, Behance,
+Instagram, YouTube, LinkedIn, the "other portfolio" link and the extra
+links list (`CreatorContact` in `src/types/creator-contact.ts`). They are
+deliberately NOT on the creator document. Firestore hands out a whole
+document or none of it, and the public directory reads every listed
+creator's document without signing in, so a field on that document is
+public whatever the screen shows. Hiding it in the page is not a fix. Do
+not put any of the ten back: `creatorToFirestore` leaves them out,
+`toPublicCreator` blanks them so the server never renders them, and the
+second half of the rules refuses them on the creator document. Readers of
+the private record are admins, a reviewer of that category, the owner, and
+any signed-in account once the profile is public and verified. A visitor
+with no account is refused, and `LinkUpCard` shows them a sign-in prompt
+because it never receives the details, not because it hides them. The
+owner writes the record in the same batch as the creator document, so its
+rule checks ownership with `getAfter`. The edit form loads it under the
+same lock as the private answers and stays locked until both arrive: a
+save writes each record whole, so a save without one would wipe it.
+`fetchCreatorContact` falls back to the creator document for a record not
+moved yet; `scripts/migrate-creator-contact.mjs` moves them, `--copy`
+before the app and `--strip` after. `scripts/check-contact-rules.mjs`
+checks the rules against staging, with `--stage2` once the second half is
+live. A new field that says how to reach or find a creator belongs in the
+private record, in `CONTACT_FIELDS`, and in the three copies of that list
+the tests hold together (the type, the migration script, the link
+clean-up).
+
 Answers only reviewers see live at `creators/{id}/application/current`:
 references, comments, certificates, how the applicant heard about the
 platform, which gallery pictures were made with AI, and when the terms were

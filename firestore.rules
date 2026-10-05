@@ -130,6 +130,12 @@ service cloud.firestore {
             // directly. Updates are not gated: people who applied before
             // invites existed can still edit their application.
             && exists(/databases/$(database)/documents/applyGrants/$(request.auth.uid))
+            // Contact details live in contact/current, for members only. The
+            // creator document refuses them, so they cannot come back here.
+            // SECOND HALF. Commented out until the app that stops writing
+            // them is live and the stored ones are removed: see
+            // docs/superpowers/specs/2026-10-05-private-contact-details-design.md
+            // && !request.resource.data.keys().hasAny(['email', 'phone', 'whatsapp', 'website', 'behance', 'instagram', 'youtube', 'linkedin', 'portfolioOther', 'externalLinks'])
             && !('isVerified' in request.resource.data.keys())
             && !('reviewNotes' in request.resource.data.keys())
             && !('reviewedBy' in request.resource.data.keys())
@@ -146,6 +152,9 @@ service cloud.firestore {
             && !('isVerified' in request.resource.data.diff(resource.data).affectedKeys())
             && !('isPublic' in request.resource.data.diff(resource.data).affectedKeys())
             && !('status' in request.resource.data.diff(resource.data).affectedKeys())
+            // SECOND HALF, as on create above: an owner's edit may not add or
+            // change a contact detail on the creator document.
+            // && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['email', 'phone', 'whatsapp', 'website', 'behance', 'instagram', 'youtube', 'linkedin', 'portfolioOther', 'externalLinks'])
             // These four now live in creators/{id}/review/current (admin only,
             // Task 4's migration). Blocking them here too stops an owner from
             // writing a reviewer note directly onto their own record, which
@@ -189,6 +198,54 @@ service cloud.firestore {
         allow write: if canReview(id)
           && reviewerUid == request.auth.uid
           && !ownApplication(id);
+      }
+
+      // How to reach a creator: email, phone, WhatsApp, the website, the
+      // social links and any extra links. Members only. They are kept off the
+      // creator document because the public directory reads that whole
+      // document without signing in, so anything on it is public whatever
+      // the screen shows. A visitor with no account is refused here.
+      //
+      // Three readers: a reviewer of the category or an admin, the owner,
+      // and any signed-in account once the profile is public and verified.
+      // The owner writes it in the same batch as the creator document, so
+      // the owner check reads the creator as it will be after the batch.
+      match /contact/{doc} {
+        allow read: if canReview(id)
+          || (isSignedIn()
+              && get(/databases/$(database)/documents/creators/$(id)).data.userId is string
+              && get(/databases/$(database)/documents/creators/$(id)).data.userId == request.auth.uid)
+          || (isSignedIn()
+              && get(/databases/$(database)/documents/creators/$(id)).data.isPublic == true
+              && get(/databases/$(database)/documents/creators/$(id)).data.status in ['verified', 'verifiedEmerging']);
+        allow create, update: if doc == 'current'
+          && request.resource.data.keys().hasOnly(['email', 'phone', 'whatsapp',
+              'website', 'behance', 'instagram', 'youtube', 'linkedin',
+              'portfolioOther', 'externalLinks', 'updatedAt'])
+          && request.resource.data.email is string
+          && request.resource.data.email.size() <= 500
+          && request.resource.data.phone is string
+          && request.resource.data.phone.size() <= 500
+          && request.resource.data.whatsapp is string
+          && request.resource.data.whatsapp.size() <= 500
+          && request.resource.data.website is string
+          && request.resource.data.website.size() <= 500
+          && request.resource.data.behance is string
+          && request.resource.data.behance.size() <= 500
+          && request.resource.data.instagram is string
+          && request.resource.data.instagram.size() <= 500
+          && request.resource.data.youtube is string
+          && request.resource.data.youtube.size() <= 500
+          && request.resource.data.linkedin is string
+          && request.resource.data.linkedin.size() <= 500
+          && request.resource.data.portfolioOther is string
+          && request.resource.data.portfolioOther.size() <= 500
+          && request.resource.data.externalLinks is list
+          && request.resource.data.externalLinks.size() <= 20
+          && (isAdmin()
+              || (isSignedIn()
+                  && getAfter(/databases/$(database)/documents/creators/$(id)).data.userId == request.auth.uid));
+        allow delete: if isAdmin();
       }
 
       // Answers only reviewers see (references, certificates, how they heard

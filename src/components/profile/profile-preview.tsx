@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Eye } from "lucide-react";
 import type { PublicCreator } from "@/types/creator";
+import type { CreatorContact } from "@/types/creator-contact";
 import { ProfileContent } from "./profile-content";
 import { ProfileModal } from "./profile-modal";
 
@@ -16,6 +17,7 @@ import { ProfileModal } from "./profile-modal";
  */
 export function ProfilePreviewButton({
   creator,
+  contact,
   label = "View full profile",
   note,
   className,
@@ -25,6 +27,10 @@ export function ProfilePreviewButton({
   // A function is called only when the window opens, for a caller that has
   // to build the record first.
   creator: PublicCreator | (() => PublicCreator);
+  // The contact details, when the caller holds them. A function is read
+  // after `creator`, for a caller that builds both together. Left out, the
+  // contact card loads them for the signed-in viewer.
+  contact?: CreatorContact | null | (() => CreatorContact | null);
   label?: string;
   note?: string;
   className?: string;
@@ -32,10 +38,12 @@ export function ProfilePreviewButton({
   onClose?: () => void;
 }) {
   const [shown, setShown] = useState<PublicCreator | null>(null);
+  const [shownContact, setShownContact] = useState<CreatorContact | null | undefined>(undefined);
 
   function open() {
     onOpen?.();
     setShown(typeof creator === "function" ? creator() : creator);
+    setShownContact(typeof contact === "function" ? contact() : contact);
   }
 
   function close() {
@@ -58,7 +66,13 @@ export function ProfilePreviewButton({
       </button>
       {shown && (
         <ProfileModal onClose={close}>
-          <ProfileContent creator={shown} variant="modal" preview previewNote={note} />
+          <ProfileContent
+            creator={shown}
+            variant="modal"
+            preview
+            previewNote={note}
+            contact={shownContact}
+          />
         </ProfileModal>
       )}
     </>

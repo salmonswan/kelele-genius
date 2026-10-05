@@ -2,6 +2,7 @@ import { BookmarkButton } from "@/components/bookmark-button";
 import { OwnerActions } from "@/components/profile/owner-actions";
 import { resolveAssetUrl } from "@/lib/assets";
 import { statusLabel, type PublicCreator } from "@/types/creator";
+import type { CreatorContact } from "@/types/creator-contact";
 import { CoverSlideshow } from "./cover-slideshow";
 import { ProfileAvatar } from "./profile-avatar";
 import { ProfileSkillChip } from "./skill-chip";
@@ -19,9 +20,12 @@ interface ProfileContentProps {
   preview?: boolean;
   // Replaces the line that says why the profile is not public yet.
   previewNote?: string;
+  // The contact details, when the caller already holds them. Left out, the
+  // contact card loads them itself for a signed-in member.
+  contact?: CreatorContact | null;
 }
 
-export function ProfileContent({ creator, preview = false, previewNote }: ProfileContentProps) {
+export function ProfileContent({ creator, preview = false, previewNote, contact }: ProfileContentProps) {
   const pending =
     !creator.isPublic ||
     (creator.status !== "verified" && creator.status !== "verifiedEmerging");
@@ -98,7 +102,7 @@ export function ProfileContent({ creator, preview = false, previewNote }: Profil
 
         <div className="mt-5 grid gap-4 md:grid-cols-2 items-stretch">
           <div className="flex flex-col gap-3">
-            <LinkUpCard creator={creator} />
+            <LinkUpCard creator={creator} contact={contact} />
             <ClientsCard creator={creator} />
           </div>
           <InfoColumn creator={creator} />

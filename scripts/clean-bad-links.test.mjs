@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { cleanCreator, isInstagram, isWebLink, repairLink } from "./clean-bad-links.mjs";
+import { cleanCreator, isInstagram, isWebLink, repairLink, splitPatch } from "./clean-bad-links.mjs";
+import { CONTACT_FIELDS } from "../src/types/creator-contact";
 import {
   isWebLink as formIsWebLink,
   isInstagram as formIsInstagram,
@@ -116,5 +117,31 @@ describe("cleaning one record", () => {
     const out = cleanCreator({ website: "my site", youtube: "example.com" });
     expect(out.notes.map((n) => n.what)).toEqual(["cleared", "mended"]);
     expect(out.notes.map((n) => n.before)).toEqual(["my site", "example.com"]);
+  });
+});
+
+describe("a patch is split between the two documents", () => {
+  it("sends links to the private contact record and the rest to the creator record", () => {
+    const { contact, creator } = splitPatch({
+      website: "https://a.example",
+      instagram: "@a",
+      externalLinks: [],
+      featuredVideoUrls: ["https://v.example/1"],
+      projects: [],
+    });
+    expect(Object.keys(contact).sort()).toEqual(["externalLinks", "instagram", "website"]);
+    expect(Object.keys(creator).sort()).toEqual(["featuredVideoUrls", "projects"]);
+  });
+
+  it("only ever sends the private record a field that is a contact detail", () => {
+    const everything = cleanCreator({
+      website: "a.example", youtube: "b.example", behance: "c.example", linkedin: "d.example",
+      portfolioOther: "e.example", instagram: "f.example/x",
+      externalLinks: [{ label: "L", url: "g.example" }],
+      featuredVideoUrls: ["h.example"],
+    });
+    const { contact } = splitPatch(everything.patch);
+    for (const key of Object.keys(contact)) expect(CONTACT_FIELDS).toContain(key);
+    expect(Object.keys(contact).length).toBe(7);
   });
 });

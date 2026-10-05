@@ -1,14 +1,16 @@
 import { emptyImage, HERO_COUNT, type ApplyForm, type ImageEntry } from "./schema";
 import type { PublicCreator } from "@/types/creator";
 import type { CreatorApplication } from "@/types/creator-application";
+import type { CreatorContact } from "@/types/creator-contact";
 
 const saved = (url: string): ImageEntry => ({
   ...emptyImage(),
   uploadedUrl: url,
 });
 
-// The private answers are not part of the creator record, so the form starts
-// with them empty and applicationToForm fills them in once they load.
+// The private answers and the contact details are not part of the creator
+// record, so the form starts with them empty. applicationToForm and
+// contactToForm fill them in once they load.
 export function creatorToApplyForm(c: PublicCreator): ApplyForm {
   const withImage = c.portfolio.filter((p) => p.coverImageUrl);
   // Profiles saved when people could add up to eight samples keep the first
@@ -23,9 +25,9 @@ export function creatorToApplyForm(c: PublicCreator): ApplyForm {
   return {
     name: c.name,
     artistName: c.artistName ?? "",
-    email: c.email,
-    phone: c.phone,
-    whatsapp: c.whatsapp,
+    email: "",
+    phone: "",
+    whatsapp: "",
     company: c.companyName,
     companyRole: c.companyRole,
     location: c.location,
@@ -51,16 +53,13 @@ export function creatorToApplyForm(c: PublicCreator): ApplyForm {
     clients: [...c.clients],
     priceRange: c.priceRange,
 
-    behance: c.behance,
-    instagram: c.instagram,
-    youtube: c.youtube,
-    linkedin: c.linkedin,
-    website: c.website,
-    otherLink: c.portfolioOther,
-    externalLinks: c.externalLinks.map((l) => ({
-      label: l.label,
-      url: l.url,
-    })),
+    behance: "",
+    instagram: "",
+    youtube: "",
+    linkedin: "",
+    website: "",
+    otherLink: "",
+    externalLinks: [],
 
     heroImages,
     videoUrls: c.featuredVideoUrls.length ? [...c.featuredVideoUrls] : [""],
@@ -97,5 +96,28 @@ export function applicationToForm(
       ...g,
       ai: g.uploadedUrl ? ai.has(g.uploadedUrl) : g.ai,
     })),
+  };
+}
+
+// Fills in the contact details once they have loaded. A box the person has
+// already typed into while they loaded keeps what they typed.
+export function contactToForm(form: ApplyForm, c: CreatorContact): ApplyForm {
+  const typedLinks = form.externalLinks.some(
+    (l) => l.label.trim().length > 0 || l.url.trim().length > 0,
+  );
+  return {
+    ...form,
+    email: form.email || c.email,
+    phone: form.phone || c.phone,
+    whatsapp: form.whatsapp || c.whatsapp,
+    behance: form.behance || c.behance,
+    instagram: form.instagram || c.instagram,
+    youtube: form.youtube || c.youtube,
+    linkedin: form.linkedin || c.linkedin,
+    website: form.website || c.website,
+    otherLink: form.otherLink || c.portfolioOther,
+    externalLinks: typedLinks
+      ? form.externalLinks
+      : c.externalLinks.map((l) => ({ label: l.label, url: l.url })),
   };
 }

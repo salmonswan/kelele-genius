@@ -1,19 +1,78 @@
 "use client";
 
-import { Globe, MapPin, MessageCircle, Phone, Mail } from "lucide-react";
+import Link from "next/link";
+import { useQuery } from "@tanstack/react-query";
+import { Globe, LogIn, MapPin, MessageCircle, Phone, Mail } from "lucide-react";
+import { fetchCreatorContact } from "@/lib/firestore/creators";
+import { useAuthStore, useCurrentUser } from "@/stores/auth";
 import type { PublicCreator } from "@/types/creator";
+import { hasAnyContact, type CreatorContact } from "@/types/creator-contact";
 
 interface Props {
   creator: PublicCreator;
+  // Given by a caller that already holds the details: a preview on the
+  // review panel or of an unsaved form. Left out, the card loads them
+  // itself, and only for a signed-in member.
+  contact?: CreatorContact | null;
 }
 
-export function LinkUpCard({ creator }: Props) {
+/**
+ * How to reach a creator. Members only.
+ *
+ * The details are not on the creator record, so a visitor with no account
+ * has nothing to read: this card does not hide them, it never receives
+ * them. The database rules refuse the read as well.
+ */
+export function LinkUpCard({ creator, contact: given }: Props) {
+  const user = useCurrentUser();
+  const authLoading = useAuthStore((s) => s.loading);
+  const signedIn = !!user && !user.isGuest;
+  const provided = given !== undefined;
+
+  const { data, isPending, error } = useQuery<CreatorContact | null>({
+    queryKey: ["creator-contact", creator.id, user?.uid ?? "none"],
+    queryFn: () => fetchCreatorContact(creator.id),
+    enabled: !provided && signedIn,
+    retry: false,
+  });
+  if (error) console.error(`[contact] could not load details for ${creator.id}`, error);
+
   const firstName = creator.name.split(" ")[0] || creator.name;
-  const hasSocials =
-    !!creator.behance ||
-    !!creator.instagram ||
-    !!creator.youtube ||
-    !!creator.linkedin;
+  const contact = provided ? given : (data ?? null);
+
+  let body: React.ReactNode;
+  if (!provided && authLoading) {
+    body = <Note>Loading contact details</Note>;
+  } else if (!provided && !signedIn) {
+    body = (
+      <div className="flex flex-col gap-3">
+        <p className="text-[13px] text-kelele-gray-mid">
+          Contact details are for members. Sign in to see how to reach {firstName}.
+        </p>
+        <Link
+          href={`/login?next=${encodeURIComponent(`/profile/${creator.id}`)}`}
+          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-[10px] bg-kelele-pink text-white font-semibold text-sm hover:bg-kelele-pink-dark transition-colors"
+        >
+          <LogIn size={16} />
+          Sign in to see contact details
+        </Link>
+      </div>
+    );
+  } else if (!provided && error) {
+    // Not the same as "gave no details": say it failed, so nobody concludes
+    // this creator cannot be reached.
+    body = (
+      <p role="alert" className="text-[13px] text-kelele-red">
+        Could not load contact details. Refresh the page to try again.
+      </p>
+    );
+  } else if (!provided && isPending) {
+    body = <Note>Loading contact details</Note>;
+  } else if (!contact || !hasAnyContact(contact)) {
+    body = <Note>{firstName} has not added contact details.</Note>;
+  } else {
+    body = <Details contact={contact} />;
+  }
 
   return (
     <div className="rounded-xl bg-white border border-kelele-gray-border p-4">
@@ -26,55 +85,52 @@ export function LinkUpCard({ creator }: Props) {
       </div>
 
       <div className="mt-3 rounded-xl bg-kelele-gray-light p-3 flex flex-col gap-2">
-        {creator.website && (
-          <ContactItem
-            icon={<Globe size={14} />}
-            label="Website"
-            value={creator.website}
-          />
-        )}
-        {creator.phone && (
-          <ContactItem
-            icon={<Phone size={14} />}
-            label="Phone"
-            value={creator.phone}
-          />
-        )}
-        {creator.whatsapp && (
-          <ContactItem
-            icon={<MessageCircle size={14} />}
-            label="Whatsapp"
-            value={creator.whatsapp}
-          />
-        )}
+        {body}
+      </div>
+    </div>
+  );
+}
 
-        {hasSocials && (
-          <div className="mt-1 flex flex-wrap gap-2">
-            {creator.behance && <SocialIcon label="Be" url={creator.behance} />}
-            {creator.instagram && (
-              <SocialIcon
-                label="Ig"
-                url={toInstagramUrl(creator.instagram)}
-              />
-            )}
-            {creator.youtube && (
-              <SocialIcon label="Yt" url={creator.youtube} />
-            )}
-            {creator.linkedin && (
-              <SocialIcon label="Li" url={creator.linkedin} />
-            )}
-          </div>
-        )}
+function Note({ children }: { children: React.ReactNode }) {
+  return <p className="text-[13px] text-kelele-gray-mid">{children}</p>;
+}
 
+function Details({ contact }: { contact: CreatorContact }) {
+  const hasSocials =
+    !!contact.behance || !!contact.instagram || !!contact.youtube || !!contact.linkedin;
+  return (
+    <>
+      {contact.website && (
+        <ContactItem icon={<Globe size={14} />} label="Website" value={contact.website} />
+      )}
+      {contact.phone && (
+        <ContactItem icon={<Phone size={14} />} label="Phone" value={contact.phone} />
+      )}
+      {contact.whatsapp && (
+        <ContactItem icon={<MessageCircle size={14} />} label="Whatsapp" value={contact.whatsapp} />
+      )}
+
+      {hasSocials && (
+        <div className="mt-1 flex flex-wrap gap-2">
+          {contact.behance && <SocialIcon label="Be" url={contact.behance} />}
+          {contact.instagram && (
+            <SocialIcon label="Ig" url={toInstagramUrl(contact.instagram)} />
+          )}
+          {contact.youtube && <SocialIcon label="Yt" url={contact.youtube} />}
+          {contact.linkedin && <SocialIcon label="Li" url={contact.linkedin} />}
+        </div>
+      )}
+
+      {contact.email && (
         <a
-          href={`mailto:${creator.email}?subject=Let's collaborate! (via Kelele)`}
+          href={`mailto:${contact.email}?subject=Let's collaborate! (via Kelele)`}
           className="mt-3 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-[10px] bg-kelele-pink text-white font-semibold text-sm hover:bg-kelele-pink-dark transition-colors"
         >
           <Mail size={16} />
           Get in touch
         </a>
-      </div>
-    </div>
+      )}
+    </>
   );
 }
 

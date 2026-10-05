@@ -28,6 +28,23 @@ if (!getApps().length) {
 const auth = getAuth();
 const db = getFirestore();
 
+// Contact details live in creators/{id}/contact/current, for members only,
+// never on the creator document. Must agree with CONTACT_FIELDS in
+// src/types/creator-contact.ts.
+const CONTACT_FIELDS = [
+  "email", "phone", "whatsapp", "website", "behance", "instagram",
+  "youtube", "linkedin", "portfolioOther", "externalLinks",
+];
+function splitContact(data) {
+  const creator = { ...data };
+  const contact = {};
+  for (const f of CONTACT_FIELDS) {
+    contact[f] = creator[f] ?? (f === "externalLinks" ? [] : "");
+    delete creator[f];
+  }
+  return { creator, contact };
+}
+
 async function ensureUser({ email, password, displayName, role }) {
   let userRecord;
   try {
@@ -94,7 +111,7 @@ async function ensureCreativeProfile(uid, displayName, email) {
     yearsOfExperience: 4,
   };
 
-  await ref.set({
+  const { creator, contact } = splitContact({
     userId: uid,
     name: displayName,
     initials,
@@ -131,6 +148,8 @@ async function ensureCreativeProfile(uid, displayName, email) {
     portfolioOther: "",
     createdAt: FieldValue.serverTimestamp(),
   });
+  await ref.set(creator);
+  await ref.collection("contact").doc("current").set(contact);
   console.log(`  + created: creators/${uid}`);
 }
 

@@ -14,6 +14,23 @@ import { readFileSync } from "node:fs";
 import { initializeApp, cert, getApps } from "firebase-admin/app";
 import { getFirestore } from "firebase-admin/firestore";
 
+// Contact details live in creators/{id}/contact/current, for members only,
+// never on the creator document. Must agree with CONTACT_FIELDS in
+// src/types/creator-contact.ts.
+const CONTACT_FIELDS = [
+  "email", "phone", "whatsapp", "website", "behance", "instagram",
+  "youtube", "linkedin", "portfolioOther", "externalLinks",
+];
+function splitContact(data) {
+  const creator = { ...data };
+  const contact = {};
+  for (const f of CONTACT_FIELDS) {
+    contact[f] = creator[f] ?? (f === "externalLinks" ? [] : "");
+    delete creator[f];
+  }
+  return { creator, contact };
+}
+
 const args = process.argv.slice(2);
 const projectFlag = args.indexOf("--project");
 const projectId = projectFlag === -1 ? null : args[projectFlag + 1];
@@ -303,7 +320,10 @@ async function main() {
     if (apply) {
       // Fixed ids + merge: true make this idempotent. Re-running never
       // duplicates a document, it only overwrites the same one.
-      await db.collection("creators").doc(id).set(data, { merge: true });
+      const { creator, contact } = splitContact(data);
+      const ref = db.collection("creators").doc(id);
+      await ref.set(creator, { merge: true });
+      await ref.collection("contact").doc("current").set(contact);
     }
     written += 1;
   }

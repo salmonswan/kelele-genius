@@ -20,6 +20,11 @@ import {
   applicationFromMap,
   type CreatorApplication,
 } from "@/types/creator-application";
+import {
+  contactFromMap,
+  hasAnyContact,
+  type CreatorContact,
+} from "@/types/creator-contact";
 
 export const creatorsCol = collection(db, "creators");
 
@@ -122,6 +127,35 @@ function applicationWrite(answers: ApplicationAnswers) {
   };
 }
 
+// Contact details, for members only. See src/types/creator-contact.ts for
+// why they are not on the creator document.
+function contactRef(creatorId: string) {
+  return doc(db, "creators", creatorId, "contact", "current");
+}
+
+function contactWrite(contact: CreatorContact) {
+  return { ...contact, updatedAt: serverTimestamp() };
+}
+
+/**
+ * A creator's contact details, or null when they gave none. The rules
+ * refuse this read for a visitor who is not signed in, and the caller must
+ * treat that refusal as an error, not as "no details".
+ *
+ * A creator that has not been moved yet has no private record, so the
+ * details are still on the creator document, and are read from there.
+ */
+export async function fetchCreatorContact(
+  creatorId: string,
+): Promise<CreatorContact | null> {
+  const snap = await getDoc(contactRef(creatorId));
+  if (snap.exists()) return contactFromMap(snap.data() ?? {});
+  const legacy = await getDoc(doc(db, "creators", creatorId));
+  if (!legacy.exists()) return null;
+  const contact = contactFromMap(legacy.data() ?? {});
+  return hasAnyContact(contact) ? contact : null;
+}
+
 export async function fetchCreatorApplication(
   creatorId: string,
 ): Promise<CreatorApplication | null> {
@@ -141,6 +175,7 @@ export async function addCreator(
   ownerUid: string,
   data: CreatorDraft,
   answers: ApplicationAnswers,
+  contact: CreatorContact,
 ): Promise<string> {
   const ref = doc(creatorsCol);
   const batch = writeBatch(db);
@@ -153,6 +188,7 @@ export async function addCreator(
     createdAt: serverTimestamp(),
   });
   batch.set(applicationRef(ref.id), applicationWrite(answers));
+  batch.set(contactRef(ref.id), contactWrite(contact));
   await batch.commit();
   return ref.id;
 }
@@ -167,6 +203,7 @@ export async function upsertCreator(
   id: string,
   data: CreatorDraft,
   answers: ApplicationAnswers,
+  contact: CreatorContact,
 ): Promise<void> {
   const batch = writeBatch(db);
   batch.set(
@@ -178,6 +215,7 @@ export async function upsertCreator(
     { merge: true },
   );
   batch.set(applicationRef(id), applicationWrite(answers));
+  batch.set(contactRef(id), contactWrite(contact));
   await batch.commit();
 }
 

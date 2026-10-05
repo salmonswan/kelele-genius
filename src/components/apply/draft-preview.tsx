@@ -5,6 +5,7 @@ import { buildCreatorDraft } from "@/lib/apply/build-draft";
 import type { ApplyForm, ImageEntry } from "@/lib/apply/schema";
 import { ProfilePreviewButton } from "@/components/profile/profile-preview";
 import type { PublicCreator } from "@/types/creator";
+import type { CreatorContact } from "@/types/creator-contact";
 
 /**
  * Shows the application as the profile it would become, before it is sent.
@@ -17,6 +18,7 @@ import type { PublicCreator } from "@/types/creator";
  */
 export function DraftPreviewButton({ form }: { form: ApplyForm }) {
   const temporary = useRef<string[]>([]);
+  const builtContact = useRef<CreatorContact | null>(null);
 
   function local(file: Blob | null): string {
     if (!file) return "";
@@ -33,7 +35,8 @@ export function DraftPreviewButton({ form }: { form: ApplyForm }) {
   function build(): PublicCreator {
     const urlOf = (e: ImageEntry) => e.uploadedUrl ?? local(e.file);
     const photoUrl = form.photoUrl ?? local(form.photoFile);
-    const { creatorData } = buildCreatorDraft(form, urlOf, photoUrl);
+    const { creatorData, contact } = buildCreatorDraft(form, urlOf, photoUrl);
+    builtContact.current = contact;
     return {
       ...creatorData,
       id: "preview",
@@ -47,6 +50,7 @@ export function DraftPreviewButton({ form }: { form: ApplyForm }) {
   return (
     <ProfilePreviewButton
       creator={build}
+      contact={() => builtContact.current}
       label="Preview my profile"
       note="This is a preview of your profile. Nothing is saved until you submit, and it is not public until it is verified."
       onClose={release}

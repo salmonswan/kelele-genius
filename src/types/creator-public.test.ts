@@ -60,7 +60,10 @@ describe("toPublicCreator", () => {
     });
     const pub = toPublicCreator(creator);
     expect(pub.name).toBe("Brian Kizza");
-    expect(pub.email).toBe("brian@example.com");
-    expect(pub.phone).toBe("+256 700 000 000");
+    expect(pub.bio).toBe("3D artist");
+    // Contact details are for members only and never cross into a page.
+    // creator-contact.test.ts holds the full list.
+    expect(pub.email).toBe("");
+    expect(pub.phone).toBe("");
   });
 });

@@ -1,4 +1,5 @@
 import { normalizeDiscipline, normalizeSpecification } from "@/lib/constants";
+import { withoutContact } from "./creator-contact";
 
 export type CreatorStatus =
   | "verified"
@@ -128,7 +129,12 @@ export type PublicCreator = Omit<Creator, (typeof REVIEW_FIELDS)[number]>;
  * as insurance against a document written before that migration.
  */
 export function toPublicCreator(creator: Creator): PublicCreator {
-  const copy: Record<string, unknown> = { ...creator };
+  // Contact details are for members only. They live in a private record now,
+  // but a document that has not been moved yet still carries them, so they
+  // are emptied here. This is what keeps them out of every page the server
+  // renders. The fields stay on the type, empty, so the layout needs no
+  // special case.
+  const copy: Record<string, unknown> = { ...withoutContact(creator) };
   for (const field of REVIEW_FIELDS) delete copy[field];
   return copy as unknown as PublicCreator;
 }
@@ -434,7 +440,6 @@ export function creatorToFirestore(c: CreatorDraft) {
     specialties: c.specialties,
     software: c.software,
     services: c.services,
-    externalLinks: c.externalLinks,
     featuredVideoUrls: c.featuredVideoUrls,
     clients: c.clients,
 
@@ -445,18 +450,14 @@ export function creatorToFirestore(c: CreatorDraft) {
     priceRange: c.priceRange,
     bio: c.bio,
     location: c.location,
-    email: c.email,
-    phone: c.phone,
-    whatsapp: c.whatsapp,
     portfolio: c.portfolio,
     gallery: c.gallery,
     projects: c.projects,
-    behance: c.behance,
-    instagram: c.instagram,
-    youtube: c.youtube,
-    linkedin: c.linkedin,
-    website: c.website,
-    portfolioOther: c.portfolioOther,
+    // email, phone, whatsapp, the website, the social links, portfolioOther
+    // and externalLinks are intentionally absent: they live at
+    // creators/{id}/contact/current now, for members only. The public
+    // directory reads this whole document without signing in, so emitting
+    // them here would hand every creator's contact details to anyone.
     // userId/status/isPublic/featured are intentionally absent: they are
     // admin-owned state, not the applicant's to write. A creator can update
     // their own document, so emitting them here would let an edit silently

@@ -9,6 +9,7 @@ import {
   type SkillEntry,
 } from "@/types/creator";
 import type { CreatorApplication } from "@/types/creator-application";
+import { contactFromCreator, type CreatorContact } from "@/types/creator-contact";
 import {
   hasImage,
   projectHasContent,
@@ -34,7 +35,7 @@ export function buildCreatorDraft(
   form: ApplyForm,
   urlOf: (entry: ImageEntry) => string,
   photoUrl: string,
-): { creatorData: CreatorDraft; answers: Answers } {
+): { creatorData: CreatorDraft; answers: Answers; contact: CreatorContact } {
   const portfolio: PortfolioItem[] = form.heroImages.filter(hasImage).map((h, i) => ({
     id: `hero_${i}`,
     title: "",
@@ -124,5 +125,7 @@ export function buildCreatorDraft(
     reapplyAfter: "",
   };
 
-  return { creatorData, answers };
+  // Saved to the private record, never to the creator document:
+  // creatorToFirestore leaves these fields out.
+  return { creatorData, answers, contact: contactFromCreator(creatorData) };
 }

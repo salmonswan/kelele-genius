@@ -27,7 +27,8 @@ import { InvitesPanel } from "@/components/admin/invites-panel";
 import { PeoplePanel } from "@/components/admin/people-panel";
 import { ApplicationDetails } from "@/components/admin/application-details";
 import { ScorePanel } from "@/components/admin/score-panel";
-import { updateCreator, togglePublic } from "@/lib/firestore/creators";
+import { fetchCreatorContact, updateCreator, togglePublic } from "@/lib/firestore/creators";
+import { contactFromCreator, withContact, type CreatorContact } from "@/types/creator-contact";
 import {
   EMPTY_REVIEW,
   fetchCreatorReview,
@@ -497,6 +498,11 @@ function ReviewPanel({
   const [review, setReview] = useState<CreatorReview>(EMPTY_REVIEW);
   const [notes, setNotes] = useState("");
   const [reviewLoad, setReviewLoad] = useState<ReviewLoadState>("loading");
+  // Contact details live in a private record, not on the creator document.
+  // Null until it arrives. A creator not moved yet still carries them, and
+  // withContact falls back to those.
+  const [contact, setContact] = useState<CreatorContact | null>(null);
+  const shown = withContact(creator, contact);
   const [score, setScore] = useState<CreatorScore>(() =>
     emptyScore(reviewerUid, reviewerName),
   );
@@ -529,16 +535,18 @@ function ReviewPanel({
         // The score sheet loads in the same breath as the notes, and its
         // failure is the same kind of failure: saving on top of scores that
         // did not arrive would wipe them.
-        const [stored, storedScore, sheets] = await Promise.all([
+        const [stored, storedScore, sheets, storedContact] = await Promise.all([
           fetchCreatorReview(creator.id),
           fetchCreatorScore(creator.id, reviewerUid),
           // Only an admin may read the whole collection, so only an admin
           // asks for it. A reviewer's request would be refused outright.
           isAdmin ? fetchCreatorScores(creator.id) : Promise.resolve([]),
+          fetchCreatorContact(creator.id),
         ]);
         const resolved = stored ?? reviewFromCreator({ ...creator });
         if (cancelled) return;
         setReview(resolved);
+        setContact(storedContact);
         setNotes(resolved.reviewNotes);
         setScore(
           storedScore
@@ -639,7 +647,7 @@ function ReviewPanel({
       if (status === "notYet") {
         onNotYet({
           name: creator.name,
-          email: creator.email,
+          email: shown.email,
           notes: trimmedNotes,
         });
       }
@@ -721,8 +729,8 @@ function ReviewPanel({
             Review {creator.name}
           </h3>
           <div className="mt-1 text-[13px] text-kelele-gray-mid">
-            {creator.email}
-            {creator.phone && <> · {creator.phone}</>}
+            {shown.email}
+            {shown.phone && <> · {shown.phone}</>}
             {creator.companyName && <> · {creator.companyName}</>}
           </div>
           {review.reapplyAfter && (
@@ -741,23 +749,23 @@ function ReviewPanel({
 
           <ApplicationDetails creator={creator} />
 
-          {(creator.website ||
-            creator.behance ||
-            creator.instagram ||
-            creator.youtube ||
-            creator.linkedin) && (
+          {(shown.website ||
+            shown.behance ||
+            shown.instagram ||
+            shown.youtube ||
+            shown.linkedin) && (
             <div className="mt-4 flex flex-wrap gap-2">
-              {creator.website && <LinkPill href={creator.website} label="Website" />}
-              {creator.behance && <LinkPill href={creator.behance} label="Behance" />}
-              {creator.instagram && (
+              {shown.website && <LinkPill href={shown.website} label="Website" />}
+              {shown.behance && <LinkPill href={shown.behance} label="Behance" />}
+              {shown.instagram && (
                 <LinkPill
-                  href={toInstagramUrl(creator.instagram)}
+                  href={toInstagramUrl(shown.instagram)}
                   label="Instagram"
                 />
               )}
-              {creator.youtube && <LinkPill href={creator.youtube} label="YouTube" />}
-              {creator.linkedin && (
-                <LinkPill href={creator.linkedin} label="LinkedIn" />
+              {shown.youtube && <LinkPill href={shown.youtube} label="YouTube" />}
+              {shown.linkedin && (
+                <LinkPill href={shown.linkedin} label="LinkedIn" />
               )}
             </div>
           )}
@@ -768,6 +776,7 @@ function ReviewPanel({
           <div className="mt-5">
             <ProfilePreviewButton
               creator={toPublicCreator(creator)}
+              contact={contactFromCreator(shown)}
               label="View full profile"
               note="This is how the profile will look once it is published. Only reviewers and the applicant can see it now."
             />

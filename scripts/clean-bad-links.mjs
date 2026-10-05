@@ -126,6 +126,21 @@ export function cleanCreator(data) {
   return notes.length === 0 ? null : { patch, notes };
 }
 
+// The fields of a patch that belong to the private contact record,
+// creators/{id}/contact/current. The rest stay on the creator document.
+// Must agree with CONTACT_FIELDS in src/types/creator-contact.ts.
+const CONTACT_PATCH_FIELDS = [...LINK_FIELDS, "instagram", "externalLinks"];
+
+/** Splits one patch into the part for each document. */
+export function splitPatch(patch) {
+  const contact = {};
+  const creator = {};
+  for (const [k, v] of Object.entries(patch)) {
+    (CONTACT_PATCH_FIELDS.includes(k) ? contact : creator)[k] = v;
+  }
+  return { contact, creator };
+}
+
 function cleanList(list, field, notes) {
   if (!Array.isArray(list)) return null;
   const kept = [];
@@ -191,7 +206,12 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   let lost = 0;
 
   for (const doc of snap.docs) {
-    const data = doc.data();
+    // Links live in the private contact record now. A creator not moved yet
+    // still carries them on its own document, so the private record is laid
+    // over the document, and each change is written back where it came from.
+    const contactRef = doc.ref.collection("contact").doc("current");
+    const contactSnap = await contactRef.get();
+    const data = contactSnap.exists ? { ...doc.data(), ...contactSnap.data() } : doc.data();
     const result = cleanCreator(data);
     if (!result) continue;
     touched += 1;
@@ -202,7 +222,15 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
       else lost += 1;
       console.log(`  ${n.what.padEnd(7)} ${n.field}: ${JSON.stringify(n.before)} -> ${JSON.stringify(n.after)}`);
     }
-    if (flag("write")) await doc.ref.update(result.patch);
+    if (flag("write")) {
+      const { contact, creator } = splitPatch(result.patch);
+      if (contactSnap.exists) {
+        if (Object.keys(contact).length > 0) await contactRef.update(contact);
+        if (Object.keys(creator).length > 0) await doc.ref.update(creator);
+      } else {
+        await doc.ref.update(result.patch);
+      }
+    }
   }
 
   console.log(`\n${snap.size} records read, ${touched} need changing.`);

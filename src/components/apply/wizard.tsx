@@ -19,13 +19,14 @@ import {
   type ImageEntry,
   type SetForm,
 } from "@/lib/apply/schema";
-import { applicationToForm } from "@/lib/apply/converters";
+import { applicationToForm, contactToForm } from "@/lib/apply/converters";
 import { buildCreatorDraft } from "@/lib/apply/build-draft";
 import { uploadSummary } from "@/lib/apply/uploads";
 import { softwareList } from "@/lib/constants";
 import {
   addCreator,
   fetchCreatorApplication,
+  fetchCreatorContact,
   upsertCreator,
 } from "@/lib/firestore/creators";
 
@@ -171,15 +172,25 @@ export function ApplyWizard({
   useEffect(() => {
     if (!editCreatorId || answersLoad !== "loading") return;
     let cancelled = false;
-    fetchCreatorApplication(editCreatorId)
-      .then((a) => {
-        console.info("[apply] private answers", a ? "loaded" : "not found", editCreatorId);
+    // The private answers and the contact details both live outside the
+    // creator record, and both must arrive before the form can be saved: a
+    // save writes each of them whole, so saving without one would wipe it.
+    Promise.all([
+      fetchCreatorApplication(editCreatorId),
+      fetchCreatorContact(editCreatorId),
+    ])
+      .then(([a, contact]) => {
+        console.info(
+          "[apply] private answers", a ? "loaded" : "not found",
+          "| contact details", contact ? "loaded" : "not found", editCreatorId,
+        );
         if (cancelled) return;
         if (a) setForm((prev) => applicationToForm(prev, a));
+        if (contact) setForm((prev) => contactToForm(prev, contact));
         setAnswersLoad("ready");
       })
       .catch((err) => {
-        console.error("[apply] could not load the private answers", err);
+        console.error("[apply] could not load the private answers and contact details", err);
         if (cancelled) return;
         setAnswersLoad("failed");
         toast.error("Could not load your application answers. Check your connection and try again.");
@@ -304,16 +315,16 @@ export function ApplyWizard({
       entries.forEach((e, i) => urls.set(e, settled[i] ?? ""));
       // Built by the same function the profile preview uses, so what a
       // person previewed is what gets saved.
-      const { creatorData, answers } = buildCreatorDraft(
+      const { creatorData, answers, contact } = buildCreatorDraft(
         form,
         (e) => urls.get(e) ?? "",
         photoUrl,
       );
 
       if (editMode && editCreatorId) {
-        await upsertCreator(editCreatorId, creatorData, answers);
+        await upsertCreator(editCreatorId, creatorData, answers, contact);
       } else {
-        await addCreator(ownerUid, creatorData, answers);
+        await addCreator(ownerUid, creatorData, answers, contact);
         await switchToCreativeRole();
       }
       setSubmitted(true);
@@ -417,6 +428,30 @@ export function ApplyWizard({
 
       <main className="flex-1">
         <div className="mx-auto max-w-[720px] px-6 py-8">
+          {/* When editing, the contact details and the private answers load
+              from records of their own. Until they arrive every box is
+              locked: a value typed into an empty box would be kept over the
+              stored one, and a Continue on the first step would complain
+              about an email address that is simply not here yet. */}
+          {answersLoad !== "ready" && (
+            <p
+              role="status"
+              className={
+                "mb-4 rounded-[10px] px-4 py-3 text-[13px] font-medium " +
+                (answersLoad === "loading"
+                  ? "bg-kelele-gray-light text-kelele-gray-mid"
+                  : "bg-kelele-pink-glow text-kelele-pink-dark")
+              }
+            >
+              {answersLoad === "loading"
+                ? "Loading your details. The form unlocks when they arrive."
+                : "Your details could not load, so editing is off. Close and open the editor again."}
+            </p>
+          )}
+          <fieldset
+            disabled={answersLoad !== "ready"}
+            className="min-w-0 border-0 p-0 m-0 disabled:opacity-60"
+          >
           {step === 0 && <StepAbout form={form} set={set} errors={errors} />}
           {step === 1 && <StepSkills form={form} set={set} errors={errors} contactEmail={contactEmail ?? null} />}
           {step === 2 && <StepSpecialties form={form} set={set} errors={errors} />}
@@ -424,6 +459,7 @@ export function ApplyWizard({
           {step === 4 && <StepLinks form={form} set={set} errors={errors} />}
           {step === 5 && <StepUploads form={form} set={set} errors={errors} />}
           {step === 6 && <StepReview form={form} set={set} errors={errors} />}
+          </fieldset>
         </div>
       </main>
 
@@ -487,7 +523,8 @@ export function ApplyWizard({
             <button
               type="button"
               onClick={handleContinue}
-              className="px-6 py-2.5 rounded-[10px] bg-kelele-pink text-white text-sm font-semibold hover:bg-kelele-pink-dark"
+              disabled={answersLoad !== "ready"}
+              className="px-6 py-2.5 rounded-[10px] bg-kelele-pink text-white text-sm font-semibold hover:bg-kelele-pink-dark disabled:opacity-60"
             >
               Continue
             </button>
