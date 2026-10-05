@@ -46,6 +46,13 @@ jobs:
           echo "$n build values"
           test "$n" -ge 7
 
+      # The tag names the environment as well as the commit. The browser code
+      # in an image is built for one environment: its Firebase project and
+      # its CMS address are fixed at build time. Staging and production both
+      # build every commit, so a tag made of the commit alone was written
+      # twice, and whichever build finished last owned it. A container app
+      # that started a new replica then pulled the other environment's
+      # image. Staging ran production's browser code that way on 2026-10-05.
       - name: Build the image in Azure
         run: |
           set -a; . ./build.env; set +a
@@ -53,7 +60,7 @@ jobs:
             echo "build values name $NEXT_PUBLIC_FIREBASE_PROJECT_ID, expected $PROJECT"
             exit 1
           fi
-          az acr build --registry "$REGISTRY" --image "genius-web:${GITHUB_SHA::7}" . \
+          az acr build --registry "$REGISTRY" --image "genius-web:prod-${GITHUB_SHA::7}" . \
             --build-arg NEXT_PUBLIC_FIREBASE_API_KEY="$NEXT_PUBLIC_FIREBASE_API_KEY" \
             --build-arg NEXT_PUBLIC_FIREBASE_APP_ID="$NEXT_PUBLIC_FIREBASE_APP_ID" \
             --build-arg NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID="$NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID" \
@@ -67,7 +74,7 @@ jobs:
         run: |
           login="$(az acr show -n "$REGISTRY" --query loginServer -o tsv)"
           az containerapp update -g "$GROUP" -n "$APP" \
-            --image "$login/genius-web:${GITHUB_SHA::7}" \
+            --image "$login/genius-web:prod-${GITHUB_SHA::7}" \
             --revision-suffix "p${GITHUB_SHA::7}"
 
       - name: Verify the site answers
