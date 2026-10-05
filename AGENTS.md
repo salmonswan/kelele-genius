@@ -14,6 +14,17 @@ Two environments, both on Azure. Staging left the shared Contabo host on
 Work goes to `develop` first. Do not push directly to `main` without the change
 having run on staging.
 
+An image belongs to one environment. The browser code's Firebase project
+and CMS address are fixed at build time, so a staging build and a production
+build of the same commit are different images. Their tags say so:
+`genius-web:staging-<sha>` and `genius-web:prod-<sha>`, in both pipelines
+and in `deploy/azure/deploy-web.sh`. Never go back to a tag made of the
+commit alone. Both environments build every commit, so that tag was written
+twice and the later build owned it, and staging, which sleeps and pulls its
+image again on waking, ran production's browser code for most of three days
+in October 2026. Nothing errored. The pipelines' "wired to" checks are what
+caught it, so do not remove those either.
+
 Local development points at the `kelele-genius-staging` Firebase project.
 Never repoint it at `kelele-genius`.
 
