@@ -58,7 +58,11 @@ async function switchToCreativeRole() {
     }
     const res = await fetch("/api/apply/creative-role", {
       method: "POST",
-      headers: { Authorization: `Bearer ${idToken}` },
+      headers: { Authorization: `Bearer ${idToken}`, "Content-Type": "application/json" },
+      // Tells the server this is a first Submit, so it sends the "we have
+      // received your application" email. The same route is called on
+      // sign-in with no body, and sends nothing then.
+      body: JSON.stringify({ submitted: true }),
     });
     if (!res.ok) {
       const body = await res.text();

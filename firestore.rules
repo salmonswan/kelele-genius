@@ -300,6 +300,15 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // ── mailLog/{id} ───────────────────────────────────────────
+    // One document per email sent to an applicant: which one, for which
+    // creator and when. It holds no address. Only the server writes it,
+    // through the Admin SDK. Admins read it.
+    match /mailLog/{id} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+
     // ── waitlist/{email} ───────────────────────────────────────
     // Public create for pre-launch signup form. Admin reads/manages.
     match /waitlist/{email} {

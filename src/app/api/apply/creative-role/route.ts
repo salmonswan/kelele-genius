@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { adminAuth } from "@/lib/firebase/admin";
 import { promoteToCreativeIfApplied } from "@/lib/firestore/creative-role-server";
+import { sendReceived } from "@/lib/mail/server";
 
 export const runtime = "nodejs";
 
@@ -26,8 +27,29 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: message }, { status: 401 });
   }
 
+  // The form says so when it calls straight after a first Submit. Sign-in
+  // calls this route too, as a self-heal, and must not announce an
+  // application that arrived long ago.
+  let justSubmitted = false;
+  try {
+    const body = await req.json();
+    justSubmitted = body?.submitted === true;
+  } catch {
+    // No body is the normal case for the sign-in call.
+  }
+
   try {
     const result = await promoteToCreativeIfApplied(uid);
+
+    if (justSubmitted && result.outcome !== "no-user" && result.outcome !== "no-record") {
+      // Never fails the request: sendReceived does not throw, and the
+      // application is saved whether or not the email goes.
+      const mail = await sendReceived(uid).catch((err) => {
+        console.error(`[creative-role] received email threw for uid=${uid}`, err);
+        return "failed" as const;
+      });
+      console.log(`[creative-role] uid=${uid} received email: ${mail}`);
+    }
 
     if (result.outcome === "no-user") {
       return NextResponse.json(
