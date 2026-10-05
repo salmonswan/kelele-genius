@@ -132,10 +132,11 @@ service cloud.firestore {
             && exists(/databases/$(database)/documents/applyGrants/$(request.auth.uid))
             // Contact details live in contact/current, for members only. The
             // creator document refuses them, so they cannot come back here.
-            // SECOND HALF. Commented out until the app that stops writing
-            // them is live and the stored ones are removed: see
+            // This line is the second half of the release: it went in only
+            // after the app stopped writing them and the stored ones were
+            // removed. See
             // docs/superpowers/specs/2026-10-05-private-contact-details-design.md
-            // && !request.resource.data.keys().hasAny(['email', 'phone', 'whatsapp', 'website', 'behance', 'instagram', 'youtube', 'linkedin', 'portfolioOther', 'externalLinks'])
+            && !request.resource.data.keys().hasAny(['email', 'phone', 'whatsapp', 'website', 'behance', 'instagram', 'youtube', 'linkedin', 'portfolioOther', 'externalLinks'])
             && !('isVerified' in request.resource.data.keys())
             && !('reviewNotes' in request.resource.data.keys())
             && !('reviewedBy' in request.resource.data.keys())
@@ -152,9 +153,9 @@ service cloud.firestore {
             && !('isVerified' in request.resource.data.diff(resource.data).affectedKeys())
             && !('isPublic' in request.resource.data.diff(resource.data).affectedKeys())
             && !('status' in request.resource.data.diff(resource.data).affectedKeys())
-            // SECOND HALF, as on create above: an owner's edit may not add or
-            // change a contact detail on the creator document.
-            // && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['email', 'phone', 'whatsapp', 'website', 'behance', 'instagram', 'youtube', 'linkedin', 'portfolioOther', 'externalLinks'])
+            // As on create above: an owner's edit may not add or change a
+            // contact detail on the creator document.
+            && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['email', 'phone', 'whatsapp', 'website', 'behance', 'instagram', 'youtube', 'linkedin', 'portfolioOther', 'externalLinks'])
             // These four now live in creators/{id}/review/current (admin only,
             // Task 4's migration). Blocking them here too stops an owner from
             // writing a reviewer note directly onto their own record, which
