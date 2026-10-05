@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { decidePowers, parsePowers, reviewerCanOpen, splitKnown } from "./decide";
+import { decidePowers, parseExpected, parsePowers, reviewerCanOpen, splitKnown } from "./decide";
 
 const KNOWN = ["Photographer", "Illustrator", "Writer"];
 
@@ -115,6 +115,51 @@ describe("decidePowers", () => {
       ok: false, status: 409,
       error: "This account uses the old admin record. Run the permission migration first.",
     });
+  });
+});
+
+describe("decidePowers, when someone else changed the account meanwhile", () => {
+  const target = { role: "creative", isAdmin: false, reviewCategories: ["Photographer", "Illustrator"] };
+  const change = { isAdmin: true, reviewCategories: ["Photographer"] };
+  const base = { callerUid: "a", callerIsAdmin: true, targetUid: "b", adminUids: ["a"], change };
+
+  it("saves when the account is still as the form showed it", () => {
+    const d = decidePowers({ ...base, target, expected: { isAdmin: false, reviewCategories: ["Illustrator", "Photographer"] } });
+    expect(d.ok).toBe(true);
+  });
+
+  it("refuses when another admin added a category since the form opened", () => {
+    // The form opened when they held Photographer only. Saving would
+    // silently remove the Illustrator someone else just gave them.
+    const d = decidePowers({ ...base, target, expected: { isAdmin: false, reviewCategories: ["Photographer"] } });
+    expect(d).toEqual({ ok: false, status: 409, error: "This account changed while you were editing. Reload and try again." });
+  });
+
+  it("refuses when another admin changed the admin switch since", () => {
+    const d = decidePowers({
+      ...base, target: { ...target, isAdmin: true },
+      expected: { isAdmin: false, reviewCategories: ["Photographer", "Illustrator"] },
+    });
+    expect(d).toMatchObject({ ok: false, status: 409 });
+  });
+
+  it("still saves a request that says nothing about what it expected", () => {
+    expect(decidePowers({ ...base, target }).ok).toBe(true);
+  });
+});
+
+describe("parseExpected", () => {
+  it("reads what the form started from, whatever the category names", () => {
+    // A stored name that is no longer a category is still what the form saw.
+    expect(parseExpected({ expected: { isAdmin: false, reviewCategories: ["Scenography"] } }))
+      .toEqual({ isAdmin: false, reviewCategories: ["Scenography"] });
+  });
+
+  it("is null when the request says nothing usable", () => {
+    expect(parseExpected({})).toBeNull();
+    expect(parseExpected({ expected: { isAdmin: "no", reviewCategories: [] } })).toBeNull();
+    expect(parseExpected({ expected: { isAdmin: true, reviewCategories: [1] } })).toBeNull();
+    expect(parseExpected(null)).toBeNull();
   });
 });
 

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/auth/verify-request";
 import { skillsList } from "@/lib/constants";
-import { parsePowers } from "@/lib/people/decide";
+import { parseExpected, parsePowers } from "@/lib/people/decide";
 import { setPowers } from "@/lib/people/server";
 
 export const runtime = "nodejs";
@@ -29,7 +29,7 @@ export async function PUT(
   }
 
   try {
-    const decision = await setPowers(admin.uid, uid, change);
+    const decision = await setPowers(admin.uid, uid, change, parseExpected(body));
     if (!decision.ok) {
       console.warn(`[people] refused caller=${admin.uid} target=${uid} status=${decision.status}`);
       return NextResponse.json({ error: decision.error }, { status: decision.status });

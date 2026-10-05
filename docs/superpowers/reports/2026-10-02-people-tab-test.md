@@ -151,24 +151,28 @@ Defects found during the release:
 
 ## Left for later
 
-The final review listed ten smaller points. Three were fixed on the owner's
-word: a reviewer holding a renamed or dropped category can be saved again,
-an admin sees an "Admins only" mark on an application no reviewer can
-open, and `scripts/seed-staging-creators.mjs` writes current skill names
-(it was rerun on staging). The other seven, in rough order of how much a
-person would notice:
+The final review listed ten smaller points. Three were fixed on
+2026-10-02 and the other seven on 2026-10-05. None is open.
 
-1. Two admins editing the same person at once: the second save silently
-   overwrites the first.
-2. A reviewer briefly sees "No applications in your categories yet" while
-   the list is still loading.
-3. A malformed answer from the list route shows as "No accounts match".
-4. The rules do not tie `primarySkill` to `mainSkill.discipline`. The app
-   always writes them the same. A hand-written request need not.
-5. Stale comments in `firestore.rules`, and the unused `isReviewer()`
-   helper.
-6. `userToFirestore` is called by nothing. The real writer is
-   `src/lib/auth/create-account.ts`.
-7. The rules check does not cover the private answers under a record with
-    no main skill, or the public directory query run by a signed-in
-    reviewer.
+Fixed on 2026-10-05, with a test for each where a test can reach it:
+
+1. Two admins editing the same person. The form sends what it showed when
+   it opened, and the server refuses the save, with a message, when the
+   account has changed since. Unit tests cover both directions.
+2. A reviewer no longer sees "No applications in your categories yet"
+   while the list is still loading. The list hook reports loading until
+   the first list or the first error arrives.
+3. A malformed answer from the list route is shown as a failure with a
+   retry, not as "No accounts match".
+4. The rules tie `primarySkill` to `mainSkill.discipline` on an owner's
+   create and on an edit that touches either. Checked on staging, both
+   directions.
+5. The unused `isReviewer()` helper is gone from the rules, and the three
+   stale comments are corrected.
+6. `userToFirestore`, which nothing called, is deleted with its test.
+7. The rules check now covers the private answers, the note and a score
+   sheet under a record with no main skill, and the public directory
+   query run by a signed-in reviewer. It holds 46 checks.
+
+Not tested for these seven: points 1 to 3 in a browser. They have unit
+tests, and the walks that exercise the same screens still pass.

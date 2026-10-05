@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildInitials, userFromFirestore, userToFirestore } from "./user";
+import { buildInitials, userFromFirestore } from "./user";
 
 describe("userFromFirestore", () => {
   it("reads the category list", () => {
@@ -55,28 +55,6 @@ describe("userFromFirestore", () => {
   it("falls back to finder for an unknown role", () => {
     expect(userFromFirestore("uid-7", { role: "wizard" }).role).toBe("finder");
     expect(userFromFirestore("uid-8", {}).role).toBe("finder");
-  });
-});
-
-describe("userToFirestore", () => {
-  it("writes no power at all", () => {
-    const written = userToFirestore({
-      name: "Tobi",
-      email: "tobi@kelele.test",
-      role: "creative",
-      isReviewer: true,
-      isAdmin: true,
-      reviewCategories: ["Photographer"],
-      initials: "TF",
-      bookmarks: [],
-    });
-    expect(written).toEqual({
-      name: "Tobi",
-      email: "tobi@kelele.test",
-      role: "creative",
-      initials: "TF",
-      bookmarks: [],
-    });
   });
 });
 

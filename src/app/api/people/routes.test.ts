@@ -75,9 +75,18 @@ describe("PUT /api/people/{uid}/powers", () => {
     const change = { isAdmin: false, reviewCategories: ["Photographer"] };
     setPowers.mockResolvedValue({ ok: true, change });
     const res = await put(change);
-    expect(setPowers).toHaveBeenCalledWith("a", "b", change);
+    expect(setPowers).toHaveBeenCalledWith("a", "b", change, null);
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual(change);
+  });
+
+  it("passes on what the form expected, so a change made meanwhile can be refused", async () => {
+    requireAdmin.mockResolvedValue({ uid: "a" });
+    const change = { isAdmin: true, reviewCategories: [] };
+    const expected = { isAdmin: false, reviewCategories: ["Photographer"] };
+    setPowers.mockResolvedValue({ ok: true, change });
+    await put({ ...change, expected });
+    expect(setPowers).toHaveBeenCalledWith("a", "b", change, expected);
   });
 
   it("hands a refusal back with its own status and message", async () => {

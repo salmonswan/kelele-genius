@@ -21,16 +21,10 @@ service cloud.firestore {
         (me().role == 'admin' || me().isAdmin == true);
     }
 
-    // Every admin is a reviewer. A peer reviewer holds a list of talent
-    // categories. The old isReviewer switch no longer counts by itself.
+    // A peer reviewer holds a list of talent categories. An admin reviews
+    // every category. The old isReviewer switch no longer counts by itself.
     function reviewList() {
       return me().get('reviewCategories', []);
-    }
-
-    function isReviewer() {
-      return isAdmin() || (isSignedIn() &&
-        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
-        reviewList().size() > 0);
     }
 
     // A reviewer opens an application only when its main skill is in their
@@ -90,12 +84,13 @@ service cloud.firestore {
     }
 
     // ── creators/{id} ──────────────────────────────────────────
-    // Three readers: admins (any record), the owner (their own record,
-    // matched by userId), and the public (verified and isPublic records only).
+    // Four readers: admins (any record), a reviewer of the record's category,
+    // the owner (their own record, matched by userId), and the public
+    // (verified and isPublic records only).
     // Owner (matched by userId field) can create/update own profile.
     // Only admins can verify, publish, or change status.
     match /creators/{id} {
-      // Three readers, matching the three query shapes in
+      // Four readers, matching the four query shapes in
       // src/lib/firestore/creators.ts. Firestore rejects any query that could
       // return a document the caller cannot read, so a query that does not
       // match one of these branches fails outright rather than filtering.
@@ -130,6 +125,12 @@ service cloud.firestore {
             // directly. Updates are not gated: people who applied before
             // invites existed can still edit their application.
             && exists(/databases/$(database)/documents/applyGrants/$(request.auth.uid))
+            // The category a reviewer is matched on (primarySkill) must be the
+            // main skill the application shows (mainSkill.discipline). The app
+            // always writes them the same. This stops a hand-written request
+            // filing an application under one category while it reads as
+            // another.
+            && request.resource.data.get('primarySkill', '') == request.resource.data.get('mainSkill', {}).get('discipline', '')
             // Contact details live in contact/current, for members only. The
             // creator document refuses them, so they cannot come back here.
             // This line is the second half of the release: it went in only
@@ -153,6 +154,11 @@ service cloud.firestore {
             && !('isVerified' in request.resource.data.diff(resource.data).affectedKeys())
             && !('isPublic' in request.resource.data.diff(resource.data).affectedKeys())
             && !('status' in request.resource.data.diff(resource.data).affectedKeys())
+            // As on create above: after an owner's edit the category and the
+            // main skill must agree. Only checked when the edit touches one of
+            // them, so an old record that never had both can still be edited.
+            && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['primarySkill', 'mainSkill'])
+                || request.resource.data.get('primarySkill', '') == request.resource.data.get('mainSkill', {}).get('discipline', ''))
             // As on create above: an owner's edit may not add or change a
             // contact detail on the creator document.
             && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['email', 'phone', 'whatsapp', 'website', 'behance', 'instagram', 'youtube', 'linkedin', 'portfolioOther', 'externalLinks'])
@@ -172,7 +178,8 @@ service cloud.firestore {
       // about, which is why read is wider than write. They live here rather
       // than on the creator document so no read path that returns a creator
       // (the public directory, the finder-facing queries) can serialise them
-      // to a stranger; only the owner and admins can reach this document.
+      // to a stranger; only the owner, a reviewer of the category and admins
+      // can reach this document.
       match /review/{doc} {
         allow read: if canReview(id)
           || (isSignedIn()

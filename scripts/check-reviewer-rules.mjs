@@ -86,6 +86,11 @@ async function makeCreator(ownerUid, primarySkill) {
   return ref.id;
 }
 
+// Gives a record both fields, the way the app saves them.
+async function setOwnSkills(id, skill) {
+  await adminDb.collection("creators").doc(id).update({ primarySkill: skill, mainSkill: { discipline: skill } });
+}
+
 const creators = collection(db, "creators");
 const bySkill = (...skills) => query(creators, where("primarySkill", "in", skills));
 
@@ -127,6 +132,14 @@ try {
     () => setDoc(doc(db, "creators", illus, "scores", reviewer.uid), { ready: false }));
   await expectIt("reviewer is refused an application with no main skill", "denied",
     () => getDoc(doc(db, "creators", noSkill)));
+  await expectIt("reviewer is refused its private answers too", "denied",
+    () => getDoc(doc(db, "creators", noSkill, "application", "current")));
+  await expectIt("reviewer is refused its review note too", "denied",
+    () => getDoc(doc(db, "creators", noSkill, "review", "current")));
+  await expectIt("reviewer is refused a score sheet on it too", "denied",
+    () => setDoc(doc(db, "creators", noSkill, "scores", reviewer.uid), { ready: false }));
+  await expectIt("reviewer can still run the public directory query", "allowed",
+    () => getDocs(query(creators, where("isPublic", "==", true), where("status", "in", ["verified", "verifiedEmerging"]))));
 
   let listed = [];
   await expectIt("reviewer lists their category", "allowed", async () => {
@@ -147,6 +160,16 @@ try {
   await expectIt("owner query still works for a reviewer", "allowed",
     () => getDocs(query(creators, where("userId", "==", reviewer.uid))));
 
+  // The category and the main skill shown must agree on the reviewer's own
+  // record, so an application cannot be filed under one and read as another.
+  await setOwnSkills(ownPhoto, "Photographer");
+  await expectIt("owner cannot file under a category that differs from the main skill", "denied",
+    () => setDoc(doc(db, "creators", ownPhoto), { primarySkill: "Illustrator" }, { merge: true }));
+  await expectIt("owner can change category and main skill together", "allowed",
+    () => setDoc(doc(db, "creators", ownPhoto),
+      { primarySkill: "Illustrator", mainSkill: { discipline: "Illustrator" } }, { merge: true }));
+  await expectIt("owner can still make an edit that touches neither", "allowed",
+    () => setDoc(doc(db, "creators", ownPhoto), { bio: "Edited" }, { merge: true }));
   await expectIt("reviewer cannot widen their own list", "denied",
     () => setDoc(doc(db, "users", reviewer.uid),
       { reviewCategories: ["Photographer", "Illustrator"] }, { merge: true }));

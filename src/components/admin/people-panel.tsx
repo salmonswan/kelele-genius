@@ -63,7 +63,9 @@ export function PeoplePanel({ currentUid }: { currentUid: string }) {
     queryKey: ["people"],
     queryFn: async () => {
       const data = await callPeopleApi("/api/people", "GET");
-      return Array.isArray(data.people) ? data.people : [];
+      // An answer with no list is a failure, not an empty directory.
+      if (!Array.isArray(data.people)) throw new Error("Could not load accounts.");
+      return data.people;
     },
     // A refusal will not change on a second try, and the button retries.
     retry: false,
@@ -224,6 +226,9 @@ function PowersForm({
       const change = await callPeopleApi(`/api/people/${person.uid}/powers`, "PUT", {
         isAdmin,
         reviewCategories: categories,
+        // What this form showed when it opened. The server refuses the save
+        // if another admin has changed the account since.
+        expected: { isAdmin: person.isAdmin, reviewCategories: person.reviewCategories },
       });
       toast.success(`Saved powers for ${person.name || person.email}.`);
       onSaved(change);

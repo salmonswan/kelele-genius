@@ -152,7 +152,10 @@ try {
   made.creatorIds.push(newCreator.id);
   await expectIt("new applicant: creator record and details save together", "allowed", async () => {
     const batch = writeBatch(db);
-    batch.set(newCreator, { userId: fresh.uid, name: "Fresh", status: "pending", isPublic: false, primarySkill: "Photographer" });
+    batch.set(newCreator, {
+      userId: fresh.uid, name: "Fresh", status: "pending", isPublic: false,
+      primarySkill: "Photographer", mainSkill: { discipline: "Photographer" },
+    });
     batch.set(contactOf(newCreator.id), write());
     await batch.commit();
   });

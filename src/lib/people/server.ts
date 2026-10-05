@@ -39,6 +39,7 @@ export async function setPowers(
   callerUid: string,
   targetUid: string,
   change: PowersChange,
+  expected: PowersChange | null = null,
 ): Promise<Decision> {
   const users = adminDb.collection("users");
   return adminDb.runTransaction(async (tx) => {
@@ -59,8 +60,9 @@ export async function setPowers(
       callerIsAdmin: caller?.isAdmin === true || caller?.role === "admin",
       targetUid,
       target: targetSnap.exists
-        ? { role: data?.role, isAdmin: data?.isAdmin }
+        ? { role: data?.role, isAdmin: data?.isAdmin, reviewCategories: data?.reviewCategories }
         : null,
+      expected,
       adminUids,
       change,
     });
