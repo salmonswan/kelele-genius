@@ -1,13 +1,13 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import {
   Check,
   ChevronDown,
   ChevronUp,
-  Copy,
   ExternalLink,
   Eye,
   EyeOff,
@@ -16,7 +16,6 @@ import {
   PauseCircle,
   Send,
   TrendingUp,
-  X,
   XCircle,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -53,6 +52,9 @@ import { reviewerCanOpen } from "@/lib/people/decide";
 import { decisionGate } from "@/lib/review/decision";
 import { resolveAssetUrl } from "@/lib/assets";
 import { ProfilePreviewButton } from "@/components/profile/profile-preview";
+import { DecisionEmailBox, type EmailRequest } from "@/components/admin/decision-email";
+import { kindForStatus, kindForVisibility } from "@/lib/mail/decision";
+import { fetchMailLog } from "@/lib/firestore/mail-log";
 import { toPublicCreator, type Creator, type CreatorStatus } from "@/types/creator";
 
 type Filter =
@@ -74,20 +76,6 @@ const FILTERS: [Filter, string][] = [
 
 const SCORE_LABELS = { minimums: MINIMUM_LABELS, redFlags: RED_FLAG_LABELS };
 
-// The "What's missing" lines from the Genius Evaluation page, word for word.
-const MISSING_OPTIONS = [
-  "We'd need to see more work samples (minimum 3 pieces)",
-  "Your samples don't clearly demonstrate the skill you claimed",
-  "We'd like to see more recent work (ideally from the last 2 years)",
-  "The work isn't quite at the quality level we're verifying for yet",
-];
-
-interface NotYetFeedback {
-  name: string;
-  email: string;
-  notes: string;
-}
-
 // "loading"/"failed" both mean `review` still holds its unloaded default
 // rather than whatever is actually stored, so status changes must be refused
 // in both states or a save would overwrite real notes with blanks.
@@ -97,45 +85,6 @@ function addDaysIso(days: number): string {
   const d = new Date();
   d.setDate(d.getDate() + days);
   return d.toISOString().slice(0, 10);
-}
-
-// Verbatim "Not Yet" feedback copy ported from the Flutter admin — keep wording exact.
-function notYetTemplate(
-  name: string,
-  notes: string,
-  withSubject: boolean,
-  missing: string[] = [],
-  wouldHelp = "",
-): string {
-  const picked = missing.filter((m) => m.trim());
-  const missingBlock = picked.length
-    ? `What's missing:\n${picked.map((m) => `- ${m}`).join("\n")}\n\n`
-    : "";
-  const helpBlock = wouldHelp.trim()
-    ? `What would help:\n${wouldHelp
-        .trim()
-        .split("\n")
-        .filter((l) => l.trim())
-        .map((l) => `- ${l.trim().replace(/^[-•]\s*/, "")}`)
-        .join("\n")}\n\n`
-    : "";
-  const feedback =
-    notes.trim() || picked.length || wouldHelp.trim()
-      ? notes.trim()
-      : "[Add specific feedback here]";
-  const body =
-    `Hi ${name},\n\n` +
-    `Thanks for applying to be listed on Kelele Collective. We're glad you want to be part of this.\n\n` +
-    `After reviewing your profile, we're not able to verify you just yet. Here's why:\n\n` +
-    (feedback ? `${feedback}\n\n` : "") +
-    missingBlock +
-    helpBlock +
-    `This isn't a "no", it's a "not yet." You're welcome to reapply in 3-6 months with updated work. In the meantime, keep creating.\n\n` +
-    `If you'd like feedback or mentorship, join us at our next Multimedia Meetup. Details at kelelecollective.org.\n\n` +
-    `Best,\nTobi / Kelele Collective`;
-  return withSubject
-    ? `Subject: Your Kelele Collective Application\n\n${body}`
-    : body;
 }
 
 export default function AdminPage() {
@@ -194,9 +143,8 @@ function AdminBody({
   );
   const [filter, setFilter] = useState<Filter>("all");
   const [expandedId, setExpandedId] = useState<string | null>(null);
-  const [notYetFeedback, setNotYetFeedback] = useState<NotYetFeedback | null>(
-    null,
-  );
+  // The email about a decision, waiting for the admin to read and send it.
+  const [emailRequest, setEmailRequest] = useState<EmailRequest | null>(null);
   const [tab, setTab] = useState<"applications" | "invites" | "people">("applications");
 
   const counts = useMemo(() => {
@@ -346,7 +294,7 @@ function AdminBody({
                   reviewerUid={reviewerUid}
                   isAdmin={isAdmin}
                   onDone={() => setExpandedId(null)}
-                  onNotYet={setNotYetFeedback}
+                  onWriteEmail={setEmailRequest}
                 />
               )}
             </div>
@@ -354,10 +302,10 @@ function AdminBody({
         )}
       </div>
 
-      {notYetFeedback && (
-        <NotYetTemplate
-          feedback={notYetFeedback}
-          onClose={() => setNotYetFeedback(null)}
+      {emailRequest && (
+        <DecisionEmailBox
+          request={emailRequest}
+          onClose={() => setEmailRequest(null)}
         />
       )}
         </>
@@ -480,14 +428,14 @@ function ReviewPanel({
   reviewerUid,
   isAdmin,
   onDone,
-  onNotYet,
+  onWriteEmail,
 }: {
   creator: Creator;
   reviewerName: string;
   reviewerUid: string;
   isAdmin: boolean;
   onDone: () => void;
-  onNotYet: (feedback: NotYetFeedback) => void;
+  onWriteEmail: (request: EmailRequest) => void;
 }) {
   // Nobody reviews their own application. Only an admin can reach this at
   // all, since a reviewer's own record is kept out of the list, and the
@@ -644,12 +592,11 @@ function ReviewPanel({
       await updateCreator(creator.id, patch);
       setReview(nextReview);
       toast.success(`Marked ${creator.name} as ${status}`);
-      if (status === "notYet") {
-        onNotYet({
-          name: creator.name,
-          email: shown.email,
-          notes: trimmedNotes,
-        });
+      // Every decision has an email. It is not sent here: the admin reads
+      // it first, in the window this opens.
+      const kind = kindForStatus(status);
+      if (kind) {
+        onWriteEmail({ creatorId: creator.id, creatorName: creator.name, kind, notes: trimmedNotes });
       }
       onDone();
     } catch (err) {
@@ -673,6 +620,14 @@ function ReviewPanel({
     try {
       await togglePublic(creator.id, !creator.isPublic);
       toast.success(creator.isPublic ? "Profile made private" : "Profile published");
+      // A change of visibility apart from a decision gets an email too, read
+      // and sent by the admin the same way.
+      onWriteEmail({
+        creatorId: creator.id,
+        creatorName: creator.name,
+        kind: kindForVisibility(!creator.isPublic),
+        notes: "",
+      });
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Update failed";
       toast.error(`Update failed: ${msg}`);
@@ -862,6 +817,14 @@ function ReviewPanel({
                 onClick={() => saveScores(!score.ready)}
               />
             </>
+          )}
+
+          {isAdmin && (
+            <DecisionEmailStatus
+              creator={creator}
+              notes={notes}
+              onWriteEmail={onWriteEmail}
+            />
           )}
 
           {isAdmin && (
@@ -1094,6 +1057,62 @@ function OtherSheets({
   );
 }
 
+// Says whether the applicant was ever written to about the decision on
+// their application, so a decision never silently lacks its email. Shown
+// only once an application has been decided.
+function DecisionEmailStatus({
+  creator,
+  notes,
+  onWriteEmail,
+}: {
+  creator: Creator;
+  notes: string;
+  onWriteEmail: (request: EmailRequest) => void;
+}) {
+  const kind = kindForStatus(creator.status);
+  const log = useQuery({
+    queryKey: ["mail-log", creator.id],
+    queryFn: () => fetchMailLog(creator.id),
+    enabled: kind !== null,
+    retry: false,
+  });
+  if (kind === null) return null;
+
+  const sent = (log.data ?? []).find((e) => e.key === kind && e.status === "sent");
+  const when = sent?.at
+    ? sent.at.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Kampala" })
+    : "";
+
+  return (
+    <div className="mt-5 rounded-xl border border-kelele-gray-border bg-white p-4 text-sm">
+      <div className="text-[11px] font-semibold uppercase tracking-widest text-kelele-gray-mid">
+        Decision email
+      </div>
+      {log.isPending ? (
+        <p className="mt-2 text-kelele-gray-mid" role="status">Checking what was sent</p>
+      ) : log.error ? (
+        <p className="mt-2 text-kelele-red" role="alert">
+          Could not check whether an email was sent. Refresh the page to try again.
+        </p>
+      ) : sent ? (
+        <p className="mt-2 text-kelele-green font-semibold">Sent on {when}.</p>
+      ) : (
+        <p className="mt-2 text-kelele-orange font-semibold">
+          Not sent. The applicant has not been told by email.
+        </p>
+      )}
+      <button
+        type="button"
+        onClick={() => onWriteEmail({ creatorId: creator.id, creatorName: creator.name, kind, notes: notes.trim() })}
+        className="mt-3 inline-flex items-center gap-1.5 px-3 py-2 rounded-[10px] border border-kelele-gray-border text-sm font-semibold hover:bg-kelele-gray-light"
+      >
+        <Mail size={15} />
+        {sent ? "Write to them again" : "Write the decision email"}
+      </button>
+    </div>
+  );
+}
+
 function ActionButton({
   onClick,
   busy,
@@ -1139,113 +1158,6 @@ function LinkPill({ href, label }: { href: string; label: string }) {
       {label}
       <ExternalLink size={11} />
     </a>
-  );
-}
-
-function NotYetTemplate({
-  feedback,
-  onClose,
-}: {
-  feedback: NotYetFeedback;
-  onClose: () => void;
-}) {
-  const [missing, setMissing] = useState<string[]>([]);
-  const [wouldHelp, setWouldHelp] = useState("");
-  const full = notYetTemplate(feedback.name, feedback.notes, true, missing, wouldHelp);
-  const bodyOnly = notYetTemplate(feedback.name, feedback.notes, false, missing, wouldHelp);
-  const mailto = `mailto:${feedback.email}?subject=${encodeURIComponent(
-    "Your Kelele Collective Application",
-  )}&body=${encodeURIComponent(bodyOnly)}`;
-
-  function toggleMissing(line: string) {
-    setMissing((prev) =>
-      prev.includes(line) ? prev.filter((x) => x !== line) : [...prev, line],
-    );
-  }
-
-  async function copyTemplate() {
-    try {
-      await navigator.clipboard.writeText(full);
-      toast.success("Template copied to clipboard");
-    } catch {
-      toast.error("Could not copy. Select the text and copy it by hand.");
-    }
-  }
-
-  return (
-    <div className="mt-5 rounded-xl border border-kelele-orange/30 bg-kelele-orange-glow p-5">
-      <div className="flex items-center gap-2">
-        <Mail size={18} className="text-kelele-orange" />
-        <h3 className="font-heading font-bold text-base text-kelele-orange">
-          &ldquo;Not Yet&rdquo; feedback ready
-        </h3>
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Dismiss feedback template"
-          className="ml-auto text-kelele-gray-mid hover:text-kelele-dark"
-        >
-          <X size={18} />
-        </button>
-      </div>
-      <div className="mt-4 grid gap-4 md:grid-cols-2">
-        <div>
-          <div className="text-[11px] font-semibold uppercase tracking-widest text-kelele-orange">
-            What&rsquo;s missing
-          </div>
-          <div className="mt-2 flex flex-col gap-1.5">
-            {MISSING_OPTIONS.map((line) => (
-              <label
-                key={line}
-                className="flex items-start gap-2 text-[13px] text-kelele-dark cursor-pointer"
-              >
-                <input
-                  type="checkbox"
-                  checked={missing.includes(line)}
-                  onChange={() => toggleMissing(line)}
-                  className="mt-0.5 accent-kelele-pink"
-                />
-                <span>{line}</span>
-              </label>
-            ))}
-          </div>
-        </div>
-        <div>
-          <label className="text-[11px] font-semibold uppercase tracking-widest text-kelele-orange">
-            What would help
-          </label>
-          <textarea
-            value={wouldHelp}
-            onChange={(e) => setWouldHelp(e.target.value)}
-            aria-label="What would help"
-            rows={4}
-            placeholder={
-              "One suggestion per line, for example:\nStronger motion graphics with more complex animation"
-            }
-            className="mt-2 w-full px-3 py-2.5 rounded-[10px] bg-white border border-kelele-gray-border text-sm focus:outline-none focus:border-kelele-pink focus:border-[1.5px]"
-          />
-        </div>
-      </div>
-
-      <div className="mt-3 w-full rounded-lg bg-white p-4 text-[13px] leading-relaxed text-kelele-dark whitespace-pre-wrap select-text">
-        {full}
-      </div>
-      <div className="mt-3 flex flex-wrap gap-2">
-        <button
-          type="button"
-          onClick={copyTemplate}
-          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-[10px] border border-kelele-gray-border bg-white text-sm font-semibold hover:bg-kelele-gray-light"
-        >
-          <Copy size={15} /> Copy template
-        </button>
-        <a
-          href={mailto}
-          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-[10px] border border-kelele-gray-border bg-white text-sm font-semibold hover:bg-kelele-gray-light"
-        >
-          <Mail size={15} /> Open in email
-        </a>
-      </div>
-    </div>
   );
 }
 
