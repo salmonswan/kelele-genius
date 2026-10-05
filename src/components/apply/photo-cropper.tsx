@@ -101,6 +101,11 @@ export function PhotoCropper({
   useEffect(() => {
     if (!open) return;
     const url = URL.createObjectURL(file);
+    // Setting state here is the point of the effect: the address can only be
+    // made once the file is known, it must be released again in the cleanup
+    // below, and the crop has to start from the top for each new picture.
+    // Making it during render would leak an address on every re-render.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setImageUrl(url);
     setCrop({ x: 0, y: 0 });
     setZoom(1);

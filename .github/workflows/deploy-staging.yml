@@ -28,6 +28,27 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # The checks run before anything is built or deployed, so a change with
+      # a failing test, a type error or a lint error never reaches the site.
+      # Until 2026-10-05 nothing ran them: next build does not type-check the
+      # way tsc does, and 17 type errors once went out under a green run.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Type check
+        run: npx tsc --noEmit
+
+      - name: Test
+        run: npm test
+
       - uses: azure/login@v2
         with:
           client-id: ${{ vars.AZURE_CLIENT_ID }}
