@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { X } from "lucide-react";
+import { useDialogFocus } from "@/lib/ui/use-dialog-focus";
 
 interface Props {
   children: React.ReactNode;
@@ -14,6 +15,8 @@ interface Props {
 export function ProfileModal({ children, onClose }: Props) {
   const router = useRouter();
   const close = onClose ?? (() => router.back());
+  const panel = useRef<HTMLDivElement>(null);
+  useDialogFocus(panel);
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -36,7 +39,14 @@ export function ProfileModal({ children, onClose }: Props) {
         onClick={close}
         className="absolute inset-0 bg-black/50"
       />
-      <div className="relative w-full max-w-[896px] my-0 bg-kelele-gray-light shadow-[0_24px_60px_-12px_rgba(0,0,0,0.45)] overflow-y-auto">
+      <div
+        ref={panel}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Profile"
+        tabIndex={-1}
+        className="relative w-full max-w-[896px] my-0 bg-kelele-gray-light outline-none shadow-[0_24px_60px_-12px_rgba(0,0,0,0.45)] overflow-y-auto"
+      >
         <button
           type="button"
           onClick={close}

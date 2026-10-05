@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2, Mail, Send, X } from "lucide-react";
 import { toast } from "sonner";
 import { auth } from "@/lib/firebase/client";
 import { checkOutgoing, composeFeedback, type DecisionKind } from "@/lib/mail/decision";
 import { FieldLabel } from "@/components/ui/field-label";
+import { useDialogFocus } from "@/lib/ui/use-dialog-focus";
 
 // The "What's missing" lines from the Genius Evaluation page, word for word.
 export const MISSING_OPTIONS = [
@@ -74,6 +75,8 @@ export function DecisionEmailBox({
   onClose: () => void;
 }) {
   const withLists = request.kind === "decision_not_yet";
+  const panel = useRef<HTMLDivElement>(null);
+  useDialogFocus(panel);
   const [missing, setMissing] = useState<string[]>([]);
   const [wouldHelp, setWouldHelp] = useState("");
   // What the draft below was built from. Changing it asks for a new draft.
@@ -116,10 +119,12 @@ export function DecisionEmailBox({
     <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto p-4">
       <button type="button" aria-label="Close without sending" onClick={onClose} className="fixed inset-0 bg-black/50" />
       <div
+        ref={panel}
         role="dialog"
         aria-modal="true"
         aria-labelledby="decision-email-title"
-        className="relative my-8 w-full max-w-[720px] rounded-2xl bg-white p-6 shadow-[0_24px_60px_-12px_rgba(0,0,0,0.45)]"
+        tabIndex={-1}
+        className="relative outline-none my-8 w-full max-w-[720px] rounded-2xl bg-white p-6 shadow-[0_24px_60px_-12px_rgba(0,0,0,0.45)]"
       >
         <div className="flex items-center gap-2">
           <Mail size={18} className="text-kelele-pink" />
