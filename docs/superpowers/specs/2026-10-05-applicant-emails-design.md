@@ -193,13 +193,14 @@ A refusal gets two tests: that it refuses, and that normal use works.
 - Text messages or WhatsApp.
 - Requiring a confirmed address to read contact details.
 
-## To confirm with the owner
+## Settled with the owner on 2026-10-05
 
-- **Where replies go.** The sender today is
-  `invites@genius.kelelecollective.org`. If nobody reads that inbox, a
-  reply to a decision is lost. The emails should carry a reply-to address
-  that a person reads.
-- **The signature.** Today's letter is signed "Tobi / Kelele Collective".
-  The drafts will use "Kelele Collective" unless told otherwise.
+- **Replies go to `genius@kelelecollective.org`.** Every email carries it
+  as the reply-to address. The sender stays as it is.
+- **Every email is signed "Genius Team".** That replaces "Tobi / Kelele
+  Collective" on the Not Yet letter.
+
+## Still to confirm
+
 - **The wording of the nine new emails.** Drafts come with the first
   piece, for correction before anything is sent to a real person.
