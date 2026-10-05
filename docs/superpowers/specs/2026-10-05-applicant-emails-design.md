@@ -56,9 +56,15 @@ emails have one per outcome: `received`, `review_started`,
 `reapply_reminder`. Plus `confirm_address` for the confirmation link.
 That makes ten.
 
-An email goes to the address in the applicant's private contact record,
-`creators/{id}/contact/current`. That is the address they gave for the
-application and, by decision 1, the one they confirmed.
+An email goes to the address on the applicant's account.
+
+This was first written as "the address in the private contact record". It
+changed during the build, on 2026-10-05, because the two are different
+things. The contact email is whatever the creator types for clients, and
+nobody confirms it. The account's address is the one decision 1 confirms.
+Sending a decision to the contact email would have confirmed one address
+and written to another. A record with no account behind it falls back to
+the contact email, which is all there is.
 
 ## Wording in the CMS
 
