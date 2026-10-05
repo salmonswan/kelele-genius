@@ -19,6 +19,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { toast } from "sonner";
+import { auth } from "@/lib/firebase/client";
 import { useAuthStore, useCurrentUser } from "@/stores/auth";
 import { useAllCreators, useReviewCreators } from "@/hooks/use-creators";
 import { StatusBadge } from "@/components/status-badge";
@@ -399,6 +400,25 @@ function RowHeader({
 // The applicant's profile picture, the size of the row. Falls back to their
 // initials when there is no picture or it fails to load, so a bad address
 // never leaves a broken image on the board.
+async function announceReviewStarted(creatorId: string) {
+  try {
+    const idToken = await auth.currentUser?.getIdToken();
+    if (!idToken) return;
+    const res = await fetch("/api/mail/review-started", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${idToken}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ creatorId }),
+    });
+    if (!res.ok) {
+      // eslint-disable-next-line no-console
+      console.error("[mail] review-started answered", res.status, await res.text().catch(() => ""));
+    }
+  } catch (err) {
+    // eslint-disable-next-line no-console
+    console.error("[mail] review-started failed", err);
+  }
+}
+
 function RowAvatar({ creator }: { creator: Creator }) {
   const [failed, setFailed] = useState(false);
   const src = creator.profilePhotoUrl ? resolveAssetUrl(creator.profilePhotoUrl) : "";
@@ -661,6 +681,10 @@ function ReviewPanel({
       await saveCreatorScore(creator.id, next);
       setScore(next);
       setOwnSheetUsed(true);
+      // Tells the applicant a reviewer has started. The server sends it once
+      // per application, so every later save is a no-op there. It is not
+      // waited on: the sheet is saved either way, and a failure is logged.
+      void announceReviewStarted(creator.id);
       toast.success(
         ready === undefined
           ? "Scores saved"

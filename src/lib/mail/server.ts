@@ -1,6 +1,7 @@
 import "server-only";
 import { Timestamp } from "firebase-admin/firestore";
 import { adminDb } from "@/lib/firebase/admin";
+import { applicantAddress } from "./address";
 import { claimDecision, firstNameOf } from "./once";
 import { sendMail } from "./send";
 import { loadTemplate } from "./templates-server";
@@ -78,7 +79,7 @@ export async function sendOnce(
 
 /**
  * "We have received your application", for the account's own pending
- * application. Sent to the address in the private contact record.
+ * application. Sent to the address on the account.
  */
 export async function sendReceived(uid: string): Promise<SendOnceResult | "no-application"> {
   const found = await adminDb.collection("creators").where("userId", "==", uid).limit(1).get();
@@ -89,7 +90,7 @@ export async function sendReceived(uid: string): Promise<SendOnceResult | "no-ap
   // ago must not be told their application has just arrived.
   if (creator.status !== "pending") return "no-application";
   const contact = (await doc.ref.collection("contact").doc("current").get()).data();
-  const to = typeof contact?.email === "string" ? contact.email : "";
+  const to = await applicantAddress(uid, contact?.email);
   const name = typeof creator.name === "string" ? creator.name : "";
   const skill = typeof creator.primarySkill === "string" && creator.primarySkill ? creator.primarySkill : "creative";
   return sendOnce(doc.id, "received", to, {

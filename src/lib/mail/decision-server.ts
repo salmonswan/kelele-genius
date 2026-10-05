@@ -1,6 +1,7 @@
 import "server-only";
 import { Timestamp } from "firebase-admin/firestore";
 import { adminDb } from "@/lib/firebase/admin";
+import { applicantAddress } from "./address";
 import { checkOutgoing, longDate, type DecisionKind } from "./decision";
 import { firstNameOf } from "./once";
 import { MailRefusedError, EmailNotConfiguredError, sendMail } from "./send";
@@ -32,7 +33,7 @@ async function target(adminUid: string, creatorId: string) {
   if (creator.userId === adminUid) {
     return { ok: false as const, status: 409 as const, error: "This is your own application. Someone else has to write to you about it." };
   }
-  const to = typeof contactSnap.data()?.email === "string" ? contactSnap.data()!.email.trim() : "";
+  const to = await applicantAddress(creator.userId, contactSnap.data()?.email);
   if (!to) {
     return { ok: false as const, status: 409 as const, error: "This applicant has no email address on file, so there is nowhere to send it." };
   }

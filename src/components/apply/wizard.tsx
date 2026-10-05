@@ -43,6 +43,7 @@ import { InviteCodeStep } from "./invite-code-step";
 import { JoinAsCreator } from "./join-as-creator";
 import { currentGrantState, resolveApplyScreen } from "./apply-screen";
 import { UploadsProvider, useUploadRunner } from "./uploads-context";
+import { AddressConfirmBanner, useAddressConfirmed } from "./address-confirm";
 
 // Switches the account from "finder" to "creative" now that it has an
 // application on file, so the dashboard shows the applicant their own
@@ -126,6 +127,14 @@ export function ApplyWizard({
   }));
   const grantState = currentGrantState(grant, uid);
   const skipGrantCheck = editMode || isAdmin;
+
+  // A first application needs a confirmed email address, because the
+  // decision is sent to it. An edit does not: people who applied before this
+  // existed can still save. An admin testing the form is let through, as
+  // they are past the invite check. The database rules refuse the same
+  // things, so this is here to tell the person why, not to be the guard.
+  const needsConfirmedAddress = !editMode && !isAdmin && isSignedIn;
+  const address = useAddressConfirmed(uid, needsConfirmedAddress && grantState === "granted");
 
   // Set while the join screen is turning a brand-new sign up into a
   // redeemed invite. Creating the account flips isSignedIn to true partway
@@ -273,6 +282,11 @@ export function ApplyWizard({
 
   async function handleSubmit() {
     if (answersLoad !== "ready") return;
+    if (needsConfirmedAddress && !address.confirmed) {
+      toast.error("Confirm your email address first. The link is at the top of this form.");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
     if (!checkStep()) return;
     if (refusePictures(pictures.failed)) return;
     setSubmitting(true);
@@ -437,6 +451,12 @@ export function ApplyWizard({
               locked: a value typed into an empty box would be kept over the
               stored one, and a Continue on the first step would complain
               about an email address that is simply not here yet. */}
+          {needsConfirmedAddress && !address.checking && !address.confirmed && (
+            <AddressConfirmBanner
+              email={user?.email ?? ""}
+              onRecheck={address.recheck}
+            />
+          )}
           {answersLoad !== "ready" && (
             <p
               role="status"

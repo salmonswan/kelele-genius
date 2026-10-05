@@ -125,6 +125,14 @@ service cloud.firestore {
             // directly. Updates are not gated: people who applied before
             // invites existed can still edit their application.
             && exists(/databases/$(database)/documents/applyGrants/$(request.auth.uid))
+            // A first application needs a confirmed email address, because
+            // the decision is sent to it. The mark is Firebase's own, set by
+            // the server when an invite sent to that address is used, or by
+            // the link the form offers. Updates are not gated: people who
+            // applied before this existed can still edit.
+            // CONFIRMED ADDRESS. Commented out until the app that offers the
+            // link is live, or an applicant would meet a raw error:
+            // && request.auth.token.email_verified == true
             // The category a reviewer is matched on (primarySkill) must be the
             // main skill the application shows (mainSkill.discipline). The app
             // always writes them the same. This stops a hand-written request

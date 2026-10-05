@@ -64,9 +64,11 @@ async function expectIt(name, want, fn) {
 }
 
 // withRecord false leaves the users document out, for the create checks.
+const confirmed = true;
+
 async function makeAccount(label, powers = {}, withRecord = true) {
   const email = `rules-check-${label}-${stamp}@kelele.test`;
-  const user = await adminAuth.createUser({ email, password: PASSWORD });
+  const user = await adminAuth.createUser({ email, password: PASSWORD, emailVerified: confirmed });
   made.uids.push(user.uid);
   if (withRecord) {
     await adminDb.collection("users").doc(user.uid).set({

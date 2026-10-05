@@ -49,6 +49,13 @@ vi.mock("./send", () => ({
     return { id: "msg-9" };
   },
 }));
+// The account's address when the test gives the account one, the contact
+// email otherwise, as the real function does for a record with no account.
+const accounts: Record<string, string> = {};
+vi.mock("./address", () => ({
+  applicantAddress: async (userId: unknown, contactEmail: unknown) =>
+    (typeof userId === "string" && accounts[userId]) || (typeof contactEmail === "string" ? contactEmail.trim() : ""),
+}));
 vi.mock("./templates-server", () => ({
   loadTemplate: async () => ({
     subject: "About your application, {{first_name}}",
@@ -82,6 +89,13 @@ describe("previewDecision", () => {
       body: "Hi Amina Nakato,\n\nHere's why:\n\nPortfolio is thin.\n\nApply again from 5 January 2027. https://genius.example/dashboard\n\nGenius Team",
       unknown: [],
     });
+  });
+
+  it("writes to the address on the account, not the one in the contact details", async () => {
+    accounts["u-applicant"] = "account@kelele.test";
+    const p = await previewDecision("u-admin", "c1", "decision_verified", "");
+    expect(p.ok && p.to).toBe("account@kelele.test");
+    delete accounts["u-applicant"];
   });
 
   it("closes the gap an empty feedback leaves", async () => {

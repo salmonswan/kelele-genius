@@ -65,9 +65,12 @@ async function expectIt(name, want, fn) {
   check(name, got === want, `wanted ${want}, got ${got}`);
 }
 
+// A first application needs a confirmed address, so these accounts have one.
+const confirmed = true;
+
 async function makeAccount(label, powers = {}) {
   const email = `rules-check-contact-${label}-${stamp}@kelele.test`;
-  const user = await adminAuth.createUser({ email, password: PASSWORD });
+  const user = await adminAuth.createUser({ email, password: PASSWORD, emailVerified: confirmed });
   made.uids.push(user.uid);
   await adminDb.collection("users").doc(user.uid).set({
     name: label, email, role: "creative", initials: "RC", bookmarks: [], ...powers,

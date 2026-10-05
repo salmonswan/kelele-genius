@@ -56,9 +56,12 @@ async function attempt(fn) {
   }
 }
 
+// A first application needs a confirmed address, so these accounts have one.
+const confirmed = true;
+
 async function makeAccount(label) {
   const email = `rules-check-${label}-${Date.now()}@kelele.test`;
-  const user = await adminAuth.createUser({ email, password: PASSWORD });
+  const user = await adminAuth.createUser({ email, password: PASSWORD, emailVerified: confirmed });
   made.uids.push(user.uid);
   await adminDb.collection("users").doc(user.uid).set({
     name: label, email, role: "finder", initials: "RC", bookmarks: [],

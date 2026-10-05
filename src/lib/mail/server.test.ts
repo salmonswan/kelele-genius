@@ -59,6 +59,13 @@ vi.mock("./send", () => ({
     return { id: "msg-1" };
   },
 }));
+// The account's address when the test gives the account one, the contact
+// email otherwise, as the real function does for a record with no account.
+const accounts: Record<string, string> = {};
+vi.mock("./address", () => ({
+  applicantAddress: async (userId: unknown, contactEmail: unknown) =>
+    (typeof userId === "string" && accounts[userId]) || (typeof contactEmail === "string" ? contactEmail.trim() : ""),
+}));
 vi.mock("./templates-server", () => ({
   loadTemplate: async () => ({ subject: "Got it, {{first_name}}", body: "Hi {{first_name}}, a {{skill}}. {{dashboard_url}}" }),
 }));
@@ -119,6 +126,14 @@ describe("sendReceived", () => {
     }];
     expect(await sendReceived("u1")).toBe("sent");
     expect(state.sent).toEqual([{ to: "amina@kelele.test", subject: "Got it, Amina", wait: false }]);
+  });
+
+  it("prefers the address on the account over the one in the contact details", async () => {
+    accounts.u9 = "account@kelele.test";
+    state.creators = [{ id: "c9", data: { userId: "u9", name: "A B", status: "pending" }, contact: { email: "shop@kelele.test" } }];
+    expect(await sendReceived("u9")).toBe("sent");
+    expect(state.sent[0].to).toBe("account@kelele.test");
+    delete accounts.u9;
   });
 
   it("says nothing to someone whose application was decided long ago", async () => {
