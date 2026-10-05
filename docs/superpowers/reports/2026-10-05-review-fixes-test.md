@@ -25,7 +25,9 @@ screens.
 
 ## Tested
 
-All on a local build pointed at staging data, in a real browser.
+First on a local build pointed at staging data, then on the staging website
+itself, in a real browser both times. Production was checked from outside
+only, as described at the end.
 
 - **Unit tests.** 420 pass. New: 8 for what switches Verify on, 8 for
   turning the form into a profile record.
@@ -56,16 +58,37 @@ Every walk deleted what it made.
 
 ## Not tested
 
-- The staging website and production. This ran on a local build.
+- The new screens on production, signed in. Nobody has opened them there
+  yet.
 - A ready sheet that blocks: a reviewer marks ready with a box unticked,
   and the admin sees Verify off with that reviewer named. It has unit
   tests only.
 - Two or more reviewers on one application, in a browser.
 - The picture falling back to initials when its address is broken. The
   code handles it. No test broke an address on purpose.
-- The preview with a picture still uploading, shown from the browser.
 - A phone, a keyboard-only pass, and accessibility tools. The preview
   window closes on Escape, but focus is not moved into it or held there.
+
+## On staging and production
+
+Staging runs `genius-web:f8c7ef4`. The six walks passed there, 209 checks,
+after two of my own checks were corrected:
+
+- The picture check on the review row looked before the picture had
+  finished loading. A deployed site answers slower than a local one. The
+  check waits now.
+- The form preview check insisted every picture came from storage. Some
+  were still uploading, and the preview showed those straight from the
+  browser, as designed. Read from the window itself: 11 pictures, all
+  loaded, 5 from storage and 5 from the browser. That covers a picture
+  still on its way.
+
+Production runs the same image, deployed by the pipeline, which passed
+every step. Checked there under the real name, with no sign-in: the pages
+answer 200, the health check names the production project and CMS, the
+admin and dashboard screens redirect to sign-in, the People route answers
+401, the invite guard still holds, and a made-up profile address answers
+404. The site address and the invite settings are unchanged.
 
 ## Defects found on the way
 
