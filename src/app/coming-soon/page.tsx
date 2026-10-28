@@ -128,7 +128,7 @@ function WaitlistDialog({
                 Join as a Creator
               </DialogTitle>
               <p className="mt-1.5 text-[13px] leading-relaxed text-kelele-gray-mid">
-                Kelele is invite-only. Share your details and we&rsquo;ll review
+                Genius is invite-only. Share your details and we&rsquo;ll review
                 your application.
               </p>
             </div>

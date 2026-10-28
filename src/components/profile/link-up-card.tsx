@@ -123,7 +123,7 @@ function Details({ contact }: { contact: CreatorContact }) {
 
       {contact.email && (
         <a
-          href={`mailto:${contact.email}?subject=Let's collaborate! (via Kelele)`}
+          href={`mailto:${contact.email}?subject=Let's collaborate! (via Genius)`}
           className="mt-3 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-[10px] bg-kelele-pink text-white font-semibold text-sm hover:bg-kelele-pink-dark transition-colors"
         >
           <Mail size={16} />

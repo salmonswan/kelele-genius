@@ -79,7 +79,7 @@ export function InviteCodeStep({ initialCode, contactEmail, onGranted, onClose }
           >
             <X size={20} />
           </button>
-          <Image src="/brand/genius-logo-url-pos.png" alt="Kelele Genius" width={500} height={120} className="h-10 w-auto object-contain" />
+          <Image src="/brand/genius-logo-url-pos.png" alt="Genius" width={500} height={120} className="h-10 w-auto object-contain" />
         </div>
       </header>
 

@@ -16,7 +16,7 @@ const dmSans = DM_Sans({
 });
 
 export const metadata: Metadata = {
-  title: "Kelele Collective",
+  title: "Genius",
   description: "Uganda's vetted creative gallery.",
 };
 

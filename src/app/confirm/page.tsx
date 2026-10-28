@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { ConfirmAddress } from "@/components/auth/confirm-address";
 
 export const metadata: Metadata = {
-  title: "Confirm your email address · Kelele",
+  title: "Confirm your email address · Genius",
   robots: { index: false },
 };
 

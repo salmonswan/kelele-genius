@@ -5,7 +5,7 @@ import { TAG_POSTS } from "@/cms/tags";
 import type { PostListItem } from "@/types/content";
 
 export const metadata = {
-  title: "Blog | Kelele Collective",
+  title: "Blog | Genius",
 };
 
 // See the About page for why this is force-dynamic rather than prerendered.
