@@ -38,7 +38,7 @@ export function TopNav() {
         <Link href="/" className="flex items-center shrink-0">
           <Image
             src="/brand/genius-logo-url-pos.png"
-            alt="Kelele Genius"
+            alt="Genius"
             width={500}
             height={120}
             className="h-12 w-auto object-contain"

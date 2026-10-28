@@ -195,7 +195,7 @@ export function JoinAsCreator({
           </button>
           <Image
             src="/brand/genius-logo-url-pos.png"
-            alt="Kelele Genius"
+            alt="Genius"
             width={500}
             height={120}
             className="h-10 w-auto object-contain"

@@ -1,42 +1,42 @@
 {
   "confirm_address": {
-    "subject": "Confirm your email address for Kelele Genius",
+    "subject": "Confirm your email address for Genius",
     "body": "Hi {{first_name}},\n\nPlease confirm that this is your email address, so we can send you news about your application.\n\nConfirm your address here: {{link}}\n\nThe link works once. If you did not ask for this, you can ignore this email.\n\nGenius Team"
   },
   "received": {
-    "subject": "We have received your Kelele Genius application",
-    "body": "Hi {{first_name}},\n\nThank you for applying to be listed on Kelele Genius as a {{skill}}. We have received your application.\n\nWhat happens next: a reviewer who knows your field will look at your profile and your work. We will email you when the review starts, and again when a decision is made.\n\nYou can see your application, and edit it, at any time: {{dashboard_url}}\n\nGenius Team"
+    "subject": "We have received your Genius application",
+    "body": "Hi {{first_name}},\n\nThank you for applying to be listed on Genius as a {{skill}}. We have received your application.\n\nWhat happens next: a reviewer who knows your field will look at your profile and your work. We will email you when the review starts, and again when a decision is made.\n\nYou can see your application, and edit it, at any time: {{dashboard_url}}\n\nGenius Team"
   },
   "review_started": {
-    "subject": "Your Kelele Genius application is being reviewed",
+    "subject": "Your Genius application is being reviewed",
     "body": "Hi {{first_name}},\n\nA reviewer has started looking at your application. You do not need to do anything.\n\nWe will email you as soon as a decision is made. You can still see your application here: {{dashboard_url}}\n\nGenius Team"
   },
   "decision_verified": {
-    "subject": "You are verified on Kelele Genius",
-    "body": "Hi {{first_name}},\n\nGood news. Your application has been reviewed and you are now verified on Kelele Genius. Your profile is live, and people looking for a {{skill}} can find you.\n\n{{feedback}}\n\nSee your profile and keep it up to date here: {{dashboard_url}}\n\nWelcome to the collective.\n\nGenius Team"
+    "subject": "You are verified on Genius",
+    "body": "Hi {{first_name}},\n\nGood news. Your application has been reviewed and you are now verified on Genius. Your profile is live, and people looking for a {{skill}} can find you.\n\n{{feedback}}\n\nSee your profile and keep it up to date here: {{dashboard_url}}\n\nWelcome to the collective.\n\nGenius Team"
   },
   "decision_emerging": {
-    "subject": "You are listed on Kelele Genius as an emerging creative",
-    "body": "Hi {{first_name}},\n\nGood news. Your application has been reviewed and you are now listed on Kelele Genius as an emerging creative. Your profile is live, and people looking for a {{skill}} can find you.\n\n{{feedback}}\n\nSee your profile and keep it up to date here: {{dashboard_url}}\n\nWelcome to the collective.\n\nGenius Team"
+    "subject": "You are listed on Genius as an emerging creative",
+    "body": "Hi {{first_name}},\n\nGood news. Your application has been reviewed and you are now listed on Genius as an emerging creative. Your profile is live, and people looking for a {{skill}} can find you.\n\n{{feedback}}\n\nSee your profile and keep it up to date here: {{dashboard_url}}\n\nWelcome to the collective.\n\nGenius Team"
   },
   "decision_not_yet": {
-    "subject": "Your Kelele Genius application",
-    "body": "Hi {{first_name}},\n\nThanks for applying to be listed on Kelele Genius. We're glad you want to be part of this.\n\nAfter reviewing your profile, we're not able to verify you just yet. Here's why:\n\n{{feedback}}\n\nThis isn't a \"no\", it's a \"not yet.\" You're welcome to reapply in 3-6 months with updated work. In the meantime, keep creating.\n\nIf you'd like feedback or mentorship, join us at our next Multimedia Meetup. Details at kelelecollective.org.\n\nBest,\nGenius Team"
+    "subject": "Your Genius application",
+    "body": "Hi {{first_name}},\n\nThanks for applying to be listed on Genius. We're glad you want to be part of this.\n\nAfter reviewing your profile, we're not able to verify you just yet. Here's why:\n\n{{feedback}}\n\nThis isn't a \"no\", it's a \"not yet.\" You're welcome to reapply in 3-6 months with updated work. In the meantime, keep creating.\n\nIf you'd like feedback or mentorship, join us at our next Multimedia Meetup. Details at kelelecollective.org.\n\nBest,\nGenius Team"
   },
   "decision_rejected": {
-    "subject": "Your Kelele Genius application",
-    "body": "Hi {{first_name}},\n\nThank you for applying to be listed on Kelele Genius, and for the time you put into your application.\n\nAfter reviewing it, we are not able to list your profile.\n\n{{feedback}}\n\nGenius Team"
+    "subject": "Your Genius application",
+    "body": "Hi {{first_name}},\n\nThank you for applying to be listed on Genius, and for the time you put into your application.\n\nAfter reviewing it, we are not able to list your profile.\n\n{{feedback}}\n\nGenius Team"
   },
   "visibility_published": {
-    "subject": "Your Kelele Genius profile is live",
-    "body": "Hi {{first_name}},\n\nYour profile on Kelele Genius is now public. People looking for a {{skill}} can find you.\n\n{{feedback}}\n\nSee your profile and keep it up to date here: {{dashboard_url}}\n\nGenius Team"
+    "subject": "Your Genius profile is live",
+    "body": "Hi {{first_name}},\n\nYour profile on Genius is now public. People looking for a {{skill}} can find you.\n\n{{feedback}}\n\nSee your profile and keep it up to date here: {{dashboard_url}}\n\nGenius Team"
   },
   "visibility_hidden": {
-    "subject": "Your Kelele Genius profile is no longer public",
-    "body": "Hi {{first_name}},\n\nYour profile on Kelele Genius has been taken out of the public directory for now.\n\n{{feedback}}\n\nYou can still sign in and edit it here: {{dashboard_url}}\n\nIf you have a question about this, reply to this email.\n\nGenius Team"
+    "subject": "Your Genius profile is no longer public",
+    "body": "Hi {{first_name}},\n\nYour profile on Genius has been taken out of the public directory for now.\n\n{{feedback}}\n\nYou can still sign in and edit it here: {{dashboard_url}}\n\nIf you have a question about this, reply to this email.\n\nGenius Team"
   },
   "reapply_reminder": {
-    "subject": "You can apply to Kelele Genius again",
+    "subject": "You can apply to Genius again",
     "body": "Hi {{first_name}},\n\nA while ago we could not verify your profile yet, and we invited you to come back with updated work.\n\nThat time has come. You can update your application and send it again here: {{dashboard_url}}\n\nWe would be glad to see what you have been making.\n\nGenius Team"
   }
 }

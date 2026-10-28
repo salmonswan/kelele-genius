@@ -104,7 +104,7 @@ export function FinderAuthCard({ mode, next = "/", onBack, onToggleMode }: Props
         <div className="flex-1 flex justify-center">
           <Image
             src="/brand/genius-logo-url-pos.png"
-            alt="Kelele Genius"
+            alt="Genius"
             width={500}
             height={120}
             className="h-12 w-auto object-contain"

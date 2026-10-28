@@ -32,10 +32,10 @@ async function getPost(slug: string): Promise<Post | null | undefined> {
 export async function generateMetadata({ params }: Props) {
   const { slug } = await params;
   const post = await getPost(slug);
-  if (post === undefined) return { title: "Kelele Collective" };
-  if (!post) return { title: "Not found | Kelele Collective" };
+  if (post === undefined) return { title: "Genius" };
+  if (!post) return { title: "Not found | Genius" };
   return {
-    title: `${post.title} | Kelele Collective`,
+    title: `${post.title} | Genius`,
     description: post.excerpt,
   };
 }
