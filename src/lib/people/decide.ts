@@ -36,18 +36,42 @@ export function parsePowers(
   };
 }
 
+/**
+ * What the form showed when it opened, sent back with the save. Null when
+ * the request does not say. The names are taken as they are, known or not:
+ * this is compared with what is stored, and a stored list can hold a name
+ * that is no longer a category.
+ */
+export function parseExpected(body: unknown): PowersChange | null {
+  if (typeof body !== "object" || body === null) return null;
+  const expected = (body as Record<string, unknown>).expected;
+  if (typeof expected !== "object" || expected === null) return null;
+  const { isAdmin, reviewCategories } = expected as Record<string, unknown>;
+  if (typeof isAdmin !== "boolean" || !Array.isArray(reviewCategories)) return null;
+  if (!reviewCategories.every((c) => typeof c === "string")) return null;
+  return { isAdmin, reviewCategories: reviewCategories as string[] };
+}
+
+function sameSet(a: readonly string[], b: readonly string[]): boolean {
+  return a.length === b.length && [...a].sort().join("\u0000") === [...b].sort().join("\u0000");
+}
+
 export function decidePowers(input: {
   callerUid: string;
   // Read inside the transaction. The route checked it once already, but
   // another admin may have removed the caller's power since then.
   callerIsAdmin: boolean;
   targetUid: string;
-  target: { role: unknown; isAdmin: unknown } | null;
+  target: { role: unknown; isAdmin: unknown; reviewCategories?: unknown } | null;
+  // What the caller's form showed when it opened. A save sets both powers
+  // whole, so if another admin changed the account in between, saving would
+  // silently undo their change.
+  expected?: PowersChange | null;
   // Every account that is an admin now, in the new form or the old one.
   adminUids: readonly string[];
   change: PowersChange;
 }): Decision {
-  const { callerUid, callerIsAdmin, targetUid, target, adminUids, change } = input;
+  const { callerUid, callerIsAdmin, targetUid, target, adminUids, change, expected } = input;
   if (!callerIsAdmin) {
     return { ok: false, status: 403, error: "Only admins can do this." };
   }
@@ -62,6 +86,18 @@ export function decidePowers(input: {
       status: 409,
       error: "This account uses the old admin record. Run the permission migration first.",
     };
+  }
+  if (expected) {
+    const stored = Array.isArray(target.reviewCategories)
+      ? target.reviewCategories.filter((c): c is string => typeof c === "string")
+      : [];
+    if ((target.isAdmin === true) !== expected.isAdmin || !sameSet(stored, expected.reviewCategories)) {
+      return {
+        ok: false,
+        status: 409,
+        error: "This account changed while you were editing. Reload and try again.",
+      };
+    }
   }
   if (callerUid === targetUid && !change.isAdmin) {
     return {

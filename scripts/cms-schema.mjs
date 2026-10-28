@@ -34,8 +34,9 @@
 // a user that already has a token keeps it.
 
 import { randomBytes } from "node:crypto";
-import { mkdirSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 // ---------------------------------------------------------------------------
 // The content model
@@ -316,6 +317,94 @@ const RELATIONS = [
   },
 ];
 
+// ---------------------------------------------------------------------------
+// Email wording
+// ---------------------------------------------------------------------------
+
+// The emails the site sends to applicants. Each row holds the wording of one
+// of them, under a fixed key. This is not page content: it has no page, no
+// preview and no publish hook, so it is kept out of COLLECTIONS and handled
+// by itself below.
+//
+// The built-in wording lives in src/lib/mail/defaults.json, which the site
+// also reads. The site falls back to that file whenever this collection
+// cannot be reached or holds no published row for a key, so an email is
+// never stopped by the CMS. The keys there are the keys here.
+const MAIL_DEFAULTS = JSON.parse(
+  readFileSync(
+    join(dirname(fileURLToPath(import.meta.url)), "..", "src", "lib", "mail", "defaults.json"),
+    "utf8",
+  ),
+);
+const EMAIL_TEMPLATE_KEYS = Object.keys(MAIL_DEFAULTS);
+const EMAIL_TEMPLATE_LABELS = {
+  confirm_address: "Confirm your email address",
+  received: "Application received",
+  review_started: "Review started",
+  decision_verified: "Decision: verified",
+  decision_emerging: "Decision: emerging",
+  decision_not_yet: "Decision: not yet",
+  decision_rejected: "Decision: rejected",
+  visibility_published: "Profile published",
+  visibility_hidden: "Profile taken down",
+  reapply_reminder: "Reminder: you can apply again",
+};
+const EMAIL_PLACEHOLDER_NOTE =
+  "Plain text. Leave a blank line between paragraphs. These are filled in for each person: " +
+  "{{name}}, {{first_name}}, {{skill}}, {{site_url}}, {{dashboard_url}}, {{reapply_date}}, {{feedback}}, {{link}}. " +
+  "Type them exactly, with both pairs of braces. A misspelt one is sent as typed.";
+
+const EMAIL_TEMPLATES = {
+  collection: "email_templates",
+  meta: {
+    icon: "mail",
+    display_template: "{{key}} ({{status}})",
+    note:
+      "The wording of the emails the site sends to applicants. One row per email. The site uses the published row, and its own built-in wording when there is none.",
+  },
+  fields: [
+    PRIMARY_KEY,
+    {
+      field: "key",
+      type: "string",
+      meta: {
+        sort: 1,
+        interface: "select-dropdown",
+        display: "labels",
+        required: true,
+        width: "half",
+        note: "Which email this is the wording for. There is one row per email.",
+        options: {
+          choices: EMAIL_TEMPLATE_KEYS.map((value) => ({ text: EMAIL_TEMPLATE_LABELS[value] ?? value, value })),
+        },
+        // The dropdown offers only these. This makes the API refuse any
+        // other value too: the site would never read a row under a key it
+        // does not know.
+        validation: { key: { _in: EMAIL_TEMPLATE_KEYS } },
+        validation_message: "Choose one of the emails in the list.",
+      },
+      schema: { is_nullable: false, is_unique: true },
+    },
+    statusField(2),
+    textField("subject", 3, { required: true, note: "The subject line. Placeholders work here too." }),
+    {
+      field: "body",
+      type: "text",
+      meta: { sort: 4, interface: "input-multiline", required: true, note: EMAIL_PLACEHOLDER_NOTE },
+      schema: { is_nullable: false },
+    },
+    {
+      field: "date_updated",
+      type: "timestamp",
+      meta: { sort: 5, interface: "datetime", special: ["date-updated"], readonly: true, width: "half" },
+      schema: { is_nullable: true },
+    },
+  ],
+};
+
+// What the site, reading with no token, may see of a template.
+const EMAIL_PUBLIC_FIELDS = ["key", "status", "subject", "body"];
+
 const CONTENT_COLLECTIONS = COLLECTIONS.map((c) => c.collection);
 const WITH_STATUS = CONTENT_COLLECTIONS.filter((c) => c !== "about_page" && c !== "site_settings");
 const PUBLISHED_ONLY = { status: { _eq: "published" } };
@@ -385,6 +474,9 @@ const PUBLIC_PERMISSIONS = [
   ...WITH_STATUS.filter((c) => c !== "legal_documents").map((c) => permission(c, "read", PUBLISHED_ONLY)),
   permission("legal_documents", "read", PUBLISHED_ONLY, LEGAL_PUBLIC_FIELDS),
   permission("directus_files", "read"),
+  // The site reads the wording with no token, the way it reads everything
+  // else. The wording of an email is not a secret: every applicant gets it.
+  permission("email_templates", "read", PUBLISHED_ONLY, EMAIL_PUBLIC_FIELDS),
 ];
 
 // An editor writes content and touches nothing else. Delete is granted on the
@@ -419,6 +511,12 @@ const EDITOR_PERMISSIONS = [
     permission(c, "update", c === "legal_documents" ? DRAFT_ONLY : undefined),
   ]),
   ...DELETABLE_COLLECTIONS.map((c) => permission(c, "delete")),
+  // An editor changes the wording of an email and may add a row for one that
+  // has none. No delete: the site would fall back to its built-in wording
+  // without anyone having decided that.
+  permission("email_templates", "create"),
+  permission("email_templates", "read"),
+  permission("email_templates", "update"),
   permission("directus_files", "create"),
   permission("directus_files", "read"),
   permission("directus_files", "update"),
@@ -603,6 +701,27 @@ async function ensureCollection(spec) {
   }
   record("found", `collection ${spec.collection}`);
   await ensureFields(spec);
+}
+
+// Gives the CMS its first copy of each email, published, from the built-in
+// wording. A key that already has a row is left exactly as it is, whatever
+// its status, so an editor's wording is never overwritten by a re-run.
+async function ensureEmailTemplates() {
+  const rows = await must("GET", "/items/email_templates?fields=key&limit=-1");
+  const have = new Set(rows.map((r) => r.key));
+  for (const key of EMAIL_TEMPLATE_KEYS) {
+    if (have.has(key)) {
+      record("found", `email template ${key}`);
+      continue;
+    }
+    await must("POST", "/items/email_templates", {
+      key,
+      status: "published",
+      subject: MAIL_DEFAULTS[key].subject,
+      body: MAIL_DEFAULTS[key].body,
+    });
+    record("created", `email template ${key}`);
+  }
 }
 
 async function ensureFields(spec) {
@@ -937,6 +1056,8 @@ async function main() {
   await login();
 
   for (const spec of COLLECTIONS) await ensureCollection(spec);
+  await ensureCollection(EMAIL_TEMPLATES);
+  await ensureEmailTemplates();
   for (const spec of RELATIONS) await ensureRelation(spec);
   await ensurePreviewUrls();
 

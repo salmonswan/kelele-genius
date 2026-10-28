@@ -55,9 +55,11 @@ async function attempt(fn) {
   }
 }
 
-async function makeAccount(label) {
+// A first application needs a confirmed address. Every account here has one
+// unless it says otherwise.
+async function makeAccount(label, confirmed = true) {
   const email = `rules-check-${label}-${Date.now()}@kelele.test`;
-  const user = await adminAuth.createUser({ email, password: PASSWORD });
+  const user = await adminAuth.createUser({ email, password: PASSWORD, emailVerified: confirmed });
   made.uids.push(user.uid);
   await adminDb.collection("users").doc(user.uid).set({
     name: label, email, role: "finder", initials: "RC", bookmarks: [],
@@ -72,6 +74,10 @@ function pendingCreator(uid) {
 try {
   const plain = await makeAccount("plain");
   const granted = await makeAccount("granted");
+  const unconfirmed = await makeAccount("unconfirmed", false);
+  await adminDb.collection("applyGrants").doc(unconfirmed.uid).set({
+    inviteId: "rules-check", grantedAt: FieldValue.serverTimestamp(),
+  });
   await adminDb.collection("applyGrants").doc(granted.uid).set({
     inviteId: "rules-check", grantedAt: FieldValue.serverTimestamp(),
   });
@@ -94,6 +100,19 @@ try {
   check("non-admin: cannot read another account's grant",
     (await attempt(() => getDoc(doc(db, "applyGrants", granted.uid)))) === "denied");
   await signOut(auth);
+
+  // Account with a grant, but an address nobody has confirmed. Pass
+  // --confirmed once that rule is live.
+  if (process.argv.includes("--confirmed")) {
+    await signInWithEmailAndPassword(auth, unconfirmed.email, PASSWORD);
+    const blocked = doc(collection(db, "creators"));
+    made.creatorIds.push(blocked.id);
+    check("grant but unconfirmed address: creator create is denied",
+      (await attempt(() => setDoc(blocked, pendingCreator(unconfirmed.uid)))) === "denied");
+    await signOut(auth);
+  } else {
+    console.log("SKIP  the unconfirmed address check (pass --confirmed once that rule is live)");
+  }
 
   // Account with a grant.
   await signInWithEmailAndPassword(auth, granted.email, PASSWORD);

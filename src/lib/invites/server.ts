@@ -7,6 +7,7 @@ import { decideRedeem, type InviteRecord, type RedeemDecision, type RefusalReaso
 import { isEmailAllowed, ALLOWLIST_UNSET_MESSAGE } from "./allowlist";
 import { inviteEmailContent } from "./email-content";
 import { sendInviteEmail } from "./send-email";
+import { confirmIfInvited } from "@/lib/mail/confirm-server";
 
 export const invitesCol = () => adminDb.collection("invites");
 export const grantsCol = () => adminDb.collection("applyGrants");
@@ -36,8 +37,11 @@ export async function redeemInvite(uid: string, rawCode: string): Promise<Redeem
   const inviteRef = invitesCol().doc(hashInviteCode(code));
   const grantRef = grantsCol().doc(uid);
 
+  // The address the invite was emailed to, read with the invite.
+  let invitedEmail: unknown = null;
   const decision = await adminDb.runTransaction(async (tx) => {
     const [inviteSnap, grantSnap] = await Promise.all([tx.get(inviteRef), tx.get(grantRef)]);
+    invitedEmail = inviteSnap.data()?.email ?? null;
     const decided = decideRedeem(toInviteRecord(inviteSnap.data()), grantSnap.exists, new Date());
     if (decided.kind === "grant") {
       tx.update(inviteRef, { status: "used", usedBy: uid, usedAt: FieldValue.serverTimestamp() });
@@ -45,6 +49,13 @@ export async function redeemInvite(uid: string, rawCode: string): Promise<Redeem
     }
     return decided;
   });
+
+  // Having the code proves the person read the inbox it was sent to. When
+  // their account carries that same address, the address is confirmed here
+  // and they are asked for nothing more. With a different address the code
+  // still works, and they confirm their own address by a link before they
+  // can submit.
+  if (decision.kind === "grant") await confirmIfInvited(uid, invitedEmail);
 
   // The invite id is logged, never the code.
   console.log(

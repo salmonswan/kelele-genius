@@ -28,12 +28,15 @@ function useCreatorSubscription(
   // subscription's own error is kept and handed back.
   const [subError, setSubError] = useState<unknown>(null);
 
-  const { data, isLoading, error } = useQuery<Creator[]>({
+  // The list arrives through the subscription below, which writes it into
+  // the cache. The query never fetches by itself: if it did, it would answer
+  // at once with an empty list, and "still loading" would read as "there is
+  // nothing", which is what a reviewer used to see for a moment.
+  const { data, error } = useQuery<Creator[]>({
     queryKey: key,
-    queryFn: () =>
-      Promise.resolve(queryClient.getQueryData<Creator[]>(key) ?? []),
+    queryFn: () => [],
     staleTime: Infinity,
-    enabled,
+    enabled: false,
   });
 
   useEffect(() => {
@@ -53,6 +56,8 @@ function useCreatorSubscription(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [queryClient, enabled, JSON.stringify(key)]);
 
+  // Loading until the first list or the first error arrives.
+  const isLoading = enabled && data === undefined && !subError;
   return { creators: data ?? [], isLoading, error: error ?? subError };
 }
 

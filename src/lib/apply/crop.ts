@@ -33,8 +33,8 @@ function clampAxis(
   let pos = Number.isFinite(rawPos) ? rawPos : 0;
   pos = Math.max(0, Math.min(pos, bound - size));
 
-  let roundedSize = Math.max(1, Math.min(Math.round(size), bound));
-  let roundedPos = Math.max(0, Math.min(Math.round(pos), bound - roundedSize));
+  const roundedSize = Math.max(1, Math.min(Math.round(size), bound));
+  const roundedPos = Math.max(0, Math.min(Math.round(pos), bound - roundedSize));
 
   return { pos: roundedPos, size: roundedSize };
 }

@@ -14,8 +14,14 @@ export function AppShell({
       <GrainBackground />
       <div className="min-h-screen flex flex-col">
         <TopNav />
-        <main className="flex-1">{children}</main>
-        <SiteFooter />
+        {/* The reviewer's side panel makes room in these two, not in the top
+            bar, which has no room to give. */}
+        <main data-side-room className="flex-1">
+          {children}
+        </main>
+        <div data-side-room>
+          <SiteFooter />
+        </div>
         {modal}
       </div>
     </>

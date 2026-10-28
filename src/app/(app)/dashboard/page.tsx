@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Bookmark, Compass, Eye, Sparkles } from "lucide-react";
@@ -93,35 +94,27 @@ function CreativeDashboardBody({ uid }: { uid: string }) {
   // has no public record and must still see their own application here.
   const { creator: myProfile, isLoading } = useMyCreator(uid);
 
-  const [review, setReview] = useState<CreatorReview | null>(null);
-  const [reviewLoad, setReviewLoad] = useState<ReviewLoadState>("loading");
-
+  // The reviewer's note for this application. Asked for by id, so a realtime
+  // update to myProfile that leaves the id unchanged does not refetch.
+  const reviewQuery = useQuery<CreatorReview | null>({
+    queryKey: ["creator-review", myProfile?.id ?? "none"],
+    queryFn: () => fetchCreatorReview(myProfile!.id),
+    enabled: !!myProfile,
+    retry: false,
+  });
+  const review = reviewQuery.data ?? null;
+  // "failed" is kept apart from "ready with no note": a rejected applicant
+  // seeing an empty card cannot tell "no feedback was written" from "we
+  // failed to fetch it".
+  const reviewLoad: ReviewLoadState = reviewQuery.error
+    ? "failed"
+    : reviewQuery.isPending
+      ? "loading"
+      : "ready";
   useEffect(() => {
-    if (!myProfile) return;
-    let cancelled = false;
-    setReviewLoad("loading");
-    (async () => {
-      try {
-        const stored = await fetchCreatorReview(myProfile.id);
-        if (cancelled) return;
-        setReview(stored);
-        setReviewLoad("ready");
-      } catch (err) {
-        if (cancelled) return;
-        // Loud on purpose: a rejected applicant seeing an empty card cannot
-        // tell "no feedback was written" from "we failed to fetch it".
-        // eslint-disable-next-line no-console
-        console.error("failed to load review notes", err);
-        setReviewLoad("failed");
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-    // Keyed on the id, not the creator object, so a realtime update to
-    // myProfile that leaves the id unchanged does not refetch needlessly.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [myProfile?.id]);
+    // eslint-disable-next-line no-console
+    if (reviewQuery.error) console.error("failed to load review notes", reviewQuery.error);
+  }, [reviewQuery.error]);
 
   if (isLoading && !myProfile) {
     return (

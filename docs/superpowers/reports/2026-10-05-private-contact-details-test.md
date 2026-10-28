@@ -3,8 +3,8 @@
 Written 2026-10-05. Covers
 `docs/superpowers/specs/2026-10-05-private-contact-details-design.md`.
 
-All five steps of the release are done on staging. Nothing has been done
-on production, where the leak is still open.
+All five steps of the release are done on staging and on production. The
+leak is closed on both.
 
 ## What was wrong
 
@@ -61,7 +61,8 @@ Every walk deleted what it made.
 
 ## Not tested
 
-- Production. Nothing has been run there.
+- A browser on production. It was checked on the wire, with no sign-in. No
+  walk can run there, and nobody has yet looked signed in as a member.
 - Signing in from the prompt and landing back on the profile, as one
   journey in a browser. The link's address was checked. Clicking it and
   signing in was not.
@@ -99,12 +100,29 @@ Every walk deleted what it made.
   email and phone to survive into the public record. It now expects them
   gone.
 
-## Still to do on production
+## Production, 2026-10-05
 
-In this order, each on the owner's word:
+All five steps ran in order, on the owner's word.
 
-1. Rules, with the two second-half lines commented out.
-2. `scripts/migrate-creator-contact.mjs --copy`.
-3. The app, by merging `develop` into `main`.
-4. `scripts/migrate-creator-contact.mjs --strip`.
-5. Rules, with the second half on.
+1. Rules, first half. The repository file was put back afterwards.
+2. Copy: 2 creators copied, then 0 on a second run.
+3. The app: the pipeline passed, and production runs `genius-web:ceaac00`.
+4. Strip: before it ran, both private records were compared with the
+   creator records and matched on all ten fields. Then 2 stripped, and 0
+   on a second run.
+5. Rules, second half.
+
+Checked afterwards as a visitor with no account, printing no detail:
+
+- The one public creator's record carries no contact field.
+- The profile page sent to a visitor holds none of that creator's six
+  stored details, and no mail link.
+- The public record read with no sign-in holds none of them.
+- The database refuses the private record with 403.
+- The public directory query returns one creator, with no contact field.
+- Health, home, login, apply and about answer 200.
+
+Production held two creator records, not one. A real application had
+arrived since 2026-10-02, verified and public, with an email, phone,
+website, Instagram handle and extra links. Those were readable by any
+visitor until step 4.

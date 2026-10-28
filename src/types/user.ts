@@ -58,16 +58,8 @@ export function userFromFirestore(
 }
 
 // Powers are never written from the browser. Only the server route in
-// src/lib/people/server.ts writes isAdmin and reviewCategories.
-export function userToFirestore(u: Omit<AppUser, "uid" | "isGuest">) {
-  return {
-    name: u.name,
-    email: u.email,
-    role: u.role,
-    initials: u.initials,
-    bookmarks: u.bookmarks,
-  };
-}
+// src/lib/people/server.ts writes isAdmin and reviewCategories, and a new
+// account's record is written by src/lib/auth/create-account.ts.
 
 export const guestUser: AppUser = {
   uid: "guest",
