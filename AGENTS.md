@@ -99,7 +99,11 @@ the page, from a record the viewer was already allowed to load: a reviewer
 on the review panel, an applicant on their dashboard, and an applicant on
 the last step of the form, before anything is saved. Do not link a
 reviewer or a pending applicant to `/profile/{id}`; they get "not found",
-which is what that page is for. The form's preview and Submit both build
+which is what that page is for. On the review panel it opens with
+`side`: on a screen 1024px or wider the profile docks on the right
+(`ProfileSidePanel`), and the page and footer, marked `data-side-room` in
+`AppShell`, make room for it, so the reviewer scores beside it. It holds no
+focus and covers nothing. A narrower screen gets the window. The form's preview and Submit both build
 the record with `buildCreatorDraft` in `src/lib/apply/build-draft.ts`, so
 a preview cannot drift from what gets saved. Keep it that way.
 
