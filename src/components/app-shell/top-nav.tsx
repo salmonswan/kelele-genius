@@ -4,7 +4,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { useRouter, usePathname } from "next/navigation";
 import { signOut } from "firebase/auth";
-import { LogOut, Shield, UserRound } from "lucide-react";
+import { LogOut, Menu, Shield, UserRound } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -58,22 +58,6 @@ export function TopNav() {
           <NavLink href="/blog" active={pathname?.startsWith("/blog") ?? false}>
             Blog
           </NavLink>
-          {user && !user.isGuest && (
-            <NavLink
-              href="/dashboard"
-              active={pathname?.startsWith("/dashboard") ?? false}
-            >
-              Dashboard
-            </NavLink>
-          )}
-          {(user?.isReviewer || user?.isAdmin) && (
-            <NavLink
-              href="/admin"
-              active={pathname?.startsWith("/admin") ?? false}
-            >
-              {user?.isAdmin ? "Admin" : "Review"}
-            </NavLink>
-          )}
         </nav>
 
         {user ? (
@@ -106,6 +90,7 @@ export function TopNav() {
                   <DropdownMenuSeparator />
                 </>
               )}
+              <PublicItems onGo={(href) => router.push(href)} />
               <DropdownMenuItem onClick={handleLogout}>
                 <LogOut size={16} />
                 <span>
@@ -115,15 +100,50 @@ export function TopNav() {
             </DropdownMenuContent>
           </DropdownMenu>
         ) : (
-          <Link
-            href="/login"
-            className="px-4 py-2 rounded-[10px] bg-kelele-dark text-white font-semibold text-sm hover:bg-kelele-dark/90 transition-colors"
-          >
-            Sign in
-          </Link>
+          <>
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                aria-label="Menu"
+                className="md:hidden mr-2 w-10 h-10 flex items-center justify-center rounded-full hover:bg-kelele-gray-light transition-colors"
+              >
+                <Menu size={20} />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-52">
+                <PublicItems onGo={(href) => router.push(href)} last />
+              </DropdownMenuContent>
+            </DropdownMenu>
+            <Link
+              href="/login"
+              className="px-4 py-2 rounded-[10px] bg-kelele-dark text-white font-semibold text-sm hover:bg-kelele-dark/90 transition-colors"
+            >
+              Sign in
+            </Link>
+          </>
         )}
       </div>
     </header>
+  );
+}
+
+// The top bar's page links are hidden below md, so on a phone the menu is the
+// only way to reach them. They are hidden again on a wider screen, where the
+// bar shows them.
+const PUBLIC_PAGES = [
+  { href: "/", label: "Gallery" },
+  { href: "/about", label: "About" },
+  { href: "/blog", label: "Blog" },
+];
+
+function PublicItems({ onGo, last = false }: { onGo: (href: string) => void; last?: boolean }) {
+  return (
+    <>
+      {PUBLIC_PAGES.map((page) => (
+        <DropdownMenuItem key={page.href} className="md:hidden" onClick={() => onGo(page.href)}>
+          {page.label}
+        </DropdownMenuItem>
+      ))}
+      {!last && <DropdownMenuSeparator className="md:hidden" />}
+    </>
   );
 }
 
