@@ -758,6 +758,7 @@ function ReviewPanel({
               contact={contactFromCreator(shown)}
               label="View full profile"
               note="This is how the profile will look once it is published. Only reviewers and the applicant can see it now."
+              side
             />
           </div>
         </div>
