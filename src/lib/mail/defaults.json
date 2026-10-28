@@ -20,12 +20,12 @@
     "body": "Hi {{first_name}},\n\nGood news. Your application has been reviewed and you are now listed on Kelele Genius as an emerging creative. Your profile is live, and people looking for a {{skill}} can find you.\n\n{{feedback}}\n\nSee your profile and keep it up to date here: {{dashboard_url}}\n\nWelcome to the collective.\n\nGenius Team"
   },
   "decision_not_yet": {
-    "subject": "Your Kelele Collective Application",
-    "body": "Hi {{name}},\n\nThanks for applying to be listed on Kelele Collective. We're glad you want to be part of this.\n\nAfter reviewing your profile, we're not able to verify you just yet. Here's why:\n\n{{feedback}}\n\nThis isn't a \"no\", it's a \"not yet.\" You're welcome to reapply in 3-6 months with updated work. In the meantime, keep creating.\n\nIf you'd like feedback or mentorship, join us at our next Multimedia Meetup. Details at kelelecollective.org.\n\nBest,\nGenius Team"
+    "subject": "Your Kelele Genius application",
+    "body": "Hi {{name}},\n\nThanks for applying to be listed on Kelele Genius. We're glad you want to be part of this.\n\nAfter reviewing your profile, we're not able to verify you just yet. Here's why:\n\n{{feedback}}\n\nThis isn't a \"no\", it's a \"not yet.\" You're welcome to reapply in 3-6 months with updated work. In the meantime, keep creating.\n\nIf you'd like feedback or mentorship, join us at our next Multimedia Meetup. Details at kelelecollective.org.\n\nBest,\nGenius Team"
   },
   "decision_rejected": {
     "subject": "Your Kelele Genius application",
-    "body": "Hi {{first_name}},\n\nThank you for applying to be listed on Kelele Genius, and for the time you put into your application.\n\nAfter reviewing it, we are not able to list your profile.\n\n{{feedback}}\n\nYou are welcome to apply again from {{reapply_date}}.\n\nGenius Team"
+    "body": "Hi {{first_name}},\n\nThank you for applying to be listed on Kelele Genius, and for the time you put into your application.\n\nAfter reviewing it, we are not able to list your profile.\n\n{{feedback}}\n\nGenius Team"
   },
   "visibility_published": {
     "subject": "Your Kelele Genius profile is live",
