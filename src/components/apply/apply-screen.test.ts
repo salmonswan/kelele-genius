@@ -120,4 +120,19 @@ describe("resolveApplyScreen", () => {
       resolveApplyScreen({ ...base, isSignedIn: true, joining: false, grantState: "needed" }),
     ).toBe("invite-code");
   });
+
+  it("holds a new application on the spinner until the account is known to have none", () => {
+    const signedIn = { ...base, isSignedIn: true, grantState: "granted" as const };
+    expect(resolveApplyScreen({ ...signedIn, existing: "checking" })).toBe("auth-loading");
+    expect(resolveApplyScreen({ ...signedIn, existing: "failed" })).toBe("existing-check-failed");
+    expect(resolveApplyScreen({ ...signedIn, existing: "none" })).toBe("form");
+  });
+
+  it("does not let the lookup hide the join screen mid-join or hold up an edit", () => {
+    expect(resolveApplyScreen({ ...base, joining: true, existing: "checking" })).toBe("join");
+    expect(resolveApplyScreen({ ...base, isSignedIn: false, existing: "checking" })).toBe("join");
+    expect(
+      resolveApplyScreen({ ...base, isSignedIn: true, editMode: true, skipGrantCheck: true, existing: "checking" }),
+    ).toBe("form");
+  });
 });

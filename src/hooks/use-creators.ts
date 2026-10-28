@@ -88,11 +88,12 @@ export function useReviewCreators(
 export function useMyCreator(uid: string | null | undefined): {
   creator: Creator | null;
   isLoading: boolean;
+  error: unknown;
 } {
-  const { creators, isLoading } = useCreatorSubscription(
+  const { creators, isLoading, error } = useCreatorSubscription(
     ["creators", "mine", uid ?? "none"],
     (onNext, onError) => subscribeMyCreators(uid ?? "", onNext, onError),
     Boolean(uid),
   );
-  return { creator: creators[0] ?? null, isLoading };
+  return { creator: creators[0] ?? null, isLoading, error };
 }
