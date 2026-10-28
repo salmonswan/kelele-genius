@@ -21,7 +21,7 @@
   },
   "decision_not_yet": {
     "subject": "Your Kelele Genius application",
-    "body": "Hi {{name}},\n\nThanks for applying to be listed on Kelele Genius. We're glad you want to be part of this.\n\nAfter reviewing your profile, we're not able to verify you just yet. Here's why:\n\n{{feedback}}\n\nThis isn't a \"no\", it's a \"not yet.\" You're welcome to reapply in 3-6 months with updated work. In the meantime, keep creating.\n\nIf you'd like feedback or mentorship, join us at our next Multimedia Meetup. Details at kelelecollective.org.\n\nBest,\nGenius Team"
+    "body": "Hi {{first_name}},\n\nThanks for applying to be listed on Kelele Genius. We're glad you want to be part of this.\n\nAfter reviewing your profile, we're not able to verify you just yet. Here's why:\n\n{{feedback}}\n\nThis isn't a \"no\", it's a \"not yet.\" You're welcome to reapply in 3-6 months with updated work. In the meantime, keep creating.\n\nIf you'd like feedback or mentorship, join us at our next Multimedia Meetup. Details at kelelecollective.org.\n\nBest,\nGenius Team"
   },
   "decision_rejected": {
     "subject": "Your Kelele Genius application",
