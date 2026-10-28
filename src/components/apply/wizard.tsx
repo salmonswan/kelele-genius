@@ -19,7 +19,7 @@ import {
   type ImageEntry,
   type SetForm,
 } from "@/lib/apply/schema";
-import { applicationToForm, contactToForm } from "@/lib/apply/converters";
+import { applicationToForm, contactToForm, creatorToApplyForm } from "@/lib/apply/converters";
 import { buildCreatorDraft } from "@/lib/apply/build-draft";
 import { uploadSummary } from "@/lib/apply/uploads";
 import { softwareList } from "@/lib/constants";
@@ -31,6 +31,7 @@ import {
 } from "@/lib/firestore/creators";
 
 import { auth } from "@/lib/firebase/client";
+import { useMyCreator } from "@/hooks/use-creators";
 import { useAuthStore, useCurrentUser } from "@/stores/auth";
 import { StepAbout } from "./step-about";
 import { StepSkills } from "./step-skills";
@@ -86,14 +87,53 @@ interface ApplyWizardProps {
   contactEmail?: string | null;
 }
 
-export function ApplyWizard({
+// One application per account. /apply used to give every visitor a blank
+// form, so an applicant who came back to it (from the sign-in screen or
+// their invite link) made a second application rather than editing the
+// first. Now an account that already has one gets it back to edit, exactly
+// as Edit profile on the dashboard opens it.
+export function ApplyWizard(props: ApplyWizardProps = {}) {
+  const user = useCurrentUser();
+  const uid = !props.editCreatorId && user && !user.isGuest ? user.uid : null;
+  const { creator, isLoading, error } = useMyCreator(uid);
+
+  // Decided once per account, at the first answer. The record this
+  // account is about to submit shows up in the same lookup, and must not
+  // swap the success screen for an edit of it.
+  const [decided, setDecided] = useState<{ uid: string; id: string | null } | null>(null);
+  if (uid && !isLoading && !error && decided?.uid !== uid) {
+    setDecided({ uid, id: creator?.id ?? null });
+  }
+
+  if (props.editCreatorId) return <WizardBody {...props} />;
+  const mine = decided?.uid === uid ? decided : null;
+  if (mine?.id && creator?.id === mine.id) {
+    return (
+      <WizardBody
+        {...props}
+        key={creator.id}
+        initialForm={creatorToApplyForm(creator)}
+        editCreatorId={creator.id}
+        returning
+      />
+    );
+  }
+  // A record found earlier but missing from this snapshot is still theirs:
+  // wait for it rather than fall back to a blank form.
+  const existing = !uid || (mine && !mine.id) ? "none" : error ? "failed" : "checking";
+  return <WizardBody {...props} existing={existing} />;
+}
+
+function WizardBody({
   initialForm,
   editCreatorId,
   onClose,
   onSuccess,
   inviteCode,
   contactEmail,
-}: ApplyWizardProps = {}) {
+  existing,
+  returning = false,
+}: ApplyWizardProps & { existing?: "checking" | "none" | "failed"; returning?: boolean }) {
   const router = useRouter();
   const user = useCurrentUser();
   const authLoading = useAuthStore((s) => s.loading);
@@ -368,6 +408,7 @@ export function ApplyWizard({
     joining,
     grantState,
     submitted,
+    existing,
   });
 
   if (screen === "auth-loading") return <AuthLoadingScreen />;
@@ -385,6 +426,16 @@ export function ApplyWizard({
           setGrant({ uid: newUid, state: "granted" });
           setJoining(false);
         }}
+        onClose={onClose}
+      />
+    );
+  }
+
+  if (screen === "existing-check-failed") {
+    return (
+      <GrantCheckFailed
+        title="We could not check for your application"
+        onRetry={() => window.location.reload()}
         onClose={onClose}
       />
     );
@@ -451,6 +502,15 @@ export function ApplyWizard({
               locked: a value typed into an empty box would be kept over the
               stored one, and a Continue on the first step would complain
               about an email address that is simply not here yet. */}
+          {returning && step === 0 && (
+            <p
+              role="status"
+              className="mb-4 rounded-[10px] px-4 py-3 text-[13px] font-medium bg-kelele-gray-light text-kelele-dark"
+            >
+              You have already applied, so this is your application. Changes
+              you save here update it.
+            </p>
+          )}
           {needsConfirmedAddress && !address.checking && !address.confirmed && (
             <AddressConfirmBanner
               email={user?.email ?? ""}
@@ -702,9 +762,11 @@ function SignInRequired({
 }
 
 function GrantCheckFailed({
+  title = "We could not check your invite",
   onRetry,
   onClose,
 }: {
+  title?: string;
   onRetry: () => void;
   onClose?: () => void;
 }) {
@@ -737,7 +799,7 @@ function GrantCheckFailed({
             <AlertCircle size={28} className="text-kelele-pink" />
           </div>
           <h1 className="mt-6 font-heading font-bold text-2xl text-kelele-dark">
-            We could not check your invite
+            {title}
           </h1>
           <p className="mt-3 text-sm text-kelele-gray-mid leading-relaxed">
             Check your connection and try again.

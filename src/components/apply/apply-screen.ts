@@ -18,6 +18,7 @@ export type ApplyScreen =
   | "sign-in-required"
   | "join"
   | "grant-check-failed"
+  | "existing-check-failed"
   | "invite-code"
   | "submitted"
   | "form";
@@ -30,6 +31,9 @@ export interface ApplyScreenInput {
   joining: boolean;
   grantState: GrantState;
   submitted: boolean;
+  // A new application waits until the account is known to have none yet.
+  // "checking" while that lookup runs, "failed" if it could not be made.
+  existing?: "checking" | "none" | "failed";
 }
 
 // The one place that decides which of the wizard's screens is on show. The
@@ -48,10 +52,16 @@ export interface ApplyScreenInput {
 // error, no matter what the auth store is doing underneath it.
 export function resolveApplyScreen(input: ApplyScreenInput): ApplyScreen {
   const { authLoading, isSignedIn, editMode, skipGrantCheck, joining, grantState, submitted } = input;
+  const existing = input.existing ?? "none";
   if (!editMode && joining) return "join";
   if (authLoading) return "auth-loading";
   if (!isSignedIn && editMode) return "sign-in-required";
   if (!editMode && !isSignedIn) return "join";
+  // An account that already applied is given its own application to edit
+  // (ApplyWizard does that), so a blank form must not show before the
+  // lookup has answered. Submitting it would make a second application.
+  if (!editMode && existing === "checking") return "auth-loading";
+  if (!editMode && existing === "failed") return "existing-check-failed";
   if (!skipGrantCheck && grantState === "checking") return "auth-loading";
   if (!skipGrantCheck && grantState === "error") return "grant-check-failed";
   if (!skipGrantCheck && grantState === "needed") return "invite-code";

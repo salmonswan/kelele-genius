@@ -111,6 +111,15 @@ a preview cannot drift from what gets saved. Keep it that way.
 
 The composite index on `creators` over `isPublic` then `status` is required by the public query. Rules and indexes are deployed explicitly with `npx firebase-tools deploy --only firestore:rules,firestore:indexes --project <staging|prod>`, never by the GitHub Actions pipeline.
 
+One account holds one application. `/apply` looks up the account's own
+record first (`ApplyWizard` in `src/components/apply/wizard.tsx`) and, if
+there is one, opens it to edit exactly as Edit profile does. The blank form
+waits for that answer, and a failed lookup shows a retry screen rather than
+a blank form. Before this, an applicant who came back through the sign-in
+screen or their invite link got a blank form, and production gained a
+second application from one person on 2026-10-27. The rules do not enforce
+one per account; this check in the form is the only guard.
+
 Submitting an application switches the account from "finder" to "creative", through `/api/apply/creative-role`, since `firestore.rules` stops a user changing their own role and the switch has to happen server-side. Sign-in re-runs the same check, so a switch that failed at submit time heals itself the next time the person signs in. This route must never grant or remove "admin".
 
 What an account IS and what it MAY DO are separate fields. `role` is
