@@ -366,28 +366,34 @@ function RowHeader({
       className="w-full text-left px-4 py-3 flex items-center gap-3.5 hover:bg-kelele-gray-light/70"
     >
       <RowAvatar creator={creator} />
-      <div className="flex-1 min-w-0">
-        <div className="text-sm font-semibold text-kelele-dark truncate">
-          {creator.name}
+      {/* On a phone the badges go under the name. Beside it, three badges
+          left the name no room at all. */}
+      <div className="flex-1 min-w-0 sm:flex sm:items-center sm:gap-3">
+        <div className="min-w-0 sm:flex-1">
+          <div className="text-sm font-semibold text-kelele-dark truncate">
+            {creator.name}
+          </div>
+          <div className="text-[13px] text-kelele-gray-mid truncate">
+            {creator.mainSkill.discipline} · {creator.location || "No district"}
+          </div>
         </div>
-        <div className="text-[13px] text-kelele-gray-mid truncate">
-          {creator.mainSkill.discipline} · {creator.location || "No district"}
+        <div className="mt-1.5 flex flex-wrap items-center gap-1.5 sm:mt-0 sm:flex-nowrap sm:shrink-0">
+          {adminsOnly && (
+            <span
+              title="The main skill saved on this application is not a current category, so no reviewer can open it."
+              className="px-2 py-0.5 rounded-full bg-kelele-orange-glow text-[11px] font-semibold text-kelele-orange"
+            >
+              Admins only
+            </span>
+          )}
+          <StatusBadge status={creator.status} />
+          {!creator.isPublic && (
+            <span className="px-2 py-0.5 rounded-full bg-kelele-gray-light text-[11px] font-semibold text-kelele-gray-mid">
+              Private
+            </span>
+          )}
         </div>
       </div>
-      {adminsOnly && (
-        <span
-          title="The main skill saved on this application is not a current category, so no reviewer can open it."
-          className="px-2 py-0.5 rounded-full bg-kelele-orange-glow text-[11px] font-semibold text-kelele-orange"
-        >
-          Admins only
-        </span>
-      )}
-      <StatusBadge status={creator.status} />
-      {!creator.isPublic && (
-        <span className="px-2 py-0.5 rounded-full bg-kelele-gray-light text-[11px] font-semibold text-kelele-gray-mid">
-          Private
-        </span>
-      )}
       {expanded ? (
         <ChevronUp size={18} className="text-kelele-gray-mid" />
       ) : (
