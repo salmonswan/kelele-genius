@@ -89,9 +89,13 @@ export function TopNav() {
             <DropdownMenuContent align="end" className="w-52">
               {!user.isGuest && (
                 <>
-                  <DropdownMenuItem onClick={() => router.push(`/profile/${user.uid}`)}>
+                  {/* Not /profile/{uid}: a profile page is keyed by the
+                      record's id, not the account's, and answers 404 until
+                      the profile is live. The dashboard holds the person's
+                      profile, and links to its page once it is live. */}
+                  <DropdownMenuItem onClick={() => router.push("/dashboard")}>
                     <UserRound size={16} />
-                    <span>My profile</span>
+                    <span>My dashboard</span>
                   </DropdownMenuItem>
                   {(user.isReviewer || user.isAdmin) && (
                     <DropdownMenuItem onClick={() => router.push("/admin")}>
