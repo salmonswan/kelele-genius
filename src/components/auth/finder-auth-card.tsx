@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
 import { Eye, EyeOff, Loader2 } from "lucide-react";
 import { signInWithEmailAndPassword } from "firebase/auth";
 import { FirebaseError } from "firebase/app";
@@ -12,6 +11,7 @@ import { startSession } from "@/lib/auth/start-session";
 import { authErrorMessage, FALLBACK_AUTH_ERROR } from "@/lib/auth/error-message";
 import { useAuthStore } from "@/stores/auth";
 import { AuthCard, AuthSmallPrint, LINK_BUTTON, PINK_BUTTON } from "./auth-card";
+import { TermsTick, TERMS_REFUSAL } from "./terms-tick";
 
 interface Props {
   mode: "login" | "signup";
@@ -52,7 +52,7 @@ export function FinderAuthCard({ mode, next = "/", onBack, onToggleMode }: Props
       return;
     }
     if (!isLogin && !agreed) {
-      setError("Tick the box to accept the Terms and Conditions and Privacy Policy");
+      setError(TERMS_REFUSAL);
       return;
     }
 
@@ -62,7 +62,7 @@ export function FinderAuthCard({ mode, next = "/", onBack, onToggleMode }: Props
         const cred = await signInWithEmailAndPassword(auth, trimmedEmail, password);
         await startSession(cred.user);
       } else {
-        const result = await createFinderAccount(name, trimmedEmail, password);
+        const result = await createFinderAccount(name, trimmedEmail, password, true);
         if (!result.ok) {
           setError(result.message);
           return;
@@ -161,21 +161,7 @@ export function FinderAuthCard({ mode, next = "/", onBack, onToggleMode }: Props
           </Field>
 
           {!isLogin && (
-            <label className="flex items-start gap-2.5 text-[12px] leading-snug text-white/80">
-              <input
-                id="auth-terms"
-                type="checkbox"
-                checked={agreed}
-                onChange={(e) => setAgreed(e.target.checked)}
-                className="mt-0.5 w-4 h-4 shrink-0 accent-kelele-pink"
-              />
-              <span>
-                I agree to the{" "}
-                <Link href="/terms" className="underline hover:text-white">Terms and Conditions</Link>{" "}
-                and{" "}
-                <Link href="/privacy" className="underline hover:text-white">Privacy Policy</Link>
-              </span>
-            </label>
+            <TermsTick id="auth-terms" checked={agreed} onChange={setAgreed} tone="dark" />
           )}
 
           <button type="submit" disabled={loading} className={`mt-2 py-2.5 text-sm w-full ${PINK_BUTTON}`}>

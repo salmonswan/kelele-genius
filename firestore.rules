@@ -72,12 +72,16 @@ service cloud.firestore {
         && request.resource.data.role in ['finder', 'creative']
         && request.resource.data.get('isAdmin', false) == false
         && request.resource.data.get('isReviewer', false) == false
-        && request.resource.data.get('reviewCategories', []).size() == 0;
+        && request.resource.data.get('reviewCategories', []).size() == 0
+        // Every new account records when its Terms and Privacy tick was
+        // given, in the server's own time, so it cannot be backdated.
+        && request.resource.data.termsAcceptedAt == request.time;
 
       allow update: if isAdmin()
         || (isSignedIn()
             && request.auth.uid == uid
             && request.resource.data.role == resource.data.role
+            && request.resource.data.get('termsAcceptedAt', null) == resource.data.get('termsAcceptedAt', null)
             && keepsOwnPowers());
 
       allow delete: if isAdmin();

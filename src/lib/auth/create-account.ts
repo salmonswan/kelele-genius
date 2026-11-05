@@ -29,7 +29,12 @@ export async function createFinderAccount(
   name: string,
   email: string,
   password: string,
+  // Only ever true: the caller must have shown the terms tick and had it
+  // ticked. The time is stamped by the server, and the rules refuse a
+  // users/{uid} document without it.
+  acceptedTerms: true,
 ): Promise<CreateAccountResult> {
+  if (acceptedTerms !== true) return { ok: false, message: "Accept the Terms and Conditions and Privacy Policy first." };
   const trimmedName = name.trim();
   const trimmedEmail = email.trim();
 
@@ -53,6 +58,7 @@ export async function createFinderAccount(
       initials: buildInitials(trimmedName),
       bookmarks: [],
       createdAt: serverTimestamp(),
+      termsAcceptedAt: serverTimestamp(),
     });
   } catch (writeErr) {
     const rolledBack = await rollbackCreatedAccount(user, auth.currentUser?.uid);
