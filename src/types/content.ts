@@ -6,6 +6,9 @@ export interface AboutPage {
   heading: string | null;
   // WYSIWYG fields arrive as HTML and are sanitised at render, never here.
   intro: string | null;
+  // Null when no picture is set, or when the file it pointed at was deleted.
+  team_image: { id: string; width: number | null; height: number | null } | null;
+  team_image_alt: string | null;
 }
 
 export interface FaqEntry {

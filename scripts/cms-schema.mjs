@@ -142,6 +142,22 @@ const COLLECTIONS = [
       PRIMARY_KEY,
       textField("heading", 1, { required: true, note: "The large headline at the top of the page." }),
       richTextField("intro", 2, { required: true, note: "The paragraph under the headline." }),
+      {
+        field: "team_image",
+        type: "uuid",
+        meta: {
+          sort: 3,
+          interface: "file-image",
+          special: ["file"],
+          width: "half",
+          note: "Shown under \"Who is behind Genius?\" in place of the team cards, full width, in its own shape. Leave empty to show the cards.",
+        },
+        schema: { is_nullable: true },
+      },
+      textField("team_image_alt", 4, {
+        width: "half",
+        note: "Describes the picture for screen readers and for when it fails to load.",
+      }),
     ],
   },
   {
@@ -317,6 +333,13 @@ const COLLECTIONS = [
 // as a uuid column with a foreign key into directus_files; creating the column
 // alone leaves the field half built.
 const RELATIONS = [
+  {
+    collection: "about_page",
+    field: "team_image",
+    related_collection: "directus_files",
+    meta: { sort_field: null },
+    schema: { on_delete: "SET NULL" },
+  },
   {
     collection: "posts",
     field: "cover_image",

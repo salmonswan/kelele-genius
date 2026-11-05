@@ -1,5 +1,8 @@
 import { FaqAccordion, type FaqItem } from "@/components/about/faq-accordion";
+import Image from "next/image";
+import { ImageErrorGuard } from "@/components/content/image-error-guard";
 import { RichText } from "@/components/content/rich-text";
+import { assetUrl } from "@/cms/env";
 import { cmsFetch, isProductionBuildPhase } from "@/cms/fetch";
 import { ABOUT_PAGE_QUERY, FAQ_QUERY, TEAM_QUERY } from "@/cms/queries";
 import { TAG_ABOUT } from "@/cms/tags";
@@ -55,6 +58,7 @@ export default async function AboutPage() {
   const { page, faqs, team } = content;
   const heading = page?.heading ?? null;
   const intro = page?.intro ?? null;
+  const teamImage = page?.team_image ?? null;
 
   // FaqAccordion takes a ReactNode answer, so the rendered rich text is handed
   // straight to it and the accordion itself needs no change.
@@ -84,29 +88,47 @@ export default async function AboutPage() {
         </>
       ) : null}
 
-      {team.length > 0 ? (
+      {teamImage || team.length > 0 ? (
         <>
           <h2 className="mt-12 font-heading font-bold text-2xl text-kelele-dark">
             Who is behind Genius?
           </h2>
-          <div className="mt-4 grid gap-4 sm:grid-cols-2">
-            {team.map((member) => (
-              <div
-                key={member.id}
-                className="flex flex-col items-center text-center bg-white rounded-2xl border border-kelele-gray-border p-6"
-              >
-                <div className="w-16 h-16 rounded-full bg-kelele-pink text-white flex items-center justify-center font-heading font-bold text-lg">
-                  {member.initials}
+          {teamImage ? (
+            // The team picture replaces the cards. The cards stay only until
+            // a picture is set, so the section is never empty. ImageErrorGuard
+            // hides the picture if its file has gone rather than leaving a
+            // broken frame. A picture with no recorded size is drawn at 4:3
+            // until it loads.
+            <ImageErrorGuard>
+              <Image
+                src={assetUrl(teamImage.id)}
+                alt={page?.team_image_alt ?? ""}
+                width={teamImage.width ?? 1600}
+                height={teamImage.height ?? 1200}
+                sizes="(min-width: 768px) 672px, 100vw"
+                className="mt-4 h-auto w-full rounded-2xl"
+              />
+            </ImageErrorGuard>
+          ) : (
+            <div className="mt-4 grid gap-4 sm:grid-cols-2">
+              {team.map((member) => (
+                <div
+                  key={member.id}
+                  className="flex flex-col items-center text-center bg-white rounded-2xl border border-kelele-gray-border p-6"
+                >
+                  <div className="w-16 h-16 rounded-full bg-kelele-pink text-white flex items-center justify-center font-heading font-bold text-lg">
+                    {member.initials}
+                  </div>
+                  <div className="mt-3 font-heading font-semibold text-kelele-dark">
+                    {member.name}
+                  </div>
+                  <div className="mt-1 text-sm text-kelele-gray-mid leading-relaxed">
+                    {member.role}
+                  </div>
                 </div>
-                <div className="mt-3 font-heading font-semibold text-kelele-dark">
-                  {member.name}
-                </div>
-                <div className="mt-1 text-sm text-kelele-gray-mid leading-relaxed">
-                  {member.role}
-                </div>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
         </>
       ) : null}
     </div>
