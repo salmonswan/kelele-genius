@@ -5,7 +5,7 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-body);
+  --font-sans: var(--font-headline);
   --font-heading: var(--font-headline);
   --font-display: var(--font-gothic);
 
@@ -38,6 +38,9 @@
   --color-kelele-gray-light: #f6f6f9;
   --color-kelele-gray-border: #e8e8ee;
   --color-kelele-gray-mid: #888899;
+  /* Paragraphs people read at length. gray-mid is 3.5:1 on white, under the
+     4.5:1 that body text needs, so it stays for dates and labels only. */
+  --color-kelele-gray-text: #4a4a5e;
   --color-kelele-green: #22c55e;
   --color-kelele-green-glow: #ecfdf5;
   --color-kelele-orange: #f59e0b;
@@ -80,7 +83,7 @@
     @apply border-border outline-ring/50;
   }
   html {
-    font-family: var(--font-body), system-ui, sans-serif;
+    font-family: var(--font-headline), system-ui, sans-serif;
   }
   body {
     @apply bg-background text-foreground antialiased;

@@ -84,4 +84,43 @@ describe("sanitizeRichText", () => {
     const out = sanitizeRichText('<a href="tel:+256700000000">call us</a>');
     expect(out).not.toContain("target");
   });
+
+  describe("picture positions", () => {
+    const img = (style: string) => sanitizeRichText(`<p><img src="https://cms.example.test/assets/a.jpg" alt="x" style="${style}"></p>`);
+
+    it("reads the editor's align left, right and centre into a class", () => {
+      expect(img("float: left;")).toContain('class="align-left"');
+      expect(img("float: right;")).toContain('class="align-right"');
+      expect(img("display: block; margin-left: auto; margin-right: auto;")).toContain('class="align-center"');
+      expect(img("margin: 0 auto")).toContain('class="align-center"');
+    });
+
+    it("leaves a picture with no position full width, with no class", () => {
+      const out = sanitizeRichText('<img src="https://cms.example.test/assets/a.jpg" alt="x">');
+      expect(out).toBe('<img src="https://cms.example.test/assets/a.jpg" loading="lazy" alt="x" />');
+    });
+
+    it("never keeps the style itself, whatever else it carries", () => {
+      const out = img("float: left; position: fixed; inset: 0; z-index: 9999; background: url(https://evil.test/x)");
+      expect(out).toContain('class="align-left"');
+      expect(out).not.toContain("style");
+      expect(out).not.toContain("evil");
+    });
+
+    it("drops a class typed by hand, including one of the position names", () => {
+      expect(sanitizeRichText('<img src="https://cms.example.test/a.jpg" class="align-left fixed inset-0">')).not.toContain("class");
+    });
+
+    it("takes an access token off a picture address and keeps the rest of it", () => {
+      const out = sanitizeRichText('<img src="https://cms.example.test/assets/a.jpg?width=800&access_token=secret123">');
+      expect(out).not.toContain("secret123");
+      expect(out).toContain("width=800");
+    });
+
+    it("keeps a picture address with no token exactly as it was", () => {
+      const src = "https://cms.example.test/assets/a.jpg?width=1200&height=800";
+      expect(sanitizeRichText(`<img src="${src}">`)).toContain(`src="${src.replace("&", "&amp;")}"`);
+    });
+  });
 });
+

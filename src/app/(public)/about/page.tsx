@@ -71,7 +71,7 @@ export default async function AboutPage() {
         </h1>
       ) : null}
 
-      <div className="mt-4 text-kelele-gray-mid">
+      <div className="mt-4 text-kelele-gray-text">
         <RichText value={intro} />
       </div>
 

@@ -26,7 +26,7 @@ export function FaqAccordion({ items }: { items: FaqItem[] }) {
               />
             </Accordion.Trigger>
           </Accordion.Header>
-          <Accordion.Panel className="text-sm text-kelele-gray-mid leading-relaxed">
+          <Accordion.Panel className="text-sm text-kelele-gray-text leading-relaxed">
             <div className="pb-4">{item.answer}</div>
           </Accordion.Panel>
         </Accordion.Item>

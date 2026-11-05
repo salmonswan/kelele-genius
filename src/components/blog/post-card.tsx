@@ -34,7 +34,7 @@ export function PostCard({ post }: { post: PostListItem }) {
       <div className="p-6">
         <h2 className="font-heading font-semibold text-lg text-kelele-dark">{post.title}</h2>
         {post.excerpt ? (
-          <p className="mt-2 text-sm text-kelele-gray-mid leading-relaxed">{post.excerpt}</p>
+          <p className="mt-2 text-sm text-kelele-gray-text leading-relaxed">{post.excerpt}</p>
         ) : null}
         {published || post.author_name ? (
           <p className="mt-3 text-xs text-kelele-gray-mid">

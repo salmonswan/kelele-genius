@@ -22,6 +22,49 @@ const ALLOWED_TAGS = [
   "br",
 ];
 
+// The three positions a picture can take, besides the default full width.
+// The editor's align buttons save a position as an inline style. Styles are
+// never kept, because an editor could paste any styling at all through them,
+// so the position is read out of the style and becomes one of these classes.
+// RichText draws them.
+export const IMAGE_ALIGN_CLASSES = ["align-left", "align-center", "align-right"] as const;
+
+function alignFromStyle(style: string | undefined): string | null {
+  const rules = new Map<string, string>();
+  for (const part of (style ?? "").split(";")) {
+    const [name, ...rest] = part.split(":");
+    if (!name || rest.length === 0) continue;
+    rules.set(name.trim().toLowerCase(), rest.join(":").trim().toLowerCase());
+  }
+  const float = rules.get("float");
+  if (float === "left") return "align-left";
+  if (float === "right") return "align-right";
+  const auto = (v: string | undefined) => v === "auto";
+  const margin = rules.get("margin")?.split(/\s+/) ?? [];
+  if (
+    (auto(rules.get("margin-left")) && auto(rules.get("margin-right"))) ||
+    (margin.length >= 2 && auto(margin[1]) && auto(margin[margin.length === 4 ? 3 : 1]))
+  ) {
+    return "align-center";
+  }
+  return null;
+}
+
+// Directus can put an access token on an asset address when the field is set
+// up with one. A token in a public page is readable by every visitor, so it
+// is taken off whatever the field says.
+function withoutToken(src: string | undefined): string {
+  if (!src) return "";
+  try {
+    const url = new URL(src);
+    if (!url.searchParams.has("access_token")) return src;
+    url.searchParams.delete("access_token");
+    return url.toString();
+  } catch {
+    return src;
+  }
+}
+
 export function sanitizeRichText(html: string | null | undefined): string {
   if (!html) return "";
 
@@ -29,8 +72,9 @@ export function sanitizeRichText(html: string | null | undefined): string {
     allowedTags: ALLOWED_TAGS,
     allowedAttributes: {
       a: ["href", "target", "rel"],
-      img: ["src", "alt", "width", "height", "loading"],
+      img: ["src", "alt", "width", "height", "loading", "class"],
     },
+    allowedClasses: { img: [...IMAGE_ALIGN_CLASSES] },
     allowedSchemes: ["http", "https", "mailto", "tel"],
     // An image loaded over a scheme we do not control is not worth the risk,
     // and every image the editor inserts comes from Directus over https.
@@ -66,10 +110,15 @@ export function sanitizeRichText(html: string | null | undefined): string {
         // rule "internal links stay in this tab" would hold only sometimes.
         return { tagName: "a", attribs: next };
       },
-      img: (tagName, attribs) => ({
-        tagName: "img",
-        attribs: { ...attribs, loading: "lazy" },
-      }),
+      img: (tagName, attribs) => {
+        // Rebuilt rather than spread, so a class the editor typed by hand
+        // cannot ride along: only the position read from the style survives.
+        const next: sanitizeHtml.Attributes = { src: withoutToken(attribs.src), loading: "lazy" };
+        for (const key of ["alt", "width", "height"]) if (attribs[key] !== undefined) next[key] = attribs[key];
+        const align = alignFromStyle(attribs.style);
+        if (align) next.class = align;
+        return { tagName: "img", attribs: next };
+      },
     },
   });
 }

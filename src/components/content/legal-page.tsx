@@ -14,7 +14,7 @@ import { ImageErrorGuard } from "./image-error-guard";
 // first block is 24px below it, which lands each element in the same place.
 // The intro's italics come from the <em> the editor wraps it in.
 const LEGAL_BODY_CLASS = [
-  "mt-8 text-sm text-kelele-gray-mid",
+  "mt-8 text-sm text-kelele-gray-text",
   "[&>*+*]:mt-2 [&>*+h2]:mt-6 [&>*+h3]:mt-6",
   "[&_p]:leading-relaxed",
   "[&_h2]:font-heading [&_h2]:font-semibold [&_h2]:text-lg [&_h2]:text-kelele-dark",
