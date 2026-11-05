@@ -10,7 +10,7 @@ import { createFinderAccount } from "@/lib/auth/create-account";
 import { startSession } from "@/lib/auth/start-session";
 import { authErrorMessage, FALLBACK_AUTH_ERROR } from "@/lib/auth/error-message";
 import { useAuthStore } from "@/stores/auth";
-import { AuthCard, AuthSmallPrint, LINK_BUTTON, PINK_BUTTON } from "./auth-card";
+import { AuthCard, AuthSmallPrint, DISPLAY_HEADING, LINK_BUTTON, PINK_BUTTON } from "./auth-card";
 import { TermsTick, TERMS_REFUSAL } from "./terms-tick";
 
 interface Props {
@@ -96,18 +96,18 @@ export function FinderAuthCard({ mode, next = "/", onBack, onToggleMode }: Props
     ? "Sign in to see all details of creators and save your favourites."
     : next.startsWith("/apply")
       ? "Create an account to start your creator application."
-      : "Create a free account lets you access all details of creators and save your favourites.";
+      : "Creating a free account lets you access all details of creators and save your favourites.";
 
   return (
-    <AuthCard onBack={onBack}>
+    <AuthCard onBack={onBack} width="max-w-[620px]">
       {isLogin ? (
-        <h1 className="mt-4 font-heading font-bold text-[26px] md:text-[30px]">Welcome back</h1>
+        <h1 className={`mt-4 text-[26px] md:text-[31px] text-[#F3F3F3] ${DISPLAY_HEADING}`}>Welcome back</h1>
       ) : (
         <h1 className="sr-only">Create an account</h1>
       )}
-      <p className={`${isLogin ? "mt-1" : "mt-10"} max-w-sm text-[13px] text-white/80`}>{intro}</p>
+      <p className={`${isLogin ? "mt-1" : "mt-10"} max-w-sm text-[15px] leading-tight tracking-[-0.03em] text-[#DEDEDE]`}>{intro}</p>
 
-      <div className="mt-6 w-full max-w-[320px] text-left">
+      <div className="mt-6 w-full max-w-[303px] text-left">
         {error && (
           <div role="alert" className="mb-4 px-3 py-2.5 rounded-lg bg-[#3a1424] border border-kelele-pink/60 text-sm text-white text-center">
             {error}
@@ -127,7 +127,7 @@ export function FinderAuthCard({ mode, next = "/", onBack, onToggleMode }: Props
             </Field>
           )}
 
-          <Field id="auth-email" label="Email">
+          <Field id="auth-email" label="E mail">
             <FieldInput
               id="auth-email"
               type="email"
@@ -145,7 +145,7 @@ export function FinderAuthCard({ mode, next = "/", onBack, onToggleMode }: Props
                 type={showPass ? "text" : "password"}
                 value={password}
                 onChange={(v) => setPassword(v)}
-                placeholder="Min. 6 characters"
+                placeholder="IAmGenius"
                 autoComplete={isLogin ? "current-password" : "new-password"}
                 pr={44}
               />
@@ -164,7 +164,7 @@ export function FinderAuthCard({ mode, next = "/", onBack, onToggleMode }: Props
             <TermsTick id="auth-terms" checked={agreed} onChange={setAgreed} tone="dark" />
           )}
 
-          <button type="submit" disabled={loading} className={`mt-2 py-2.5 text-sm w-full ${PINK_BUTTON}`}>
+          <button type="submit" disabled={loading} className={`mt-2 h-[40px] text-[15px] w-full ${PINK_BUTTON}`}>
             {loading ? (
               <Loader2 size={18} className="animate-spin" />
             ) : isLogin ? (
@@ -178,13 +178,13 @@ export function FinderAuthCard({ mode, next = "/", onBack, onToggleMode }: Props
             <button
               type="button"
               onClick={handleGuest}
-              className="py-2.5 rounded-full bg-white text-kelele-dark text-sm font-semibold hover:bg-white/90 outline-none focus-visible:ring-2 focus-visible:ring-kelele-pink focus-visible:ring-offset-2 focus-visible:ring-offset-[#1a162e] transition-colors"
+              className="h-[40px] rounded-full bg-white text-kelele-dark text-[15px] font-medium tracking-[-0.03em] hover:bg-white/90 outline-none focus-visible:ring-2 focus-visible:ring-kelele-pink focus-visible:ring-offset-2 focus-visible:ring-offset-[#1a162e] transition-colors"
             >
               Continue as Guest
             </button>
           )}
 
-          <div className="mt-2 flex items-center justify-center gap-1 text-[13px] text-white/75">
+          <div className="mt-2 flex items-center justify-center gap-1 text-[15px] tracking-[-0.03em] text-white">
             <span>{isLogin ? "No Account?" : "Have an account?"}</span>
             <button
               type="button"
@@ -208,7 +208,7 @@ export function FinderAuthCard({ mode, next = "/", onBack, onToggleMode }: Props
 function Field({ id, label, children }: { id: string; label: string; children: React.ReactNode }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <label htmlFor={id} className="text-[13px] font-semibold text-white">
+      <label htmlFor={id} className="text-[15px] font-bold text-[#DEDEDE]">
         {label}
       </label>
       {children}
@@ -243,7 +243,7 @@ function FieldInput({
       onChange={(e) => onChange(e.target.value)}
       placeholder={placeholder}
       autoComplete={autoComplete}
-      className="w-full px-4 py-2.5 rounded-[10px] bg-white/5 border border-white/40 text-sm text-white placeholder:text-white/40 focus:outline-none focus:border-kelele-pink focus:border-[1.5px] transition-colors"
+      className="w-full h-[53px] px-4 rounded-[10px] bg-transparent border border-[#ABABAB] text-[15px] tracking-[-0.03em] text-white placeholder:text-[#ABABAB]/70 focus:outline-none focus:border-[#FF2159] focus:border-[1.5px] transition-colors"
       style={pr ? { paddingRight: pr } : undefined}
     />
   );

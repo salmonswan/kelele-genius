@@ -18,7 +18,7 @@ export function TermsTick({
   onChange: (v: boolean) => void;
   tone: "dark" | "light";
 }) {
-  const text = tone === "dark" ? "text-white/80" : "text-kelele-gray-mid";
+  const text = tone === "dark" ? "text-[#DEDEDE]" : "text-kelele-gray-mid";
   const link = tone === "dark" ? "underline hover:text-white" : "underline text-kelele-dark hover:text-kelele-pink";
   return (
     <label htmlFor={id} className={`flex items-start gap-2.5 text-[12px] leading-snug text-left ${text}`}>

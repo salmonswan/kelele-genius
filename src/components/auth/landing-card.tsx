@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { AuthCard, AuthSmallPrint, LINK_BUTTON, PINK_BUTTON } from "./auth-card";
+import { AuthCard, AuthSmallPrint, DISPLAY_HEADING, LINK_BUTTON, PINK_BUTTON } from "./auth-card";
 
 interface Props {
   onFinderClick: () => void;
@@ -10,35 +10,35 @@ interface Props {
 
 export function LandingCard({ onFinderClick, onCreatorClick }: Props) {
   return (
-    <AuthCard width="max-w-[720px]">
+    <AuthCard width="max-w-[911px]">
       <Image
         src="/brand/genius-logo-url-neg.png"
         alt="Genius"
         width={1000}
         height={240}
-        className="w-full max-w-[300px] h-auto object-contain"
+        className="w-full max-w-[371px] h-auto object-contain"
         priority
       />
 
-      <h1 className="mt-8 font-heading font-bold text-[28px] md:text-[40px] leading-[1.1] text-kelele-pink">
+      <h1 className={`mt-8 text-[30px] md:text-[48px] text-[#FF2159] ${DISPLAY_HEADING}`}>
         The Best Multimedia
         <br />
         Talent for Every Project.
       </h1>
 
-      <p className="mt-3 text-sm md:text-base text-white/80">
+      <p className="mt-4 text-[15px] md:text-[21px] leading-none tracking-[-0.03em] text-white/70">
         Discovering Verified Creatives in Uganda was Never That Easy.
       </p>
 
       <button
         type="button"
         onClick={onFinderClick}
-        className={`mt-7 px-6 py-2.5 text-base ${PINK_BUTTON}`}
+        className={`mt-8 h-[56px] px-6 text-[18px] md:text-[21px] ${PINK_BUTTON}`}
       >
         Explore Ugandan Talent
       </button>
 
-      <p className="mt-12 text-sm text-white/85">
+      <p className="mt-12 text-[16px] md:text-[18px] font-medium tracking-[-0.03em] text-white">
         Creators onboarding:{" "}
         <button type="button" onClick={onCreatorClick} className={LINK_BUTTON}>
           this way!

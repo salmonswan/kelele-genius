@@ -46,8 +46,9 @@ export function AuthScreen({
           <div
             className="absolute inset-0 pointer-events-none"
             style={{
-              background:
-                "linear-gradient(135deg, rgba(232,84,124,0.45) 0%, rgba(214,51,132,0.55) 100%)",
+              // Figma Rectangle 58: #FF1A66 to #B3004D at 59%.
+              background: "linear-gradient(180deg, #FF1A66 0%, #B3004D 100%)",
+              opacity: 0.59,
             }}
           />
         </>

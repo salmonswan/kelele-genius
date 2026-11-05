@@ -3,7 +3,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { AuthCard, LINK_BUTTON, PINK_BUTTON } from "./auth-card";
+import { AuthCard, DISPLAY_HEADING, LINK_BUTTON, PINK_BUTTON } from "./auth-card";
 
 interface Props {
   contactEmail: string | null;
@@ -19,26 +19,26 @@ export function CreatorLandingCard({ contactEmail, next = "/apply", onBack }: Pr
   const applyTarget = next.startsWith("/apply") ? next : "/apply";
 
   return (
-    <AuthCard onBack={onBack} width="max-w-[640px]">
+    <AuthCard onBack={onBack} width="max-w-[747px]">
       <Image
         src="/brand/genius-logo-url-neg.png"
         alt="Genius"
         width={1000}
         height={240}
-        className="w-full max-w-[200px] h-auto object-contain"
+        className="w-full max-w-[260px] h-auto object-contain"
       />
 
-      <h1 className="mt-8 font-heading font-bold text-[26px] md:text-[32px] leading-[1.1]">
-        <span className="text-kelele-pink">Show your Genius.</span>
+      <h1 className={`mt-8 text-[26px] md:text-[35px] ${DISPLAY_HEADING}`}>
+        <span className="text-[#FF2159]">Show your Genius.</span>
         <br />
         Come on Board.
       </h1>
 
-      <div className="mt-5 flex flex-col gap-2 text-[13px] text-white/85">
-        <p className="font-semibold text-white">Set up your creator profile right here.</p>
+      <div className="mt-6 flex flex-col gap-2 text-[15px] leading-tight tracking-[-0.03em] text-white">
+        <p className="font-bold">Set up your creator profile right here.</p>
         <p>Every profile is evaluated before it&apos;s published.</p>
         <p>Genius is forever free for creators.</p>
-        <Link href="/about" className={`self-center font-normal ${LINK_BUTTON}`}>
+        <Link href="/about" className={`self-center ${LINK_BUTTON}`}>
           Read more about our concept.
         </Link>
       </div>
@@ -46,19 +46,19 @@ export function CreatorLandingCard({ contactEmail, next = "/apply", onBack }: Pr
       <button
         type="button"
         onClick={() => router.push(applyTarget)}
-        className={`mt-6 px-5 py-2 text-sm ${PINK_BUTTON}`}
+        className={`mt-7 h-[44px] px-6 text-[16px] ${PINK_BUTTON}`}
       >
         I have an invite code
       </button>
 
       {/* No contact link at all while the CMS field is empty. A placeholder
           address would read as broken to the one person who needs it. */}
-      <p className="mt-5 text-[13px] text-white/75">
+      <p className="mt-5 text-[15px] tracking-[-0.03em] text-white">
         Invitation only for now.
         {contactEmail && (
           <>
             {" "}No Code?{" "}
-            <a href={`mailto:${contactEmail}`} className={`font-normal ${LINK_BUTTON}`}>
+            <a href={`mailto:${contactEmail}`} className={LINK_BUTTON}>
               Reach out
             </a>
           </>
