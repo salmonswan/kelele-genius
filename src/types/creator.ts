@@ -59,6 +59,8 @@ export interface GalleryImage {
 export interface CreatorProject {
   id: string;
   title: string;
+  // A few lines about the job. Empty on projects saved before 2026-11-05.
+  description: string;
   videoUrls: string[];
   imageUrls: string[];
 }
@@ -269,6 +271,7 @@ function projectFromMap(m: unknown): CreatorProject {
   return {
     id: str(x.id),
     title: str(x.title),
+    description: str(x.description),
     videoUrls: strings(x.videoUrls),
     imageUrls: strings(x.imageUrls),
   };

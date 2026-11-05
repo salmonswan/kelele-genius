@@ -1,25 +1,31 @@
 import type { Metadata } from "next";
-import { Space_Grotesk, DM_Sans, Special_Gothic_Expanded_One } from "next/font/google";
+import localFont from "next/font/local";
 import { Providers } from "@/components/providers";
 import "./globals.css";
 
-const spaceGrotesk = Space_Grotesk({
+// The fonts live in ./fonts rather than being fetched from Google at build
+// time: a production build failed on 2026-11-05 when that fetch did. Latin
+// subset only, taken from Google Fonts (SIL Open Font License).
+const spaceGrotesk = localFont({
+  src: "./fonts/space-grotesk.woff2",
   variable: "--font-headline",
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
+  weight: "400 700",
+  display: "swap",
 });
 
 // The sign-in screens' headlines (Figma "Landing & Login Pages", 2026-11).
-const display = Special_Gothic_Expanded_One({
+const display = localFont({
+  src: "./fonts/special-gothic-expanded-one.woff2",
   variable: "--font-gothic",
-  subsets: ["latin"],
   weight: "400",
+  display: "swap",
 });
 
-const dmSans = DM_Sans({
+const dmSans = localFont({
+  src: "./fonts/dm-sans.woff2",
   variable: "--font-body",
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
+  weight: "400 700",
+  display: "swap",
 });
 
 export const metadata: Metadata = {

@@ -58,6 +58,7 @@ export function ApplicationDetails({ creator }: { creator: Creator }) {
       {creator.projects.map((p) => (
         <div key={p.id}>
           <Heading>Project: {p.title}</Heading>
+          {p.description && <p className="text-[13px] text-kelele-gray-mid whitespace-pre-line">{p.description}</p>}
           <Links urls={p.videoUrls} />
           <Thumbs urls={p.imageUrls} />
         </div>

@@ -90,16 +90,27 @@ describe("buildCreatorDraft", () => {
     const { creatorData } = buildCreatorDraft(
       form({
         projects: [
-          { title: " Wedding ", videoUrls: [" https://v/1 ", ""], images: [img("https://x/p1.jpg"), none] },
-          { title: "  ", videoUrls: [""], images: [none] },
+          { title: " Wedding ", description: "", videoUrls: [" https://v/1 ", ""], images: [img("https://x/p1.jpg"), none] },
+          { title: "  ", description: "", videoUrls: [""], images: [none] },
         ],
       }),
       urlOf,
       "",
     );
     expect(creatorData.projects).toEqual([
-      { id: "project_0", title: "Wedding", videoUrls: ["https://v/1"], imageUrls: ["https://x/p1.jpg"] },
+      { id: "project_0", title: "Wedding", description: "", videoUrls: ["https://v/1"], imageUrls: ["https://x/p1.jpg"] },
     ]);
+  });
+
+  it("saves a project's description, trimmed, and keeps a project that has only a description", () => {
+    const { creatorData } = buildCreatorDraft(
+      form({
+        projects: [{ title: "", description: "  Shot for MTN, three days in Jinja.  ", videoUrls: [""], images: [] }],
+      }),
+      urlOf,
+      "",
+    );
+    expect(creatorData.projects[0].description).toBe("Shot for MTN, three days in Jinja.");
   });
 
   it("drops side skills with no discipline, blank clients and half-filled links", () => {

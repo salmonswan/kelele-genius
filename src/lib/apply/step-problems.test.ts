@@ -174,13 +174,19 @@ describe("stepProblems", () => {
   });
 
   it("asks a project with content for a title, and ignores an untouched project", () => {
-    const touched = { title: "", videoUrls: ["https://vimeo.com/1"], images: [] };
-    const untouched = { title: "", videoUrls: [""], images: [] };
+    const touched = { title: "", description: "", videoUrls: ["https://vimeo.com/1"], images: [] };
+    const untouched = { title: "", description: "", videoUrls: [""], images: [] };
     expect(fields(5, { ...uploads, projects: [untouched, touched] })).toEqual(["project-1-title"]);
   });
 
+  it("refuses a project description over 300 characters, and takes one of exactly 300", () => {
+    const p = (description: string) => ({ title: "Campaign", description, videoUrls: [""], images: [] });
+    expect(fields(5, { ...uploads, projects: [p("x".repeat(301))] })).toEqual(["project-0-description"]);
+    expect(fields(5, { ...uploads, projects: [p("x".repeat(300))] })).toEqual([]);
+  });
+
   it("checks project video links", () => {
-    const p = { title: "Campaign", videoUrls: ["not a link"], images: [] };
+    const p = { title: "Campaign", description: "", videoUrls: ["not a link"], images: [] };
     expect(fields(5, { ...uploads, projects: [p] })).toEqual(["project-0-video-0"]);
   });
 
