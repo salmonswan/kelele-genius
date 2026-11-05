@@ -6,7 +6,16 @@ import type { CmsQuery } from "./url";
 // than a metered API, so the extra two cost nothing that matters.
 export const ABOUT_PAGE_QUERY: CmsQuery = {
   collection: "about_page",
-  fields: ["heading", "intro"],
+  // The picture's size comes along so the page can reserve its space before
+  // it loads, rather than the text below jumping down when it arrives.
+  fields: [
+    "heading",
+    "intro",
+    "team_image.id",
+    "team_image.width",
+    "team_image.height",
+    "team_image_alt",
+  ],
 };
 
 export const FAQ_QUERY: CmsQuery = {
