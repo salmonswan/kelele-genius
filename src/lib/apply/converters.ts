@@ -65,6 +65,7 @@ export function creatorToApplyForm(c: PublicCreator): ApplyForm {
     gallery,
     projects: c.projects.map((p) => ({
       title: p.title,
+      description: p.description,
       videoUrls: p.videoUrls.length ? [...p.videoUrls] : [""],
       images: p.imageUrls.map(saved),
     })),

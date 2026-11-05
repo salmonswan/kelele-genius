@@ -4,6 +4,7 @@ import { Plus, Trash2, X } from "lucide-react";
 import {
   emptyImage,
   MAX_GALLERY,
+  MAX_PROJECT_DESCRIPTION,
   MAX_PROJECT_IMAGES,
   MAX_PROJECT_VIDEOS,
   MAX_PROJECTS,
@@ -185,6 +186,17 @@ export function StepUploads({
               onChange={(title) => setProject(i, () => ({ title }))}
               placeholder='e.g. "MTN Brand Campaign"'
             />
+            <TextField
+              id={`apply-project-${i}-description`}
+              error={errors[`project-${i}-description`]}
+              label="Short description"
+              multiline
+              rows={3}
+              maxLength={MAX_PROJECT_DESCRIPTION}
+              value={p.description}
+              onChange={(description) => setProject(i, () => ({ description }))}
+              placeholder="What was the job, who was it for, and what did you do?"
+            />
             <div className="flex flex-col gap-1.5">
               <FieldLabel>Video links</FieldLabel>
               <LinkList
@@ -229,7 +241,7 @@ export function StepUploads({
           <AddButton
             onClick={() => {
               focusNew(`apply-project-${form.projects.length}-title`);
-              set((prev) => ({ projects: [...prev.projects, { title: "", videoUrls: [""], images: [] }] }));
+              set((prev) => ({ projects: [...prev.projects, { title: "", description: "", videoUrls: [""], images: [] }] }));
             }}
           >
             Create new project

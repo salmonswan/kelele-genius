@@ -30,7 +30,7 @@ describe("creatorToApplyForm", () => {
     const c = toPublicCreator(
       creatorFromFirestore("c1", {
         featuredVideoUrls: ["https://youtu.be/a", "https://vimeo.com/2"],
-        projects: [{ id: "p", title: "Film", videoUrls: [], imageUrls: ["https://x/p.jpg"] }],
+        projects: [{ id: "p", title: "Film", description: "On set.", videoUrls: [], imageUrls: ["https://x/p.jpg"] }],
       }),
     );
     const form = creatorToApplyForm(c);
@@ -38,6 +38,7 @@ describe("creatorToApplyForm", () => {
     expect(form.projects).toEqual([
       {
         title: "Film",
+        description: "On set.",
         videoUrls: [""],
         // token is null: a picture already stored has nothing on its way up.
         images: [{ ...emptyImage(), uploadedUrl: "https://x/p.jpg" }],

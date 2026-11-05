@@ -57,6 +57,7 @@ export function buildCreatorDraft(
   const projects: CreatorProject[] = form.projects.filter(projectHasContent).map((p, i) => ({
     id: `project_${i}`,
     title: p.title.trim(),
+    description: p.description.trim(),
     videoUrls: p.videoUrls.map((u) => u.trim()).filter(Boolean),
     imageUrls: p.images.filter(hasImage).map(urlOf),
   }));

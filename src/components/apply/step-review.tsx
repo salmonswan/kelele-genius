@@ -144,6 +144,7 @@ export function StepReview({
         {projects.map((p, i) => (
           <div key={i} className="flex flex-col gap-1.5">
             <Row label={`Project: ${p.title.trim() || "Untitled"}`} value={p.videoUrls.filter((u) => u.trim()).join("\n") || "No video links"} multiline />
+            {p.description.trim() && <Row label="Description" value={p.description.trim()} multiline />}
             {p.images.some(hasImage) && <ThumbRow entries={p.images.filter(hasImage)} />}
           </div>
         ))}

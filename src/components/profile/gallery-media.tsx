@@ -4,9 +4,9 @@ import { useState } from "react";
 import { ExternalLink, Play } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { resolveAssetUrl } from "@/lib/assets";
-import { collageSlots } from "@/lib/collage";
 import { videoEmbedUrl, videoThumbnailUrl } from "@/lib/video-embed";
 import type { CreatorProject } from "@/types/creator";
+import { CollageGrid, useShapes } from "./collage-grid";
 import { VideoList } from "./profile-videos";
 
 const tileClass =
@@ -96,7 +96,6 @@ export function VideoTile({ url, index }: { url: string; index: number }) {
 // with the title over it. Opens the whole project in a window.
 export function ProjectTile({ project }: { project: CreatorProject }) {
   const [open, setOpen] = useState(false);
-  const slots = collageSlots(project.imageUrls.length);
   const cover =
     resolveAssetUrl(project.imageUrls[0]) ||
     project.videoUrls.map(videoThumbnailUrl).find(Boolean) ||
@@ -121,28 +120,31 @@ export function ProjectTile({ project }: { project: CreatorProject }) {
             <DialogTitle className="font-heading font-bold text-lg text-kelele-dark">{project.title}</DialogTitle>
           </div>
           <div className="px-6 pb-6 flex flex-col gap-3">
-            {open && <VideoList urls={project.videoUrls} />}
-            {project.imageUrls.length > 0 && (
-              <div className="grid grid-cols-6 gap-[2px] rounded-xl overflow-hidden">
-                {project.imageUrls.map((url, i) => {
-                  const span = slots[i].span;
-                  return (
-                    <div
-                      key={url}
-                      className={
-                        "relative bg-kelele-gray-light " +
-                        (span === 6 ? "col-span-6 aspect-[5/2]" : span === 3 ? "col-span-3 aspect-video" : "col-span-2 aspect-[4/3]")
-                      }
-                    >
-                      <Still src={resolveAssetUrl(url)} alt={`${project.title}, picture ${i + 1}`} />
-                    </div>
-                  );
-                })}
-              </div>
+            {project.description && (
+              <p className="text-sm leading-[1.6] text-kelele-gray-mid whitespace-pre-line">{project.description}</p>
             )}
+            {open && <VideoList urls={project.videoUrls} />}
+            {open && project.imageUrls.length > 0 && <ProjectPictures project={project} />}
           </div>
         </DialogContent>
       </Dialog>
     </>
+  );
+}
+
+// Measured only once the window opens, so a closed project costs nothing.
+function ProjectPictures({ project }: { project: CreatorProject }) {
+  const urls = project.imageUrls.map((u) => resolveAssetUrl(u) || null);
+  const shapes = useShapes(urls);
+  return (
+    <CollageGrid
+      shapes={shapes}
+      seed={`${project.id}:${project.title}`}
+      render={(i) => (
+        <div className="absolute inset-0 bg-kelele-gray-light">
+          <Still src={urls[i]} alt={`${project.title}, picture ${i + 1}`} />
+        </div>
+      )}
+    />
   );
 }

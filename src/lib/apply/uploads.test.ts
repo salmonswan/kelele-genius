@@ -41,8 +41,8 @@ describe("putting a finished upload back in its slot", () => {
     const form: ApplyForm = {
       ...emptyForm,
       projects: [
-        { title: "One", videoUrls: [], images: [emptyImage()] },
-        { title: "Two", videoUrls: [], images: [emptyImage(), image] },
+        { title: "One", description: "", videoUrls: [], images: [emptyImage()] },
+        { title: "Two", description: "", videoUrls: [], images: [emptyImage(), image] },
       ],
     };
     const patch = placeUploadedUrl(form, "u3", URL_A);

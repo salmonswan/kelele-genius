@@ -34,6 +34,7 @@ export interface GalleryEntry extends ImageEntry {
 
 export interface ProjectEntry {
   title: string;
+  description: string;
   videoUrls: string[];
   images: ImageEntry[];
 }
@@ -118,6 +119,7 @@ export const MAX_GALLERY = 9;
 export const MAX_PROJECTS = 5;
 export const MAX_PROJECT_VIDEOS = 3;
 export const MAX_PROJECT_IMAGES = 6;
+export const MAX_PROJECT_DESCRIPTION = 300;
 
 // Pictures bigger than this are made smaller in the browser before upload.
 export const IMAGE_MAX_BYTES = 2 * 1024 * 1024;
@@ -234,6 +236,7 @@ export const EMAIL_MESSAGE = "Check your email address. It should look like name
 export function projectHasContent(p: ProjectEntry): boolean {
   return (
     p.title.trim().length > 0 ||
+    p.description.trim().length > 0 ||
     p.videoUrls.some((u) => u.trim().length > 0) ||
     p.images.some(hasImage)
   );
@@ -356,6 +359,11 @@ export function stepProblems(step: number, v: ApplyForm): StepProblem[] {
       v.projects.forEach((p, i) => {
         if (!projectHasContent(p)) return;
         need(`project-${i}-title`, p.title.trim().length > 0, "Give this project a title.");
+        need(
+          `project-${i}-description`,
+          p.description.trim().length <= MAX_PROJECT_DESCRIPTION,
+          `Keep the description to ${MAX_PROJECT_DESCRIPTION} characters.`,
+        );
         p.videoUrls.forEach((u, j) => {
           if (u.trim()) need(`project-${i}-video-${j}`, isWebLink(u), LINK_MESSAGE);
         });
