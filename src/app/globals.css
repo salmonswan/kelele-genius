@@ -7,6 +7,7 @@
   --color-foreground: var(--foreground);
   --font-sans: var(--font-body);
   --font-heading: var(--font-headline);
+  --font-display: var(--font-gothic);
 
   --color-ring: var(--ring);
   --color-input: var(--input);

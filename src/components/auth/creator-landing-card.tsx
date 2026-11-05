@@ -1,18 +1,17 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import Link from "next/link";
 import Image from "next/image";
-import { ArrowLeft, BadgeCheck, KeyRound } from "lucide-react";
-import { InviteOnlyNote } from "@/components/apply/invite-only-note";
+import { useRouter } from "next/navigation";
+import { AuthCard, DISPLAY_HEADING, LINK_BUTTON, PINK_BUTTON } from "./auth-card";
 
 interface Props {
   contactEmail: string | null;
   next?: string;
   onBack: () => void;
-  onFinder: () => void;
 }
 
-export function CreatorLandingCard({ contactEmail, next = "/apply", onBack, onFinder }: Props) {
+export function CreatorLandingCard({ contactEmail, next = "/apply", onBack }: Props) {
   const router = useRouter();
   // next carries an invite code (/apply?code=...) when the person arrived
   // from an invite email. Anywhere else, next points somewhere unrelated to
@@ -20,70 +19,51 @@ export function CreatorLandingCard({ contactEmail, next = "/apply", onBack, onFi
   const applyTarget = next.startsWith("/apply") ? next : "/apply";
 
   return (
-    <div
-      className="w-full max-w-[800px] mx-6 bg-white rounded-3xl px-7 md:px-12 py-9"
-      style={{ boxShadow: "0 30px 60px -20px rgba(0,0,0,0.15)" }}
-    >
-      <div className="flex items-center">
-        <button
-          type="button"
-          onClick={onBack}
-          className="p-2 rounded-md bg-kelele-gray-light hover:bg-kelele-gray-border transition-colors"
-          aria-label="Back"
-        >
-          <ArrowLeft size={18} />
-        </button>
-        <div className="flex-1 flex justify-center">
-          <Image
-            src="/brand/genius-logo-url-pos.png"
-            alt="Genius"
-            width={500}
-            height={120}
-            className="h-12 w-auto object-contain"
-          />
-        </div>
-        <div className="w-[34px]" />
-      </div>
+    <AuthCard onBack={onBack} width="max-w-[747px]">
+      <Image
+        src="/brand/genius-logo-url-neg.png"
+        alt="Genius"
+        width={1000}
+        height={240}
+        className="w-full max-w-[260px] h-auto object-contain"
+      />
 
-      <h1 className="mt-7 text-center font-heading font-bold text-[22px] text-kelele-dark">
-        Join as a Creator
+      <h1 className={`mt-8 text-[26px] md:text-[35px] ${DISPLAY_HEADING}`}>
+        <span className="text-[#FF2159]">Show your Genius.</span>
+        <br />
+        Come on Board.
       </h1>
-      <p className="mt-1.5 text-center text-[13px] text-kelele-gray-mid leading-relaxed max-w-md mx-auto">
-        Share your work with people who hire.
-      </p>
 
-      <div className="mt-5 mx-auto max-w-[400px]">
-        <div className="flex items-center gap-2 p-3 rounded-lg bg-kelele-pink-glow">
-          <BadgeCheck size={18} className="text-kelele-pink shrink-0" />
-          <span className="text-sm font-medium text-kelele-pink-dark">
-            Every creator is personally vetted for quality.
-          </span>
-        </div>
-
-        <button
-          type="button"
-          onClick={() => router.push(applyTarget)}
-          className="mt-6 w-full flex items-center justify-center gap-2 py-3.5 rounded-full border border-kelele-pink text-kelele-pink hover:bg-kelele-pink-glow transition-colors font-semibold text-sm"
-        >
-          <KeyRound size={18} />
-          I have an invite code
-        </button>
-
-        <div className="mt-4">
-          <InviteOnlyNote contactEmail={contactEmail} />
-        </div>
-
-        <div className="mt-4 flex items-center justify-center gap-1 text-[13px] text-kelele-gray-mid">
-          <span>Looking to hire?</span>
-          <button
-            type="button"
-            onClick={onFinder}
-            className="text-kelele-pink font-semibold hover:underline"
-          >
-            Sign in as Finder
-          </button>
-        </div>
+      <div className="mt-6 flex flex-col gap-2 text-[15px] leading-tight tracking-[-0.03em] text-white">
+        <p className="font-bold">Set up your creator profile right here.</p>
+        <p>Every profile is evaluated before it&apos;s published.</p>
+        <p>Genius is forever free for creators.</p>
+        <Link href="/about" className={`self-center ${LINK_BUTTON}`}>
+          Read more about our concept.
+        </Link>
       </div>
-    </div>
+
+      <button
+        type="button"
+        onClick={() => router.push(applyTarget)}
+        className={`mt-7 h-[44px] px-6 text-[16px] ${PINK_BUTTON}`}
+      >
+        I have an invite code
+      </button>
+
+      {/* No contact link at all while the CMS field is empty. A placeholder
+          address would read as broken to the one person who needs it. */}
+      <p className="mt-5 text-[15px] tracking-[-0.03em] text-white">
+        Invitation only for now.
+        {contactEmail && (
+          <>
+            {" "}No Code?{" "}
+            <a href={`mailto:${contactEmail}`} className={LINK_BUTTON}>
+              Reach out
+            </a>
+          </>
+        )}
+      </p>
+    </AuthCard>
   );
 }

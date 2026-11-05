@@ -28,14 +28,23 @@ pg_fqdn="$(az postgres flexible-server show -g "$GROUP" -n "pg-genius-$ENV" --qu
 storage="$(az storage account list -g "$GROUP" --query "[0].name" -o tsv)"
 
 # Staging keeps the address it has today, under fikia.app, where DNS can be
-# changed by script. Production starts on its own Azure address; a name at
-# kelelecollective.org is a later, separate decision.
+# changed by script. Production moved to genius-cms.kelelecollective.org on
+# 2026-11-05 (a CNAME and an asuid TXT record at Hoststar). Before that it had
+# only its long Azure address, editors were never given it, and they kept
+# publishing into the old Contabo CMS, which the live site no longer read.
+#
+# The custom domain and its managed certificate are attached outside the
+# template (az containerapp hostname add, then bind), and cms.bicep does not
+# list them. If a run of this script removes the domain, attach it again:
+#   az containerapp hostname add  -g rg-genius-prod -n ca-genius-cms-prod --hostname genius-cms.kelelecollective.org
+#   az containerapp hostname bind -g rg-genius-prod -n ca-genius-cms-prod --hostname genius-cms.kelelecollective.org \
+#     --environment cae-genius-prod --validation-method CNAME
 if [ "$ENV" = "staging" ]; then
   public_url="https://cms-staging.fikia.app"
   site_url="https://genius-staging.fikia.app"
   min=0; max=1
 else
-  public_url="https://ca-genius-cms-prod.$cae_domain"
+  public_url="https://genius-cms.kelelecollective.org"
   site_url="https://genius.kelelecollective.org"
   min=1; max=1
 fi

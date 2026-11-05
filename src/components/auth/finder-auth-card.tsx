@@ -2,8 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import Image from "next/image";
-import { ArrowLeft, ChevronRight, Eye, EyeOff, Loader2 } from "lucide-react";
+import { Eye, EyeOff, Loader2 } from "lucide-react";
 import { signInWithEmailAndPassword } from "firebase/auth";
 import { FirebaseError } from "firebase/app";
 import { auth } from "@/lib/firebase/client";
@@ -11,7 +10,8 @@ import { createFinderAccount } from "@/lib/auth/create-account";
 import { startSession } from "@/lib/auth/start-session";
 import { authErrorMessage, FALLBACK_AUTH_ERROR } from "@/lib/auth/error-message";
 import { useAuthStore } from "@/stores/auth";
-import { FieldLabel } from "@/components/ui/field-label";
+import { AuthCard, AuthSmallPrint, DISPLAY_HEADING, LINK_BUTTON, PINK_BUTTON } from "./auth-card";
+import { TermsTick, TERMS_REFUSAL } from "./terms-tick";
 
 interface Props {
   mode: "login" | "signup";
@@ -30,6 +30,7 @@ export function FinderAuthCard({ mode, next = "/", onBack, onToggleMode }: Props
   const [showPass, setShowPass] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [agreed, setAgreed] = useState(false);
 
   const isLogin = mode === "login";
 
@@ -50,6 +51,10 @@ export function FinderAuthCard({ mode, next = "/", onBack, onToggleMode }: Props
       setError("Enter your name");
       return;
     }
+    if (!isLogin && !agreed) {
+      setError(TERMS_REFUSAL);
+      return;
+    }
 
     setLoading(true);
     try {
@@ -57,7 +62,7 @@ export function FinderAuthCard({ mode, next = "/", onBack, onToggleMode }: Props
         const cred = await signInWithEmailAndPassword(auth, trimmedEmail, password);
         await startSession(cred.user);
       } else {
-        const result = await createFinderAccount(name, trimmedEmail, password);
+        const result = await createFinderAccount(name, trimmedEmail, password, true);
         if (!result.ok) {
           setError(result.message);
           return;
@@ -87,126 +92,79 @@ export function FinderAuthCard({ mode, next = "/", onBack, onToggleMode }: Props
     router.replace("/");
   }
 
+  const intro = isLogin
+    ? "Sign in to see all details of creators and save your favourites."
+    : next.startsWith("/apply")
+      ? "Create an account to start your creator application."
+      : "Creating a free account lets you access all details of creators and save your favourites.";
+
   return (
-    <div
-      className="w-full max-w-[800px] mx-6 bg-white rounded-3xl px-7 md:px-12 py-9"
-      style={{ boxShadow: "0 30px 60px -20px rgba(0,0,0,0.15)" }}
-    >
-      <div className="flex items-center">
-        <button
-          type="button"
-          onClick={onBack}
-          className="p-2 rounded-md bg-kelele-gray-light hover:bg-kelele-gray-border transition-colors"
-          aria-label="Back"
-        >
-          <ArrowLeft size={18} />
-        </button>
-        <div className="flex-1 flex justify-center">
-          <Image
-            src="/brand/genius-logo-url-pos.png"
-            alt="Genius"
-            width={500}
-            height={120}
-            className="h-12 w-auto object-contain"
-          />
-        </div>
-        <div className="w-[34px]" />
-      </div>
+    <AuthCard onBack={onBack} width="max-w-[620px]">
+      {isLogin ? (
+        <h1 className={`mt-4 text-[26px] md:text-[31px] text-[#F3F3F3] ${DISPLAY_HEADING}`}>Welcome back</h1>
+      ) : (
+        <h1 className="sr-only">Create an account</h1>
+      )}
+      <p className={`${isLogin ? "mt-1" : "mt-10"} max-w-sm text-[15px] leading-tight tracking-[-0.03em] text-[#DEDEDE]`}>{intro}</p>
 
-      <h1 className="mt-7 text-center font-heading font-bold text-[22px] text-kelele-dark">
-        {isLogin ? "Log in, friend." : "Join the collective."}
-      </h1>
-      <p className="mt-1.5 text-center text-[13px] text-kelele-gray-mid">
-        {isLogin
-          ? "Welcome back! Enter your details."
-          : next.startsWith("/apply")
-            ? "Create an account to start your creator application."
-            : "Create a free account to hire talent."}
-      </p>
-
-      <div className="mt-6 mx-auto max-w-[400px]">
-        <button
-          type="button"
-          onClick={handleGuest}
-          className="w-full flex items-center gap-2.5 p-3.5 rounded-[10px] border bg-[#F0F7FF] border-[#CCE0FF] hover:bg-[#E5F0FF] transition-colors text-left"
-        >
-          <Eye size={20} className="text-[#2B7CE9] shrink-0" />
-          <div className="flex-1">
-            <div className="text-[13px] font-semibold text-[#2B7CE9]">
-              Browse as Guest
-            </div>
-            <div className="text-[13px] text-kelele-gray-mid">
-              Explore profiles with limited details
-            </div>
-          </div>
-          <ChevronRight size={14} className="text-[#2B7CE9] shrink-0" />
-        </button>
-
-        <div className="mt-5 flex items-center gap-3">
-          <div className="flex-1 h-px bg-kelele-gray-border" />
-          <span className="text-[13px] text-kelele-gray-mid">
-            or sign in for full access
-          </span>
-          <div className="flex-1 h-px bg-kelele-gray-border" />
-        </div>
-
+      <div className="mt-6 w-full max-w-[303px] text-left">
         {error && (
-          <div className="mt-5 px-3 py-2.5 rounded-lg bg-[#FFF0F0] border border-[#FFD4D4] text-sm text-[#CC0000] text-center">
+          <div role="alert" className="mb-4 px-3 py-2.5 rounded-lg bg-[#3a1424] border border-kelele-pink/60 text-sm text-white text-center">
             {error}
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="mt-5 flex flex-col gap-3.5">
+        <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-3.5">
           {!isLogin && (
-            <div className="flex flex-col gap-1.5">
-              <FieldLabel>Full Name</FieldLabel>
+            <Field id="auth-name" label="Full Name">
               <FieldInput
+                id="auth-name"
                 value={name}
                 onChange={(v) => setName(v)}
-                placeholder="Your name"
+                placeholder="Emma Genius"
                 autoComplete="name"
               />
-            </div>
+            </Field>
           )}
 
-          <div className="flex flex-col gap-1.5">
-            <FieldLabel>Email</FieldLabel>
+          <Field id="auth-email" label="E mail">
             <FieldInput
+              id="auth-email"
               type="email"
               value={email}
               onChange={(v) => setEmail(v)}
               placeholder="you@example.com"
               autoComplete="email"
             />
-          </div>
+          </Field>
 
-          <div className="flex flex-col gap-1.5">
-            <FieldLabel>Password</FieldLabel>
+          <Field id="auth-password" label="Password">
             <div className="relative">
               <FieldInput
+                id="auth-password"
                 type={showPass ? "text" : "password"}
                 value={password}
                 onChange={(v) => setPassword(v)}
-                placeholder="Min. 6 characters"
+                placeholder="IAmGenius"
                 autoComplete={isLogin ? "current-password" : "new-password"}
                 pr={44}
               />
               <button
                 type="button"
                 onClick={() => setShowPass((v) => !v)}
-                className="absolute inset-y-0 right-2 flex items-center justify-center w-9 text-kelele-gray-mid hover:text-kelele-dark"
+                className="absolute inset-y-0 right-1 flex items-center justify-center w-9 text-white/60 hover:text-white outline-none focus-visible:ring-2 focus-visible:ring-white rounded"
                 aria-label={showPass ? "Hide password" : "Show password"}
               >
                 {showPass ? <EyeOff size={18} /> : <Eye size={18} />}
               </button>
             </div>
-          </div>
+          </Field>
 
-          <button
-            type="submit"
-            disabled={loading}
-            className="mt-2 py-3.5 rounded-[10px] bg-kelele-pink text-white font-semibold text-sm hover:bg-kelele-pink-dark transition-colors disabled:opacity-60 flex items-center justify-center"
-          >
+          {!isLogin && (
+            <TermsTick id="auth-terms" checked={agreed} onChange={setAgreed} tone="dark" />
+          )}
+
+          <button type="submit" disabled={loading} className={`mt-2 h-[40px] text-[15px] w-full ${PINK_BUTTON}`}>
             {loading ? (
               <Loader2 size={18} className="animate-spin" />
             ) : isLogin ? (
@@ -216,26 +174,50 @@ export function FinderAuthCard({ mode, next = "/", onBack, onToggleMode }: Props
             )}
           </button>
 
-          <div className="mt-2 flex items-center justify-center gap-1 text-[13px] text-kelele-gray-mid">
-            <span>{isLogin ? "No account?" : "Have an account?"}</span>
+          {isLogin && (
+            <button
+              type="button"
+              onClick={handleGuest}
+              className="h-[40px] rounded-full bg-white text-kelele-dark text-[15px] font-medium tracking-[-0.03em] hover:bg-white/90 outline-none focus-visible:ring-2 focus-visible:ring-kelele-pink focus-visible:ring-offset-2 focus-visible:ring-offset-[#1a162e] transition-colors"
+            >
+              Continue as Guest
+            </button>
+          )}
+
+          <div className="mt-2 flex items-center justify-center gap-1 text-[15px] tracking-[-0.03em] text-white">
+            <span>{isLogin ? "No Account?" : "Have an account?"}</span>
             <button
               type="button"
               onClick={() => {
                 setError(null);
                 onToggleMode();
               }}
-              className="text-kelele-pink font-semibold hover:underline"
+              className={LINK_BUTTON}
             >
-              {isLogin ? "Sign up" : "Sign in"}
+              {isLogin ? "Sign Up" : "Sign In"}
             </button>
           </div>
         </form>
       </div>
+
+      {isLogin && <AuthSmallPrint />}
+    </AuthCard>
+  );
+}
+
+function Field({ id, label, children }: { id: string; label: string; children: React.ReactNode }) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <label htmlFor={id} className="text-[15px] font-bold text-[#DEDEDE]">
+        {label}
+      </label>
+      {children}
     </div>
   );
 }
 
 interface FieldInputProps {
+  id: string;
   value: string;
   onChange: (v: string) => void;
   placeholder?: string;
@@ -245,6 +227,7 @@ interface FieldInputProps {
 }
 
 function FieldInput({
+  id,
   value,
   onChange,
   placeholder,
@@ -254,12 +237,13 @@ function FieldInput({
 }: FieldInputProps) {
   return (
     <input
+      id={id}
       type={type}
       value={value}
       onChange={(e) => onChange(e.target.value)}
       placeholder={placeholder}
       autoComplete={autoComplete}
-      className="w-full px-4 py-3.5 rounded-[10px] bg-kelele-gray-light border border-kelele-gray-border text-sm placeholder:text-kelele-gray-mid focus:outline-none focus:border-kelele-pink focus:border-[1.5px] transition-colors"
+      className="w-full h-[53px] px-4 rounded-[10px] bg-transparent border border-[#ABABAB] text-[15px] tracking-[-0.03em] text-white placeholder:text-[#ABABAB]/70 focus:outline-none focus:border-[#FF2159] focus:border-[1.5px] transition-colors"
       style={pr ? { paddingRight: pr } : undefined}
     />
   );

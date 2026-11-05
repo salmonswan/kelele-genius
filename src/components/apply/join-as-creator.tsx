@@ -11,6 +11,7 @@ import { formatInviteCode, normaliseInviteCode, INVITE_CODE_LENGTH } from "@/lib
 import { REFUSAL_MESSAGES } from "@/lib/invites/decide";
 import { FieldLabel, inputClass as fieldClass } from "./form-primitives";
 import { InviteOnlyNote } from "./invite-only-note";
+import { TermsTick, TERMS_REFUSAL } from "@/components/auth/terms-tick";
 import { EMAIL_MESSAGE, isEmail } from "@/lib/apply/schema";
 
 interface Props {
@@ -55,6 +56,7 @@ export function JoinAsCreator({
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPass, setShowPass] = useState(false);
+  const [agreed, setAgreed] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -91,6 +93,10 @@ export function JoinAsCreator({
       setError("Password must be 6+ characters.");
       return;
     }
+    if (!agreed) {
+      setError(TERMS_REFUSAL);
+      return;
+    }
 
     setSubmitting(true);
     // Tracks whether the Auth account (and its user document) exist yet.
@@ -125,7 +131,7 @@ export function JoinAsCreator({
       // happens, so the wizard's own grant check never gets a chance to
       // show the code-only screen while the redeem call below still runs.
       onBusyChange(true);
-      const created = await createFinderAccount(trimmedName, trimmedEmail, password);
+      const created = await createFinderAccount(trimmedName, trimmedEmail, password, true);
       if (!created.ok) {
         onBusyChange(false);
         setError(created.message);
@@ -284,6 +290,7 @@ export function JoinAsCreator({
                 </button>
               </div>
             </div>
+            <TermsTick id="join-terms" checked={agreed} onChange={setAgreed} tone="light" />
           </div>
 
           {error && (
