@@ -102,7 +102,16 @@ function textField(field, sort, { required = false, unique = false, maxLength, n
   };
 }
 
-function richTextField(field, sort, { required = false, note } = {}) {
+// The button names are Directus 11's own (input-rich-text-html in the
+// Directus source). "link" was used here until 2026-11-05, which is not one
+// of them, so editors had no link button at all. customLink is the right one.
+const TEXT_TOOLBAR = ["bold", "italic", "underline", "h2", "h3", "numlist", "bullist", "blockquote", "customLink", "unlink", "removeformat"];
+// Pictures inside the text, for blog posts only. The align buttons save the
+// position as an inline style; src/cms/sanitize.ts turns that into one of
+// three looks and drops everything else in the style.
+const IMAGE_TOOLBAR = ["customImage", "alignleft", "aligncenter", "alignright", "alignnone"];
+
+function richTextField(field, sort, { required = false, note, images = false } = {}) {
   return {
     field,
     type: "text",
@@ -110,7 +119,7 @@ function richTextField(field, sort, { required = false, note } = {}) {
       sort,
       interface: "input-rich-text-html",
       required,
-      options: { toolbar: ["bold", "italic", "underline", "h2", "h3", "numlist", "bullist", "blockquote", "link", "removeformat"] },
+      options: { toolbar: images ? [...TEXT_TOOLBAR, ...IMAGE_TOOLBAR] : TEXT_TOOLBAR },
       ...(note ? { note } : {}),
     },
     schema: { is_nullable: !required },
@@ -201,7 +210,7 @@ const COLLECTIONS = [
         width: "half",
         note: "Describes the picture for screen readers and for when it fails to load.",
       }),
-      richTextField("body", 7),
+      richTextField("body", 7, { images: true }),
       {
         field: "published_at",
         type: "timestamp",
@@ -675,7 +684,21 @@ async function login() {
 const META_KEYS = ["required"];
 const SCHEMA_KEYS = ["default_value", "is_unique", "is_nullable", "max_length"];
 
+// Options are compared whole, with keys sorted, so a toolbar change reaches a
+// field that already exists. Before this a changed toolbar only reached a
+// freshly created instance.
+function stable(value) {
+  if (Array.isArray(value)) return value.map(stable);
+  if (value && typeof value === "object") {
+    return Object.fromEntries(Object.keys(value).sort().map((k) => [k, stable(value[k])]));
+  }
+  return value;
+}
+
 function drifted(spec, existing) {
+  if (spec.meta?.options !== undefined) {
+    if (JSON.stringify(stable(existing.meta?.options ?? null)) !== JSON.stringify(stable(spec.meta.options))) return true;
+  }
   for (const key of META_KEYS) {
     if (!(key in (spec.meta ?? {}))) continue;
     if ((existing.meta?.[key] ?? false) !== spec.meta[key]) return true;

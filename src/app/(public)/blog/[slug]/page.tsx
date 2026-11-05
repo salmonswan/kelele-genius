@@ -87,7 +87,7 @@ export default async function PostPage({ params }: Props) {
         />
       ) : null}
 
-      <div className="mt-8 text-kelele-gray-mid">
+      <div className="mt-8 text-kelele-gray-text">
         <RichText value={post.body} />
       </div>
     </article>

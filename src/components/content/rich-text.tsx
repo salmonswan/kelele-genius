@@ -18,7 +18,18 @@ const RICH_TEXT_CLASS = [
   "[&_ol]:mt-4 [&_ol]:list-decimal [&_ol]:pl-6",
   "[&_li]:mt-1 [&_li]:leading-relaxed",
   "[&_a]:text-kelele-pink [&_a]:font-medium [&_a:hover]:underline",
-  "[&_img]:mt-6 [&_img]:h-auto [&_img]:w-full [&_img]:rounded-2xl",
+  "[&_img]:mt-6 [&_img]:mb-4 [&_img]:h-auto [&_img]:w-full [&_img]:rounded-2xl",
+  // A positioned picture (see IMAGE_ALIGN_CLASSES in src/cms/sanitize.ts) is
+  // half the column wide. Left and right let the text run beside it. Below
+  // the sm width they stay full width, because text beside half a phone
+  // screen is one or two words a line.
+  "sm:[&_img.align-center]:mx-auto sm:[&_img.align-center]:w-1/2",
+  "sm:[&_img.align-left]:float-left sm:[&_img.align-left]:w-1/2 sm:[&_img.align-left]:mt-1.5 sm:[&_img.align-left]:mr-6 sm:[&_img.align-left]:mb-3",
+  "sm:[&_img.align-right]:float-right sm:[&_img.align-right]:w-1/2 sm:[&_img.align-right]:mt-1.5 sm:[&_img.align-right]:ml-6 sm:[&_img.align-right]:mb-3",
+  // A heading starts below a floated picture rather than beside it, and the
+  // block itself holds its floats so the next thing on the page cannot ride
+  // up beside a picture.
+  "[&_h2]:clear-both [&_h3]:clear-both flow-root",
 ].join(" ");
 
 // An internal link here is a plain anchor, so following one is a full page
