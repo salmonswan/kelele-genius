@@ -7,6 +7,8 @@ import { LandingCard } from "./landing-card";
 import { FinderAuthCard } from "./finder-auth-card";
 import { CreatorLandingCard } from "./creator-landing-card";
 import { LegalLinks } from "@/components/app-shell/legal-links";
+import { TopNav } from "@/components/app-shell/top-nav";
+import { Directory } from "@/components/directory/directory";
 
 type View = "landing" | "finder" | "creator";
 
@@ -28,15 +30,28 @@ export function AuthScreen({
 
   return (
     <div className="relative min-h-screen overflow-hidden">
-      <BackgroundCards />
-
-      <div
-        className="absolute inset-0 pointer-events-none"
-        style={{
-          background:
-            "linear-gradient(135deg, rgba(232,84,124,0.45) 0%, rgba(214,51,132,0.55) 100%)",
-        }}
-      />
+      {view === "finder" ? (
+        // Sign in and sign up sit over the real gallery (Figma, 2026-11). It
+        // is a picture only: inert, so nothing behind the card can be
+        // clicked or reached with the keyboard. The gallery already loads for
+        // guests, so it shows nothing a visitor could not see anyway.
+        <div className="absolute inset-0 overflow-hidden pointer-events-none" inert aria-hidden>
+          <TopNav />
+          <Directory />
+          <div className="absolute inset-0 bg-kelele-dark/30" />
+        </div>
+      ) : (
+        <>
+          <BackgroundCards />
+          <div
+            className="absolute inset-0 pointer-events-none"
+            style={{
+              background:
+                "linear-gradient(135deg, rgba(232,84,124,0.45) 0%, rgba(214,51,132,0.55) 100%)",
+            }}
+          />
+        </>
+      )}
 
       <div className="relative min-h-screen flex items-center justify-center py-8">
         <AnimatePresence mode="wait">
@@ -89,26 +104,26 @@ export function AuthScreen({
                 contactEmail={contactEmail}
                 next={next}
                 onBack={() => setView("landing")}
-                onFinder={() => {
-                  setMode("login");
-                  setView("finder");
-                }}
               />
             </motion.div>
           )}
         </AnimatePresence>
       </div>
 
-      <div className="absolute inset-x-0 bottom-0 pb-4 flex items-center justify-center">
-        {/* The background behind this bar is a scrolling wall of creator
-            cards, and some of those cards show a plain white strip. Pale
-            text sitting right on that scroll has no steady contrast, so
-            the links get their own dark backing instead of relying on
-            whatever card happens to be passing underneath. */}
-        <div className="flex items-center gap-4 rounded-full bg-kelele-dark/75 px-4 py-1.5 text-xs text-white">
-          <LegalLinks linkClassName="rounded-sm outline-none hover:underline focus-visible:ring-2 focus-visible:ring-white transition-colors" />
+      {/* The landing and sign-in cards carry their own small print; the
+          creator card does not, so the links stay here for it. */}
+      {view === "creator" && (
+        <div className="absolute inset-x-0 bottom-0 pb-4 flex items-center justify-center">
+          {/* The background behind this bar is a scrolling wall of creator
+              cards, and some of those cards show a plain white strip. Pale
+              text sitting right on that scroll has no steady contrast, so
+              the links get their own dark backing instead of relying on
+              whatever card happens to be passing underneath. */}
+          <div className="flex items-center gap-4 rounded-full bg-kelele-dark/75 px-4 py-1.5 text-xs text-white">
+            <LegalLinks linkClassName="rounded-sm outline-none hover:underline focus-visible:ring-2 focus-visible:ring-white transition-colors" />
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }

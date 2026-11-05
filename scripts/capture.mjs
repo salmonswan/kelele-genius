@@ -173,7 +173,7 @@ async function capturePublic(site, page, dir, isFlutter, base) {
     await page.goto(`${base}/login`, { waitUntil: "load" });
     await sleep(isFlutter ? 4000 : 1500);
     if (isFlutter) await activateFlutterSemantics(page);
-    if (await clickByText(page, "Creators this way")) {
+    if (await clickByText(page, "this way!")) {
       await sleep(800);
       await shot(page, dir, "04-login-creator");
     }
@@ -189,7 +189,7 @@ async function capturePublic(site, page, dir, isFlutter, base) {
     await clickByText(page, "Explore Ugandan Talent", { optional: true });
     await sleep(500);
     if (isFlutter) await activateFlutterSemantics(page);
-    if (await clickByText(page, "Browse as Guest")) {
+    if (await clickByText(page, "Continue as Guest")) {
       await sleep(2500);
       await shot(page, dir, "05-directory");
     }
