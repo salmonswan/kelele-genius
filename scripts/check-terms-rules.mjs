@@ -84,8 +84,9 @@ try {
     (await attempt(() => setDoc(doc(db, "users", a.uid), { bookmarks: ["x"] }, { merge: true }))) === "allowed");
   check("the owner cannot change their own stamp",
     (await attempt(() => setDoc(doc(db, "users", a.uid), { termsAcceptedAt: Timestamp.fromMillis(0) }, { merge: true }))) === "denied");
-  check("the owner cannot remove their own stamp",
-    (await attempt(() => setDoc(doc(db, "users", a.uid), { ...base(a.email), createdAt: stored.createdAt }))) === "denied");
+  // A whole-document write that leaves the stamp out removes it.
+  const removed = await attempt(() => setDoc(doc(db, "users", a.uid), base(a.email)));
+  check(`the owner cannot remove their own stamp (${removed})`, removed === "denied");
   await signOut(auth);
 } catch (e) {
   check(`ran: ${e.message}`, false);
