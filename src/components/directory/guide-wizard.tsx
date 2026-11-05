@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { CheckCircle2, Globe, MapPin, X } from "lucide-react";
+import { Globe, MapPin, X } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -10,19 +10,6 @@ import {
 import { useFilterStore } from "@/stores/filters";
 import { useLocations } from "@/hooks/use-filtered-creators";
 import { skillsList } from "@/lib/constants";
-import type { PriceRange } from "@/types/creator";
-
-const BUDGET_OPTIONS: [PriceRange, string, string][] = [
-  ["budget", "Budget", "Affordable rates, great value"],
-  ["mid", "Mid-range", "Balanced quality and cost"],
-  ["premium", "Premium", "Top-tier talent, premium rates"],
-];
-
-const LEVEL_OPTIONS: [number, string, string][] = [
-  [1, "Emerging", "Fresh talent, building their portfolio"],
-  [2, "Skilled", "Proven work across multiple projects"],
-  [3, "Expert", "Top-tier professionals, industry leaders"],
-];
 
 export function GuideWizard({
   open,
@@ -32,34 +19,26 @@ export function GuideWizard({
   onOpenChange: (v: boolean) => void;
 }) {
   const setSkill = useFilterStore((s) => s.setSkill);
-  const setPrice = useFilterStore((s) => s.setPrice);
   const setLocation = useFilterStore((s) => s.setLocation);
-  const setLevel = useFilterStore((s) => s.setLevel);
 
   const locations = useLocations();
 
   const [step, setStep] = useState(0);
   const [selSkill, setSelSkill] = useState<string | null>(null);
-  const [selPrice, setSelPrice] = useState<PriceRange | null>(null);
   const [selLocation, setSelLocation] = useState<string | null>(null);
-  const [selLevel, setSelLevel] = useState<number | null>(null);
 
-  const totalSteps = 4;
+  const totalSteps = 2;
 
   function reset() {
     setStep(0);
     setSelSkill(null);
-    setSelPrice(null);
     setSelLocation(null);
-    setSelLevel(null);
   }
 
   function close(apply: boolean) {
     if (apply) {
       if (selSkill) setSkill(selSkill);
-      if (selPrice) setPrice(selPrice);
       if (selLocation) setLocation(selLocation);
-      if (selLevel !== null) setLevel(selLevel);
     }
     onOpenChange(false);
     setTimeout(reset, 200);
@@ -115,17 +94,11 @@ export function GuideWizard({
             <StepSkill selected={selSkill} onSelect={setSelSkill} />
           )}
           {step === 1 && (
-            <StepBudget selected={selPrice} onSelect={setSelPrice} />
-          )}
-          {step === 2 && (
             <StepLocation
               locations={locations}
               selected={selLocation}
               onSelect={setSelLocation}
             />
-          )}
-          {step === 3 && (
-            <StepLevel selected={selLevel} onSelect={setSelLevel} />
           )}
         </div>
 
@@ -193,46 +166,6 @@ function Chip({
   );
 }
 
-function OptionCard({
-  active,
-  onClick,
-  title,
-  description,
-}: {
-  active: boolean;
-  onClick: () => void;
-  title: string;
-  description: string;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={
-        "w-full text-left p-3.5 rounded-xl transition-colors flex items-start " +
-        (active
-          ? "bg-kelele-pink-glow border-[1.5px] border-kelele-pink"
-          : "bg-white border border-kelele-gray-border hover:border-kelele-gray-mid")
-      }
-    >
-      <div className="flex-1">
-        <div
-          className={
-            "text-sm font-semibold " +
-            (active ? "text-kelele-pink" : "text-kelele-dark")
-          }
-        >
-          {title}
-        </div>
-        <div className="text-sm text-kelele-gray-mid">{description}</div>
-      </div>
-      {active && (
-        <CheckCircle2 size={20} className="text-kelele-pink shrink-0 ml-2" />
-      )}
-    </button>
-  );
-}
-
 function StepSkill({
   selected,
   onSelect,
@@ -252,31 +185,6 @@ function StepSkill({
           >
             {s}
           </Chip>
-        ))}
-      </div>
-    </>
-  );
-}
-
-function StepBudget({
-  selected,
-  onSelect,
-}: {
-  selected: PriceRange | null;
-  onSelect: (v: PriceRange | null) => void;
-}) {
-  return (
-    <>
-      <SectionTitle>What&apos;s your budget?</SectionTitle>
-      <div className="mt-3.5 flex flex-col gap-2">
-        {BUDGET_OPTIONS.map(([key, title, desc]) => (
-          <OptionCard
-            key={key}
-            active={selected === key}
-            onClick={() => onSelect(selected === key ? null : key)}
-            title={title}
-            description={desc}
-          />
         ))}
       </div>
     </>
@@ -311,31 +219,6 @@ function StepLocation({
               <MapPin size={14} /> {loc}
             </span>
           </Chip>
-        ))}
-      </div>
-    </>
-  );
-}
-
-function StepLevel({
-  selected,
-  onSelect,
-}: {
-  selected: number | null;
-  onSelect: (v: number | null) => void;
-}) {
-  return (
-    <>
-      <SectionTitle>How experienced should they be?</SectionTitle>
-      <div className="mt-3.5 flex flex-col gap-2">
-        {LEVEL_OPTIONS.map(([lvl, title, desc]) => (
-          <OptionCard
-            key={lvl}
-            active={selected === lvl}
-            onClick={() => onSelect(selected === lvl ? null : lvl)}
-            title={title}
-            description={desc}
-          />
         ))}
       </div>
     </>

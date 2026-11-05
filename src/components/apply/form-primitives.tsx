@@ -243,38 +243,3 @@ export function SpecChip({
     </button>
   );
 }
-
-export function OptionCard({
-  active,
-  onClick,
-  title,
-  description,
-}: {
-  active: boolean;
-  onClick: () => void;
-  title: string;
-  description: string;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={
-        "text-center p-3.5 rounded-xl transition-colors " +
-        (active
-          ? "bg-kelele-pink-glow border-[1.5px] border-kelele-pink"
-          : "bg-white border border-kelele-gray-border hover:border-kelele-gray-mid")
-      }
-    >
-      <div
-        className={
-          "text-sm font-semibold " +
-          (active ? "text-kelele-pink" : "text-kelele-dark")
-        }
-      >
-        {title}
-      </div>
-      <div className="text-[13px] text-kelele-gray-mid">{description}</div>
-    </button>
-  );
-}

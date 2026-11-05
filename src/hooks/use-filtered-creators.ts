@@ -4,7 +4,6 @@ import { useMemo } from "react";
 import { useCreators } from "./use-creators";
 import { useFilterStore } from "@/stores/filters";
 import {
-  experienceToLevel,
   type Creator,
   type PortfolioItem,
   type SkillEntry,
@@ -52,8 +51,6 @@ export function useFilteredCreators() {
   const skill = useFilterStore((s) => s.skill);
   const discipline = useFilterStore((s) => s.discipline);
   const location = useFilterStore((s) => s.location);
-  const level = useFilterStore((s) => s.level);
-  const price = useFilterStore((s) => s.price);
   const seed = useFilterStore((s) => s.shuffleSeed);
 
   const filtered = useMemo(() => {
@@ -68,21 +65,10 @@ export function useFilteredCreators() {
         !discipline || c.mainSkill.discipline === discipline;
       const matchSkill = !skill || hasSkill(c, skill);
       const matchLocation = !location || c.location === location;
-      const matchLevel =
-        level === null ||
-        experienceToLevel(c.mainSkill.yearsOfExperience) === level;
-      const matchPrice = !price || c.priceRange === price;
-      return (
-        matchQuery &&
-        matchDiscipline &&
-        matchSkill &&
-        matchLocation &&
-        matchLevel &&
-        matchPrice
-      );
+      return matchQuery && matchDiscipline && matchSkill && matchLocation;
     });
     return shuffled(list, seed);
-  }, [creators, search, discipline, skill, location, level, price, seed]);
+  }, [creators, search, discipline, skill, location, seed]);
 
   return { creators: filtered, isLoading };
 }
@@ -98,8 +84,6 @@ export function useFilteredProjects() {
   const skill = useFilterStore((s) => s.skill);
   const discipline = useFilterStore((s) => s.discipline);
   const location = useFilterStore((s) => s.location);
-  const level = useFilterStore((s) => s.level);
-  const price = useFilterStore((s) => s.price);
   const seed = useFilterStore((s) => s.shuffleSeed);
 
   const entries = useMemo<ProjectEntry[]>(() => {
@@ -119,24 +103,13 @@ export function useFilteredProjects() {
           p.skill === skill ||
           hasSkill(c, skill);
         const matchLocation = !location || c.location === location;
-        const matchLevel =
-          level === null ||
-          experienceToLevel(c.mainSkill.yearsOfExperience) === level;
-        const matchPrice = !price || c.priceRange === price;
-        if (
-          matchQuery &&
-          matchDiscipline &&
-          matchSkill &&
-          matchLocation &&
-          matchLevel &&
-          matchPrice
-        ) {
+        if (matchQuery && matchDiscipline && matchSkill && matchLocation) {
           list.push({ project: p, creator: c });
         }
       }
     }
     return shuffled(list, seed);
-  }, [creators, search, discipline, skill, location, level, price, seed]);
+  }, [creators, search, discipline, skill, location, seed]);
 
   return { entries, isLoading };
 }

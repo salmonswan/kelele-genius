@@ -27,12 +27,6 @@ export function StepReview({
   const extLinks = form.externalLinks.filter(
     (e) => e.label.trim().length > 0 && e.url.trim().length > 0,
   );
-  const priceLabel =
-    form.priceRange === "budget"
-      ? "Budget"
-      : form.priceRange === "mid"
-        ? "Mid-range"
-        : "Premium";
 
   return (
     <FormCard
@@ -104,7 +98,6 @@ export function StepReview({
       {clients.length > 0 && (
         <Row label="Clients" value={clients.join(", ")} />
       )}
-      <Row label="Price range" value={priceLabel} />
 
       {(form.behance ||
         form.instagram ||

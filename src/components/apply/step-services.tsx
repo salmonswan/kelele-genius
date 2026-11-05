@@ -2,20 +2,8 @@
 
 import { Plus, X } from "lucide-react";
 import { SERVICES_MAX_LENGTH, type ApplyForm } from "@/lib/apply/schema";
-import type { PriceRange } from "@/types/creator";
-import {
-  FieldLabel,
-  FormCard,
-  OptionCard,
-  TextField,
-} from "./form-primitives";
+import { FieldLabel, FormCard, TextField } from "./form-primitives";
 import { useFocusNew } from "./use-focus-new";
-
-const PRICE_OPTIONS: [PriceRange, string, string][] = [
-  ["budget", "Budget", "Competitive rates"],
-  ["mid", "Mid-range", "Market standard"],
-  ["premium", "Premium", "Top-tier pricing"],
-];
 
 export function StepServices({
   form,
@@ -93,26 +81,6 @@ export function StepServices({
             <Plus size={16} /> Add client
           </button>
         )}
-      </div>
-
-      <div className="mt-2 flex flex-col gap-2">
-        <FieldLabel>Price Range</FieldLabel>
-        {/* Not "private": the gallery's price filter and budget guide use it. */}
-        <p className="-mt-1 text-[12px] text-kelele-gray-mid">
-          Not shown on your profile. We only use it to match you with a
-          client&apos;s budget.
-        </p>
-        <div className="grid grid-cols-3 gap-2">
-          {PRICE_OPTIONS.map(([key, label, desc]) => (
-            <OptionCard
-              key={key}
-              active={form.priceRange === key}
-              onClick={() => set({ priceRange: key })}
-              title={label}
-              description={desc}
-            />
-          ))}
-        </div>
       </div>
     </FormCard>
   );

@@ -130,7 +130,6 @@ async function ensureCreativeProfile(uid, displayName, email) {
     primarySkill: mainSkill.discipline,
     skills: [mainSkill.discipline],
     level: 2,
-    priceRange: "mid",
     bio: "Capture-script test creative profile. Safe to ignore.",
     location: "Kampala",
     featured: false,
