@@ -104,7 +104,6 @@ export function buildCreatorDraft(
     primarySkill: mainSkill.discipline,
     skills: [mainSkill.discipline, ...sideSkills.map((s) => s.discipline)],
     level: experienceToLevel(form.mainYears),
-    priceRange: form.priceRange,
     bio: form.bio.trim(),
     location: form.location.trim(),
     email: form.email.trim(),

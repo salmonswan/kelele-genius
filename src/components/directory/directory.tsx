@@ -14,18 +14,6 @@ import {
   useSpecifications,
 } from "@/hooks/use-filtered-creators";
 
-const LEVEL_OPTIONS = [
-  { value: "1", label: "Emerging" },
-  { value: "2", label: "Skilled" },
-  { value: "3", label: "Expert" },
-] as const;
-
-const PRICE_OPTIONS = [
-  { value: "budget", label: "Budget" },
-  { value: "mid", label: "Mid-range" },
-  { value: "premium", label: "Premium" },
-] as const;
-
 export function Directory() {
   const [guideOpen, setGuideOpen] = useState(false);
 
@@ -33,14 +21,10 @@ export function Directory() {
   const discipline = useFilterStore((s) => s.discipline);
   const skill = useFilterStore((s) => s.skill);
   const location = useFilterStore((s) => s.location);
-  const level = useFilterStore((s) => s.level);
-  const price = useFilterStore((s) => s.price);
   const setSearch = useFilterStore((s) => s.setSearch);
   const setDiscipline = useFilterStore((s) => s.setDiscipline);
   const setSkill = useFilterStore((s) => s.setSkill);
   const setLocation = useFilterStore((s) => s.setLocation);
-  const setLevel = useFilterStore((s) => s.setLevel);
-  const setPrice = useFilterStore((s) => s.setPrice);
   const clearFilters = useFilterStore((s) => s.clearFilters);
   const shuffle = useFilterStore((s) => s.shuffle);
 
@@ -49,16 +33,7 @@ export function Directory() {
   const specifications = useSpecifications(discipline);
   const locations = useLocations();
 
-  const hasActiveFilters =
-    !!discipline || !!skill || !!location || level !== null || !!price;
-
-  const levelLabel =
-    level === 3 ? "Expert" : level === 2 ? "Skilled" : "Emerging";
-  const priceLabelMap = {
-    budget: "Budget",
-    mid: "Mid-range",
-    premium: "Premium",
-  };
+  const hasActiveFilters = !!discipline || !!skill || !!location;
 
   return (
     <>
@@ -92,20 +67,6 @@ export function Directory() {
               value={location}
               options={locations.map((l) => ({ value: l, label: l }))}
               onChange={setLocation}
-            />
-            <FilterDropdown
-              label="Level"
-              value={level === null ? null : String(level)}
-              options={LEVEL_OPTIONS.map((o) => ({ ...o }))}
-              onChange={(v) => setLevel(v === null ? null : Number(v))}
-            />
-            <FilterDropdown
-              label="Price"
-              value={price}
-              options={PRICE_OPTIONS.map((o) => ({ ...o }))}
-              onChange={(v) =>
-                setPrice(v === null ? null : (v as "budget" | "mid" | "premium"))
-              }
             />
 
             <div className="flex-1" />
@@ -143,18 +104,6 @@ export function Directory() {
                 <ActiveFilter
                   label={location}
                   onRemove={() => setLocation(null)}
-                />
-              )}
-              {level !== null && (
-                <ActiveFilter
-                  label={levelLabel}
-                  onRemove={() => setLevel(null)}
-                />
-              )}
-              {price && (
-                <ActiveFilter
-                  label={priceLabelMap[price]}
-                  onRemove={() => setPrice(null)}
                 />
               )}
               <button

@@ -8,7 +8,6 @@ export type CreatorStatus =
   | "notYet"
   | "rejected";
 
-export type PriceRange = "budget" | "mid" | "premium";
 
 export type CompanyRole = "founder" | "coFounder" | "employee" | "none";
 
@@ -88,7 +87,6 @@ export interface Creator {
   skills: string[];
   level: number;
 
-  priceRange: PriceRange;
   bio: string;
   location: string;
   featured: boolean;
@@ -186,17 +184,6 @@ function levelToYears(level: number): number {
   }
 }
 
-export function levelLabel(level: number): string {
-  if (level === 3) return "Expert";
-  if (level === 2) return "Skilled";
-  return "Emerging";
-}
-
-export function priceLabel(p: PriceRange): string {
-  if (p === "premium") return "Premium";
-  if (p === "mid") return "Mid-range";
-  return "Budget";
-}
 
 // The same test as the public branch of the creators read rule and the
 // /profile/{id} gate. Anything else is only visible to its owner and admins,
@@ -294,7 +281,6 @@ const STATUSES: CreatorStatus[] = [
   "notYet",
   "rejected",
 ];
-const PRICE_RANGES: PriceRange[] = ["budget", "mid", "premium"];
 const COMPANY_ROLES: CompanyRole[] = [
   "founder",
   "coFounder",
@@ -339,9 +325,6 @@ export function creatorFromFirestore(
   const status = STATUSES.includes(data.status as CreatorStatus)
     ? (data.status as CreatorStatus)
     : "pending";
-  const priceRange = PRICE_RANGES.includes(data.priceRange as PriceRange)
-    ? (data.priceRange as PriceRange)
-    : "mid";
   const companyRole = COMPANY_ROLES.includes(data.companyRole as CompanyRole)
     ? (data.companyRole as CompanyRole)
     : "none";
@@ -377,7 +360,6 @@ export function creatorFromFirestore(
     skills: skillsOld,
     level: levelOld,
 
-    priceRange,
     bio: str(data.bio),
     location: str(data.location),
     featured: bool(data.featured),
@@ -447,7 +429,6 @@ export function creatorToFirestore(c: CreatorDraft) {
     skills: [c.mainSkill.discipline, ...c.sideSkills.map((s) => s.discipline)],
     level: experienceToLevel(c.mainSkill.yearsOfExperience),
 
-    priceRange: c.priceRange,
     bio: c.bio,
     location: c.location,
     portfolio: c.portfolio,

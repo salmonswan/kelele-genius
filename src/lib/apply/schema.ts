@@ -1,6 +1,5 @@
 import type {
   CompanyRole,
-  PriceRange,
   Specialty,
 } from "@/types/creator";
 import { isUgandaDistrict } from "@/lib/uganda-districts";
@@ -68,7 +67,6 @@ export interface ApplyForm {
   // Step 3
   services: string;
   clients: string[];
-  priceRange: PriceRange;
 
   // Step 4
   behance: string;
@@ -170,7 +168,6 @@ export const emptyForm: ApplyForm = {
 
   services: "",
   clients: [],
-  priceRange: "mid",
 
   behance: "",
   instagram: "",

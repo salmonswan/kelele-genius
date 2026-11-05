@@ -12,10 +12,8 @@ import { useCreators, useMyCreator } from "@/hooks/use-creators";
 import { PeopleCard } from "@/components/directory/people-card";
 import { StatusBadge } from "@/components/status-badge";
 import {
-  experienceToLevel,
+  experienceBand,
   isPubliclyListed,
-  levelLabel,
-  priceLabel,
   skillLabel,
 } from "@/types/creator";
 import {
@@ -145,8 +143,6 @@ function CreativeDashboardBody({ uid }: { uid: string }) {
     );
   }
 
-  const level = experienceToLevel(myProfile.mainSkill.yearsOfExperience);
-
   return (
     <div className="mt-10 flex flex-col gap-6">
       <section className="bg-white rounded-2xl border border-kelele-gray-border p-6">
@@ -166,7 +162,7 @@ function CreativeDashboardBody({ uid }: { uid: string }) {
             <div className="mt-1 text-sm text-kelele-gray-mid">
               {skillLabel(myProfile.mainSkill.discipline, myProfile.mainSkill.specifications)}
               {" · "}
-              {levelLabel(level)} · {priceLabel(myProfile.priceRange)}
+              {experienceBand(myProfile.mainSkill.yearsOfExperience).label} yrs
             </div>
             {myProfile.bio && (
               <p className="mt-3 text-[14px] leading-relaxed text-kelele-dark/80">

@@ -51,7 +51,6 @@ export function creatorToApplyForm(c: PublicCreator): ApplyForm {
 
     services: c.services,
     clients: [...c.clients],
-    priceRange: c.priceRange,
 
     behance: "",
     instagram: "",
