@@ -158,6 +158,11 @@ export function StepUploads({
       {/* Projects */}
       <div className="mt-2 flex flex-col gap-3">
         <FieldLabel>Projects</FieldLabel>
+        <Hint>
+          Optional. Show one job as a set, for example a campaign or a music
+          video, with its title, videos and pictures. Each project gets its own
+          tile on your profile.
+        </Hint>
         {form.projects.map((p, i) => (
           <div key={i} className="p-4 rounded-xl border border-kelele-gray-border flex flex-col gap-3">
             <div className="flex items-center gap-2">
