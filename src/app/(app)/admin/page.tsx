@@ -82,12 +82,6 @@ const SCORE_LABELS = { minimums: MINIMUM_LABELS, redFlags: RED_FLAG_LABELS };
 // in both states or a save would overwrite real notes with blanks.
 type ReviewLoadState = "loading" | "ready" | "failed";
 
-function addDaysIso(days: number): string {
-  const d = new Date();
-  d.setDate(d.getDate() + days);
-  return d.toISOString().slice(0, 10);
-}
-
 export default function AdminPage() {
   const user = useCurrentUser();
   const loading = useAuthStore((s) => s.loading);
@@ -591,15 +585,9 @@ function ReviewPanel({
       const patch: Record<string, unknown> = { status };
       if (opts.publish !== undefined) patch.isPublic = opts.publish;
 
-      // "Not Yet" invites a reapplication in 3 to 6 months, so the earliest
-      // date matches the letter rather than undercutting it. A hard reject
-      // waits the same 90 days it always has.
-      const reapplyAfter =
-        status === "notYet"
-          ? addDaysIso(90)
-          : status === "rejected"
-            ? addDaysIso(90)
-            : review.reapplyAfter;
+      // No waiting period: an applicant may answer feedback and send the
+      // application again at once. Any date left from before is cleared.
+      const reapplyAfter = "";
 
       const nextReview: CreatorReview = {
         reviewNotes: trimmedNotes,
@@ -718,11 +706,6 @@ function ReviewPanel({
             {shown.phone && <> · {shown.phone}</>}
             {creator.companyName && <> · {creator.companyName}</>}
           </div>
-          {review.reapplyAfter && (
-            <div className="mt-1 text-[13px] font-semibold text-kelele-orange">
-              Reapply after: {review.reapplyAfter}
-            </div>
-          )}
 
           <p className="mt-4 text-[14px] leading-relaxed text-kelele-dark/85">
             {creator.bio || (
