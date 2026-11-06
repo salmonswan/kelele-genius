@@ -16,12 +16,16 @@ type Entry =
   | { kind: "project"; project: PublicCreator["projects"][number] };
 
 // The profile's work as one collage: videos first, then the gallery
-// pictures, then the projects. The three hero pictures are not repeated
-// here; they are the slideshow at the top of the profile. Every picture
-// keeps its own shape (see src/lib/collage.ts).
+// pictures, then the projects. The hero pictures come first among the
+// pictures: they also run as the slideshow at the top of the profile, and
+// the gallery is the place to see them whole. Every picture keeps its own
+// shape (see src/lib/collage.ts).
 export function PortfolioGallery({ creator }: Props) {
   const entries: Entry[] = [
     ...creator.featuredVideoUrls.map((url, index) => ({ kind: "video" as const, url, index })),
+    ...creator.portfolio
+      .filter((p) => p.coverImageUrl)
+      .map((p) => ({ kind: "picture" as const, url: resolveAssetUrl(p.coverImageUrl) || null })),
     ...creator.gallery.map((g) => ({ kind: "picture" as const, url: resolveAssetUrl(g.imageUrl) || null })),
     ...creator.projects.map((project) => ({ kind: "project" as const, project })),
   ];
