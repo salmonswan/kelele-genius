@@ -12,6 +12,7 @@ import { authErrorMessage, FALLBACK_AUTH_ERROR } from "@/lib/auth/error-message"
 import { useAuthStore } from "@/stores/auth";
 import { AuthCard, AuthSmallPrint, DISPLAY_HEADING, LINK_BUTTON, PINK_BUTTON } from "./auth-card";
 import { TermsTick, TERMS_REFUSAL } from "./terms-tick";
+import { ForgotPassword } from "./forgot-password";
 
 interface Props {
   mode: "login" | "signup";
@@ -31,6 +32,7 @@ export function FinderAuthCard({ mode, next = "/", onBack, onToggleMode }: Props
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [agreed, setAgreed] = useState(false);
+  const [forgot, setForgot] = useState(false);
 
   const isLogin = mode === "login";
 
@@ -98,6 +100,14 @@ export function FinderAuthCard({ mode, next = "/", onBack, onToggleMode }: Props
       ? "Create an account to start your creator application."
       : "Creating a free account lets you access all details of creators and save your favourites.";
 
+  if (isLogin && forgot) {
+    return (
+      <AuthCard onBack={() => setForgot(false)} width="max-w-[620px]">
+        <ForgotPassword initialEmail={email.trim()} onDone={() => setForgot(false)} />
+      </AuthCard>
+    );
+  }
+
   return (
     <AuthCard onBack={onBack} width="max-w-[620px]">
       {isLogin ? (
@@ -159,6 +169,21 @@ export function FinderAuthCard({ mode, next = "/", onBack, onToggleMode }: Props
               </button>
             </div>
           </Field>
+
+          {isLogin && (
+            <div className="-mt-1.5 text-right text-[13px] tracking-[-0.03em]">
+              <button
+                type="button"
+                onClick={() => {
+                  setError(null);
+                  setForgot(true);
+                }}
+                className={LINK_BUTTON}
+              >
+                Forgot password?
+              </button>
+            </div>
+          )}
 
           {!isLogin && (
             <TermsTick id="auth-terms" checked={agreed} onChange={setAgreed} tone="dark" />

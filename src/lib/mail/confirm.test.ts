@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addressesMatch, mayResend, ownConfirmLink } from "./confirm";
+import { addressesMatch, mayResend, ownConfirmLink, ownResetLink } from "./confirm";
 
 describe("addressesMatch", () => {
   it("matches the same address whatever its case or spacing", () => {
@@ -40,5 +40,17 @@ describe("ownConfirmLink", () => {
   it("is null when Firebase's link holds no code", () => {
     expect(ownConfirmLink("https://x.example/__/auth/action?mode=verifyEmail", "https://genius.example")).toBeNull();
     expect(ownConfirmLink("not a link", "https://genius.example")).toBeNull();
+  });
+});
+
+describe("ownResetLink", () => {
+  const firebase = "https://kelele-genius.firebaseapp.com/__/auth/action?mode=resetPassword&oobCode=Zz9-8_y&apiKey=k&lang=en";
+
+  it("points at this site's reset page, carrying only the one-time code", () => {
+    expect(ownResetLink(firebase, "https://genius.example/")).toBe("https://genius.example/reset?code=Zz9-8_y");
+  });
+
+  it("is null when Firebase's link holds no code", () => {
+    expect(ownResetLink("https://x.example/__/auth/action?mode=resetPassword", "https://genius.example")).toBeNull();
   });
 });

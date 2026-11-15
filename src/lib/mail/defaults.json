@@ -3,6 +3,10 @@
     "subject": "Confirm your email address for Genius",
     "body": "Hi {{first_name}},\n\nPlease confirm that this is your email address, so we can send you news about your application.\n\nConfirm your address here: {{link}}\n\nThe link works once. If you did not ask for this, you can ignore this email.\n\nGenius Team"
   },
+  "password_reset": {
+    "subject": "Reset your Genius password",
+    "body": "Hi {{first_name}},\n\nSomeone asked to reset the password for your Genius account. If it was you, choose a new password here: {{link}}\n\nThe link works once and stops working after an hour.\n\nIf you did not ask for this, you can ignore this email. Your password stays the same.\n\nGenius Team"
+  },
   "received": {
     "subject": "We have received your Genius application",
     "body": "Hi {{first_name}},\n\nThank you for applying to be listed on Genius as a {{skill}}. We have received your application.\n\nWhat happens next: a reviewer who knows your field will look at your profile and your work. We will email you when the review starts, and again when a decision is made.\n\nYou can see your application, and edit it, at any time: {{dashboard_url}}\n\nGenius Team"

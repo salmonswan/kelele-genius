@@ -6,6 +6,7 @@
 // built-in copy used when the CMS cannot be reached.
 export const TEMPLATE_KEYS = [
   "confirm_address",
+  "password_reset",
   "received",
   "review_started",
   "decision_verified",

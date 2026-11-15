@@ -371,6 +371,7 @@ const MAIL_DEFAULTS = JSON.parse(
 const EMAIL_TEMPLATE_KEYS = Object.keys(MAIL_DEFAULTS);
 const EMAIL_TEMPLATE_LABELS = {
   confirm_address: "Confirm your email address",
+  password_reset: "Reset your password",
   received: "Application received",
   review_started: "Review started",
   decision_verified: "Decision: verified",
