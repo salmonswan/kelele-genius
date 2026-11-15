@@ -2,7 +2,7 @@ export const FALLBACK_AUTH_ERROR =
   "Something went wrong. Please try again in a moment.";
 
 const WRONG_CREDENTIALS =
-  "That email and password do not match. Check both and try again.";
+  "That email and password do not match. Check both and try again, or use Forgot password.";
 
 // Firebase changed which code it returns for a bad email or password across
 // versions, and returns a generic one when email enumeration protection is on,

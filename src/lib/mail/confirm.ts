@@ -29,6 +29,15 @@ export function mayResend(lastSentAt: Date | null, now: Date): boolean {
  * this site's own /confirm page, which hands the code back to Firebase.
  */
 export function ownConfirmLink(firebaseLink: string, siteUrl: string): string | null {
+  return ownActionLink(firebaseLink, siteUrl, "/confirm");
+}
+
+/** The same, for a password reset: the link lands on this site's /reset page. */
+export function ownResetLink(firebaseLink: string, siteUrl: string): string | null {
+  return ownActionLink(firebaseLink, siteUrl, "/reset");
+}
+
+function ownActionLink(firebaseLink: string, siteUrl: string, path: string): string | null {
   let code: string | null;
   try {
     code = new URL(firebaseLink).searchParams.get("oobCode");
@@ -36,5 +45,5 @@ export function ownConfirmLink(firebaseLink: string, siteUrl: string): string | 
     return null;
   }
   if (!code) return null;
-  return `${siteUrl.replace(/\/+$/, "")}/confirm?code=${encodeURIComponent(code)}`;
+  return `${siteUrl.replace(/\/+$/, "")}${path}?code=${encodeURIComponent(code)}`;
 }
