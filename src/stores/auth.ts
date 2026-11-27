@@ -7,24 +7,21 @@ import {
 } from "firebase/auth";
 import { doc, onSnapshot } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase/client";
-import { userFromFirestore, guestUser, type AppUser } from "@/types/user";
+import { userFromFirestore, type AppUser } from "@/types/user";
 
 interface AuthState {
   firebaseUser: FirebaseUser | null;
   appUser: AppUser | null;
-  isGuest: boolean;
   loading: boolean;
   _initialized: boolean;
   _unsubProfile: (() => void) | null;
 
   init: () => void;
-  setGuest: (v: boolean) => void;
 }
 
 export const useAuthStore = create<AuthState>((set, get) => ({
   firebaseUser: null,
   appUser: null,
-  isGuest: false,
   loading: true,
   _initialized: false,
   _unsubProfile: null,
@@ -60,12 +57,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     });
   },
 
-  setGuest: (v) => set({ isGuest: v }),
 }));
 
 export function useCurrentUser(): AppUser | null {
-  const appUser = useAuthStore((s) => s.appUser);
-  const isGuest = useAuthStore((s) => s.isGuest);
-  if (isGuest) return guestUser;
-  return appUser;
+  return useAuthStore((s) => s.appUser);
 }

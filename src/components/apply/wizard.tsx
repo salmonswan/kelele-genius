@@ -94,7 +94,7 @@ interface ApplyWizardProps {
 // as Edit profile on the dashboard opens it.
 export function ApplyWizard(props: ApplyWizardProps = {}) {
   const user = useCurrentUser();
-  const uid = !props.editCreatorId && user && !user.isGuest ? user.uid : null;
+  const uid = !props.editCreatorId && user ? user.uid : null;
   const { creator, isLoading, error } = useMyCreator(uid);
 
   // Decided once per account, at the first answer. The record this
@@ -142,7 +142,7 @@ function WizardBody({
   const [step, setStep] = useState(0);
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
-  const isSignedIn = !!user && !user.isGuest;
+  const isSignedIn = !!user;
   const isAdmin = user?.isAdmin === true;
   const uid = user?.uid ?? null;
 
@@ -333,7 +333,7 @@ function WizardBody({
     try {
       // The record's owner. The wizard refuses to render for a signed-out
       // visitor, so this is a real uid by the time Submit can be pressed.
-      const ownerUid = user && !user.isGuest ? user.uid : "";
+      const ownerUid = user ? user.uid : "";
 
       // Pictures started going up the moment they were picked, so this is
       // normally instant. It only waits when somebody reached Submit faster
@@ -398,7 +398,7 @@ function WizardBody({
   // /apply sits outside the (app) route group and has no AuthGate.
   // Creating a creator record needs a real Firebase account (the Firestore
   // create rule checks isSignedIn()), so the wizard itself must refuse to
-  // render for a guest or signed-out visitor rather than let them fill in
+  // render for a signed-out visitor rather than let them fill in
   // every step and only find out at submit time.
   const screen = resolveApplyScreen({
     authLoading,

@@ -7,6 +7,8 @@ import {
 } from "@tanstack/react-query";
 import { useAuthStore } from "@/stores/auth";
 import { Toaster } from "@/components/ui/sonner";
+import { SignInPopup } from "@/components/auth/sign-in-popup";
+import { TimedSignInPrompt } from "@/components/auth/timed-sign-in-prompt";
 
 export function Providers({ children }: { children: React.ReactNode }) {
   const [queryClient] = useState(
@@ -26,6 +28,8 @@ export function Providers({ children }: { children: React.ReactNode }) {
   return (
     <QueryClientProvider client={queryClient}>
       {children}
+      <SignInPopup />
+      <TimedSignInPrompt />
       <Toaster position="top-center" richColors />
     </QueryClientProvider>
   );

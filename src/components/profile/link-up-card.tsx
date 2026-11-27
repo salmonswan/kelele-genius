@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { useSignInPrompt } from "@/stores/sign-in-prompt";
 import { useQuery } from "@tanstack/react-query";
 import { Globe, LogIn, MapPin, MessageCircle, Phone, Mail } from "lucide-react";
 import { fetchCreatorContact } from "@/lib/firestore/creators";
@@ -26,7 +26,7 @@ interface Props {
 export function LinkUpCard({ creator, contact: given }: Props) {
   const user = useCurrentUser();
   const authLoading = useAuthStore((s) => s.loading);
-  const signedIn = !!user && !user.isGuest;
+  const signedIn = !!user;
   const provided = given !== undefined;
 
   const { data, isPending, error } = useQuery<CreatorContact | null>({
@@ -49,13 +49,14 @@ export function LinkUpCard({ creator, contact: given }: Props) {
         <p className="text-[13px] text-kelele-gray-mid">
           Contact details are for members. Sign in to see how to reach {firstName}.
         </p>
-        <Link
-          href={`/login?next=${encodeURIComponent(`/profile/${creator.id}`)}`}
+        <button
+          type="button"
+          onClick={() => useSignInPrompt.getState().show("contact")}
           className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-[10px] bg-kelele-pink text-white font-semibold text-sm hover:bg-kelele-pink-dark transition-colors"
         >
           <LogIn size={16} />
           Sign in to see contact details
-        </Link>
+        </button>
       </div>
     );
   } else if (!provided && error) {

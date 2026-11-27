@@ -16,7 +16,6 @@ export interface AppUser {
   reviewCategories: string[];
   initials: string;
   bookmarks: string[];
-  isGuest?: boolean;
 }
 
 export function buildInitials(name: string): string {
@@ -60,16 +59,3 @@ export function userFromFirestore(
 // Powers are never written from the browser. Only the server route in
 // src/lib/people/server.ts writes isAdmin and reviewCategories, and a new
 // account's record is written by src/lib/auth/create-account.ts.
-
-export const guestUser: AppUser = {
-  uid: "guest",
-  name: "Guest",
-  email: "",
-  role: "finder",
-  isReviewer: false,
-  isAdmin: false,
-  reviewCategories: [],
-  initials: "G",
-  bookmarks: [],
-  isGuest: true,
-};
