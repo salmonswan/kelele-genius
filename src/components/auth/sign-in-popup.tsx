@@ -18,9 +18,12 @@ export function SignInPopup() {
   const [mode, setMode] = useState<"login" | "signup">("login");
 
   // Each time the popup opens it starts on the sign-in form.
-  useEffect(() => {
+  // Done during render rather than in an effect, as React recommends.
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
     if (open) setMode("login");
-  }, [open]);
+  }
 
   // Once the person is signed in the popup has done its job. The contact
   // card and the save button read the auth store, so they update in place.
