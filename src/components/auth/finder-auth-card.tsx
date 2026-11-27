@@ -16,11 +16,15 @@ import { ForgotPassword } from "./forgot-password";
 interface Props {
   mode: "login" | "signup";
   next?: string;
-  onBack: () => void;
+  // Left out, the card shows no back button.
+  onBack?: () => void;
+  // Given when the card sits in a popup: called after a good sign in or
+  // sign up, instead of moving to another page.
+  onDone?: () => void;
   onToggleMode: () => void;
 }
 
-export function FinderAuthCard({ mode, next = "/", onBack, onToggleMode }: Props) {
+export function FinderAuthCard({ mode, next = "/", onBack, onDone, onToggleMode }: Props) {
   const router = useRouter();
 
   const [email, setEmail] = useState("");
@@ -67,6 +71,10 @@ export function FinderAuthCard({ mode, next = "/", onBack, onToggleMode }: Props
           setError(result.message);
           return;
         }
+      }
+      if (onDone) {
+        onDone();
+        return;
       }
       // next was already cleaned by resolveRedirectTarget on the server, so
       // no second check is needed here.

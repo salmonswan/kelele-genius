@@ -10,6 +10,7 @@ import {
 import { toast } from "sonner";
 import { db } from "@/lib/firebase/client";
 import { useCurrentUser } from "@/stores/auth";
+import { useSignInPrompt } from "@/stores/sign-in-prompt";
 
 export function useBookmarks() {
   const user = useCurrentUser();
@@ -18,7 +19,7 @@ export function useBookmarks() {
   const toggle = useCallback(
     async (creatorId: string) => {
       if (!user) {
-        toast.error("Sign in to bookmark creators");
+        useSignInPrompt.getState().show("save");
         return;
       }
       const ref = doc(db, "users", user.uid);

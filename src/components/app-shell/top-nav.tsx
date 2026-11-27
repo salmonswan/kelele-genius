@@ -15,6 +15,7 @@ import {
 import { auth } from "@/lib/firebase/client";
 import { useCurrentUser } from "@/stores/auth";
 import { markExplored } from "@/lib/visit";
+import { useSignInPrompt } from "@/stores/sign-in-prompt";
 
 export function TopNav() {
   const user = useCurrentUser();
@@ -104,12 +105,13 @@ export function TopNav() {
                 <PublicItems onGo={(href) => router.push(href)} last />
               </DropdownMenuContent>
             </DropdownMenu>
-            <Link
-              href="/login"
+            <button
+              type="button"
+              onClick={() => useSignInPrompt.getState().show("nav")}
               className="px-4 py-2 rounded-[10px] bg-kelele-dark text-white font-semibold text-sm hover:bg-kelele-dark/90 transition-colors"
             >
               Sign in
-            </Link>
+            </button>
           </>
         )}
       </div>
