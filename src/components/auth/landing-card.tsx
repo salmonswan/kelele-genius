@@ -1,14 +1,18 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
 import { AuthCard, AuthSmallPrint, DISPLAY_HEADING, LINK_BUTTON, PINK_BUTTON } from "./auth-card";
 
 interface Props {
   onFinderClick: () => void;
-  onCreatorClick: () => void;
+  // Give one of these. On the homepage the creator link is a plain address;
+  // on the login screen it swaps the view.
+  onCreatorClick?: () => void;
+  creatorHref?: string;
 }
 
-export function LandingCard({ onFinderClick, onCreatorClick }: Props) {
+export function LandingCard({ onFinderClick, onCreatorClick, creatorHref }: Props) {
   return (
     <AuthCard width="max-w-[911px]">
       <Image
@@ -40,9 +44,15 @@ export function LandingCard({ onFinderClick, onCreatorClick }: Props) {
 
       <p className="mt-12 text-[16px] md:text-[18px] font-medium tracking-[-0.03em] text-white">
         Creators onboarding:{" "}
-        <button type="button" onClick={onCreatorClick} className={LINK_BUTTON}>
-          this way!
-        </button>
+        {creatorHref ? (
+          <Link href={creatorHref} className={LINK_BUTTON}>
+            this way!
+          </Link>
+        ) : (
+          <button type="button" onClick={onCreatorClick} className={LINK_BUTTON}>
+            this way!
+          </button>
+        )}
       </p>
 
       <AuthSmallPrint />
