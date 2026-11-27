@@ -5,6 +5,7 @@ import { Directory } from "@/components/directory/directory";
 import { LandingBackdrop } from "@/components/auth/landing-backdrop";
 import { LandingCard } from "@/components/auth/landing-card";
 import { useAuthStore } from "@/stores/auth";
+import { useSignInPrompt } from "@/stores/sign-in-prompt";
 import {
   hasExplored,
   isStaleCookieCleared,
@@ -30,7 +31,9 @@ export function HomeGate() {
   const waiting = !mounted || (loading && !firebaseUser);
 
   useEffect(() => {
-    if (showGallery) markGalleryReached(Date.now());
+    if (!showGallery) return;
+    markGalleryReached(Date.now());
+    useSignInPrompt.getState().noteGalleryReached();
   }, [showGallery]);
 
   // A session cookie can outlive the browser's Firebase sign-in. Drop it once

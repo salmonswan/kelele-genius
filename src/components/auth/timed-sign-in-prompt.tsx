@@ -15,6 +15,9 @@ export function TimedSignInPrompt() {
   const signedIn = useAuthStore((s) => s.firebaseUser !== null);
   const authLoading = useAuthStore((s) => s.loading);
   const popupOpen = useSignInPrompt((s) => s.open);
+  // The homepage writes "reached the gallery" after auth has settled, when
+  // the visitor presses Explore. This makes the timer look again then.
+  const galleryTick = useSignInPrompt((s) => s.galleryTick);
 
   useEffect(() => {
     const delay = timedPromptDelay({
@@ -29,7 +32,7 @@ export function TimedSignInPrompt() {
     if (delay === null) return;
     const id = setTimeout(() => useSignInPrompt.getState().show("timer"), delay);
     return () => clearTimeout(id);
-  }, [pathname, signedIn, authLoading, popupOpen]);
+  }, [pathname, signedIn, authLoading, popupOpen, galleryTick]);
 
   return null;
 }

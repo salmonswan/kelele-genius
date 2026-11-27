@@ -10,6 +10,9 @@ interface SignInPromptState {
   reason: SignInReason | null;
   show: (reason: SignInReason) => void;
   close: () => void;
+  /** Bumped when the visitor first reaches the gallery, so the timer looks again. */
+  galleryTick: number;
+  noteGalleryReached: () => void;
 }
 
 export const useSignInPrompt = create<SignInPromptState>((set) => ({
@@ -22,4 +25,6 @@ export const useSignInPrompt = create<SignInPromptState>((set) => ({
     set({ open: true, reason });
   },
   close: () => set({ open: false, reason: null }),
+  galleryTick: 0,
+  noteGalleryReached: () => set((s) => ({ galleryTick: s.galleryTick + 1 })),
 }));
