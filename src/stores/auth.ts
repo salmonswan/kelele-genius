@@ -13,16 +13,20 @@ interface AuthState {
   firebaseUser: FirebaseUser | null;
   appUser: AppUser | null;
   loading: boolean;
+  /** Set while the top bar signs out, so AuthGate does not redirect first. */
+  signingOut: boolean;
   _initialized: boolean;
   _unsubProfile: (() => void) | null;
 
   init: () => void;
+  setSigningOut: (v: boolean) => void;
 }
 
 export const useAuthStore = create<AuthState>((set, get) => ({
   firebaseUser: null,
   appUser: null,
   loading: true,
+  signingOut: false,
   _initialized: false,
   _unsubProfile: null,
 
@@ -56,6 +60,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       set({ _unsubProfile: unsub });
     });
   },
+
+  setSigningOut: (v) => set({ signingOut: v }),
 
 }));
 

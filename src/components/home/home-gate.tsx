@@ -31,10 +31,12 @@ export function HomeGate() {
   const waiting = !mounted || (loading && !firebaseUser);
 
   useEffect(() => {
-    if (!showGallery) return;
+    // Only a visitor starts the 30 second clock. A member who signs out
+    // later must not find it already run out.
+    if (!showGallery || firebaseUser) return;
     markGalleryReached(Date.now());
     useSignInPrompt.getState().noteGalleryReached();
-  }, [showGallery]);
+  }, [showGallery, firebaseUser]);
 
   // A session cookie can outlive the browser's Firebase sign-in. Drop it once
   // per visit, so /login does not bounce a signed-out visitor back here.

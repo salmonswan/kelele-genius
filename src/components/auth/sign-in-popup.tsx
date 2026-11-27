@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { usePathname } from "next/navigation";
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 import { useSignInPrompt } from "@/stores/sign-in-prompt";
 import { useCurrentUser } from "@/stores/auth";
@@ -13,6 +14,7 @@ export function SignInPopup() {
   const open = useSignInPrompt((s) => s.open);
   const close = useSignInPrompt((s) => s.close);
   const user = useCurrentUser();
+  const pathname = usePathname();
   const [mode, setMode] = useState<"login" | "signup">("login");
 
   // Each time the popup opens it starts on the sign-in form.
@@ -26,11 +28,26 @@ export function SignInPopup() {
     if (open && user) close();
   }, [open, user, close]);
 
-  // The profile window also listens for Escape on the document. Catch the
-  // key first so Escape closes only the popup and the profile stays open.
+  // Moving to another page (Back, a link in the small print) closes the
+  // popup, so it never sits over a page it was not opened for.
+  const lastPath = useRef(pathname);
+  useEffect(() => {
+    if (lastPath.current === pathname) return;
+    lastPath.current = pathname;
+    close();
+  }, [pathname, close]);
+
+  // The profile window also listens on the document, for Escape and for Tab
+  // (its own focus trap). Catch both keys first. Escape closes only the
+  // popup. Tab is left to the browser and to the popup's own focus trap, so
+  // the profile's trap cannot pull focus back behind the popup.
   useEffect(() => {
     if (!open) return;
     function onKey(e: KeyboardEvent) {
+      if (e.key === "Tab") {
+        e.stopPropagation();
+        return;
+      }
       if (e.key !== "Escape") return;
       e.stopPropagation();
       e.preventDefault();
@@ -41,12 +58,19 @@ export function SignInPopup() {
   }, [open, close]);
 
   return (
-    <DialogPrimitive.Root open={open} onOpenChange={(o) => !o && close()}>
+    // "trap-focus" keeps focus inside without locking page scroll. The
+    // profile window locks scroll itself, and a second lock would put back
+    // its "hidden" after the profile had closed, leaving the gallery stuck.
+    <DialogPrimitive.Root
+      open={open}
+      modal="trap-focus"
+      onOpenChange={(o) => !o && close()}
+    >
       <DialogPrimitive.Portal>
         <DialogPrimitive.Backdrop className="fixed inset-0 z-[60] bg-black/60 backdrop-blur-sm" />
         <DialogPrimitive.Popup
-          aria-label="Sign in"
-          className="fixed inset-0 z-[60] flex items-center justify-center overflow-y-auto py-6 outline-none pointer-events-none"
+          aria-label={mode === "login" ? "Sign in" : "Create an account"}
+          className="fixed inset-0 z-[60] flex items-center justify-center overflow-y-auto overscroll-contain py-6 outline-none pointer-events-none"
         >
           <div className="pointer-events-auto flex w-full max-w-[620px] flex-col items-center">
             <FinderAuthCard

@@ -31,11 +31,14 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const loading = useAuthStore((s) => s.loading);
   const user = useCurrentUser();
+  // Signing out from the top bar goes to "/" with a whole page load. Do not
+  // race it with a redirect to the sign-in form.
+  const signingOut = useAuthStore((s) => s.signingOut);
   const isPublic = isPublicPath(pathname);
   const sent = useRef(false);
 
   useEffect(() => {
-    if (isPublic || loading || user || sent.current) return;
+    if (isPublic || loading || user || signingOut || sent.current) return;
     sent.current = true;
 
     // The marker tells proxy.ts that this browser's Firebase sign-in is gone,
@@ -53,7 +56,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
     // request the way it sees one typed into the address bar, and a client
     // this confused is better thrown away than carried across.
     window.location.replace(target.toString());
-  }, [isPublic, loading, user]);
+  }, [isPublic, loading, user, signingOut]);
 
   if (!isPublic && (loading || !user)) {
     return (

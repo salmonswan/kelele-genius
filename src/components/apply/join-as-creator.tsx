@@ -193,7 +193,7 @@ export function JoinAsCreator({
         <div className="mx-auto max-w-[720px] flex items-center gap-3 px-6 h-14">
           <button
             type="button"
-            onClick={() => (onClose ? onClose() : router.push("/login"))}
+            onClick={() => (onClose ? onClose() : router.push("/"))}
             className="p-2 -ml-2 rounded-md text-kelele-gray-mid hover:bg-kelele-gray-light"
             aria-label="Close"
           >

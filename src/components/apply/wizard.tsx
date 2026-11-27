@@ -453,7 +453,7 @@ function WizardBody({
         initialCode={retryCode ?? inviteCode ?? ""}
         contactEmail={contactEmail ?? null}
         onGranted={() => setGrant({ uid, state: "granted" })}
-        onClose={() => (onClose ? onClose() : router.push("/login"))}
+        onClose={() => (onClose ? onClose() : router.push("/"))}
       />
     );
   }
@@ -475,7 +475,7 @@ function WizardBody({
         <div className="mx-auto max-w-[720px] flex items-center gap-3 px-6 h-14">
           <button
             type="button"
-            onClick={() => (onClose ? onClose() : router.push("/login"))}
+            onClick={() => (onClose ? onClose() : router.push("/"))}
             className="p-2 -ml-2 rounded-md text-kelele-gray-mid hover:bg-kelele-gray-light"
             aria-label="Close"
           >
@@ -712,7 +712,7 @@ function SignInRequired({
         <div className="mx-auto max-w-[720px] flex items-center gap-3 px-6 h-14">
           <button
             type="button"
-            onClick={() => (onClose ? onClose() : router.push("/login"))}
+            onClick={() => (onClose ? onClose() : router.push("/"))}
             className="p-2 -ml-2 rounded-md text-kelele-gray-mid hover:bg-kelele-gray-light"
             aria-label="Close"
           >
@@ -777,7 +777,7 @@ function GrantCheckFailed({
         <div className="mx-auto max-w-[720px] flex items-center gap-3 px-6 h-14">
           <button
             type="button"
-            onClick={() => (onClose ? onClose() : router.push("/login"))}
+            onClick={() => (onClose ? onClose() : router.push("/"))}
             className="p-2 -ml-2 rounded-md text-kelele-gray-mid hover:bg-kelele-gray-light"
             aria-label="Close"
           >
@@ -867,7 +867,7 @@ function SuccessScreen({
         )}
         <button
           type="button"
-          onClick={() => (onClose ? onClose() : router.push("/login"))}
+          onClick={() => (onClose ? onClose() : router.push("/"))}
           className="mt-8 w-full py-3.5 rounded-[10px] bg-kelele-pink text-white font-semibold text-sm hover:bg-kelele-pink-dark"
         >
           {editMode ? "Close" : "Back to Home"}

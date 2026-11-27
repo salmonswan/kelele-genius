@@ -13,8 +13,9 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { auth } from "@/lib/firebase/client";
-import { useCurrentUser } from "@/stores/auth";
-import { markExplored } from "@/lib/visit";
+import { useAuthStore, useCurrentUser } from "@/stores/auth";
+import { toast } from "sonner";
+import { markExplored, markTimedPromptDone } from "@/lib/visit";
 import { useSignInPrompt } from "@/stores/sign-in-prompt";
 
 export function TopNav() {
@@ -23,12 +24,25 @@ export function TopNav() {
   const router = useRouter();
 
   async function handleLogout() {
-    await signOut(auth);
-    await fetch("/api/auth/logout", { method: "POST" });
-    // Keep the visitor on the gallery after signing out, not on the landing card.
+    // Remember the visit first: the person goes back to the gallery, not
+    // the landing card, and the timed sign-in popup does not greet them.
     markExplored();
-    router.replace("/");
-    router.refresh();
+    markTimedPromptDone();
+    // Drop the server cookie before signing out of Firebase. Signing out
+    // first lets the dashboard's gate send them to the sign-in form, and
+    // that page load would cancel this request.
+    try {
+      const res = await fetch("/api/auth/logout", { method: "POST" });
+      if (!res.ok) console.error("[auth] sign out: logout answered", res.status);
+    } catch (err) {
+      console.error("[auth] sign out: could not reach the server", err);
+      toast.error("Could not sign out fully. Check your connection and try again.");
+      return;
+    }
+    useAuthStore.getState().setSigningOut(true);
+    await signOut(auth);
+    // A whole page load, so no gate on the page being left can redirect first.
+    window.location.replace("/");
   }
 
   return (
