@@ -26,7 +26,7 @@ interface Props {
 export function LinkUpCard({ creator, contact: given }: Props) {
   const user = useCurrentUser();
   const authLoading = useAuthStore((s) => s.loading);
-  const signedIn = !!user && !user.isGuest;
+  const signedIn = !!user;
   const provided = given !== undefined;
 
   const { data, isPending, error } = useQuery<CreatorContact | null>({

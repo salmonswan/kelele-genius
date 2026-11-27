@@ -9,7 +9,6 @@ import { auth } from "@/lib/firebase/client";
 import { createFinderAccount } from "@/lib/auth/create-account";
 import { startSession } from "@/lib/auth/start-session";
 import { authErrorMessage, FALLBACK_AUTH_ERROR } from "@/lib/auth/error-message";
-import { useAuthStore } from "@/stores/auth";
 import { AuthCard, AuthSmallPrint, DISPLAY_HEADING, LINK_BUTTON, PINK_BUTTON } from "./auth-card";
 import { TermsTick, TERMS_REFUSAL } from "./terms-tick";
 import { ForgotPassword } from "./forgot-password";
@@ -23,7 +22,6 @@ interface Props {
 
 export function FinderAuthCard({ mode, next = "/", onBack, onToggleMode }: Props) {
   const router = useRouter();
-  const setGuest = useAuthStore((s) => s.setGuest);
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -87,11 +85,6 @@ export function FinderAuthCard({ mode, next = "/", onBack, onToggleMode }: Props
     } finally {
       setLoading(false);
     }
-  }
-
-  function handleGuest() {
-    setGuest(true);
-    router.replace("/");
   }
 
   const intro = isLogin
@@ -198,16 +191,6 @@ export function FinderAuthCard({ mode, next = "/", onBack, onToggleMode }: Props
               "Create Account"
             )}
           </button>
-
-          {isLogin && (
-            <button
-              type="button"
-              onClick={handleGuest}
-              className="h-[40px] rounded-full bg-white text-kelele-dark text-[15px] font-medium tracking-[-0.03em] hover:bg-white/90 outline-none focus-visible:ring-2 focus-visible:ring-kelele-pink focus-visible:ring-offset-2 focus-visible:ring-offset-[#1a162e] transition-colors"
-            >
-              Continue as Guest
-            </button>
-          )}
 
           <div className="mt-2 flex items-center justify-center gap-1 text-[15px] tracking-[-0.03em] text-white">
             <span>{isLogin ? "No Account?" : "Have an account?"}</span>

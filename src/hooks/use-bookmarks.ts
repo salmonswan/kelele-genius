@@ -17,7 +17,7 @@ export function useBookmarks() {
 
   const toggle = useCallback(
     async (creatorId: string) => {
-      if (!user || user.isGuest) {
+      if (!user) {
         toast.error("Sign in to bookmark creators");
         return;
       }
@@ -42,5 +42,5 @@ export function useBookmarks() {
     [bookmarks],
   );
 
-  return { isBookmarked, toggle, canBookmark: !!user && !user.isGuest };
+  return { isBookmarked, toggle, canBookmark: !!user };
 }

@@ -13,22 +13,20 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { auth } from "@/lib/firebase/client";
-import { useAuthStore, useCurrentUser } from "@/stores/auth";
+import { useCurrentUser } from "@/stores/auth";
+import { markExplored } from "@/lib/visit";
 
 export function TopNav() {
   const user = useCurrentUser();
   const pathname = usePathname();
   const router = useRouter();
-  const setGuest = useAuthStore((s) => s.setGuest);
 
   async function handleLogout() {
-    if (user?.isGuest) {
-      setGuest(false);
-    } else {
-      await signOut(auth);
-      await fetch("/api/auth/logout", { method: "POST" });
-    }
-    router.replace("/login");
+    await signOut(auth);
+    await fetch("/api/auth/logout", { method: "POST" });
+    // Keep the visitor on the gallery after signing out, not on the landing card.
+    markExplored();
+    router.replace("/");
     router.refresh();
   }
 
@@ -67,35 +65,29 @@ export function TopNav() {
                 {user.initials || "?"}
               </div>
               <span className="hidden sm:inline text-sm font-medium text-kelele-dark">
-                {user.isGuest ? "Guest" : user.name}
+                {user.name}
               </span>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-52">
-              {!user.isGuest && (
-                <>
-                  {/* Not /profile/{uid}: a profile page is keyed by the
-                      record's id, not the account's, and answers 404 until
-                      the profile is live. The dashboard holds the person's
-                      profile, and links to its page once it is live. */}
-                  <DropdownMenuItem onClick={() => router.push("/dashboard")}>
-                    <UserRound size={16} />
-                    <span>My dashboard</span>
-                  </DropdownMenuItem>
-                  {(user.isReviewer || user.isAdmin) && (
-                    <DropdownMenuItem onClick={() => router.push("/admin")}>
-                      <Shield size={16} />
-                      <span>{user.isAdmin ? "Admin" : "Review"}</span>
-                    </DropdownMenuItem>
-                  )}
-                  <DropdownMenuSeparator />
-                </>
+              {/* Not /profile/{uid}: a profile page is keyed by the
+                  record's id, not the account's, and answers 404 until
+                  the profile is live. The dashboard holds the person's
+                  profile, and links to its page once it is live. */}
+              <DropdownMenuItem onClick={() => router.push("/dashboard")}>
+                <UserRound size={16} />
+                <span>My dashboard</span>
+              </DropdownMenuItem>
+              {(user.isReviewer || user.isAdmin) && (
+                <DropdownMenuItem onClick={() => router.push("/admin")}>
+                  <Shield size={16} />
+                  <span>{user.isAdmin ? "Admin" : "Review"}</span>
+                </DropdownMenuItem>
               )}
+              <DropdownMenuSeparator />
               <PublicItems onGo={(href) => router.push(href)} />
               <DropdownMenuItem onClick={handleLogout}>
                 <LogOut size={16} />
-                <span>
-                  {user.isGuest ? "Exit guest mode" : "Sign out"}
-                </span>
+                <span>Sign out</span>
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
