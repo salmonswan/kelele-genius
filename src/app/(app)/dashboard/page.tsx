@@ -33,7 +33,7 @@ export default function DashboardPage() {
   const loading = useAuthStore((s) => s.loading);
   const router = useRouter();
 
-  if (!loading && (!user || user.isGuest)) {
+  if (!loading && !user) {
     router.replace("/login");
     return null;
   }

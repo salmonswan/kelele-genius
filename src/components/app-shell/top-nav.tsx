@@ -14,22 +14,35 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { auth } from "@/lib/firebase/client";
 import { useAuthStore, useCurrentUser } from "@/stores/auth";
+import { toast } from "sonner";
+import { markExplored, markTimedPromptDone } from "@/lib/visit";
+import { useSignInPrompt } from "@/stores/sign-in-prompt";
 
 export function TopNav() {
   const user = useCurrentUser();
   const pathname = usePathname();
   const router = useRouter();
-  const setGuest = useAuthStore((s) => s.setGuest);
 
   async function handleLogout() {
-    if (user?.isGuest) {
-      setGuest(false);
-    } else {
-      await signOut(auth);
-      await fetch("/api/auth/logout", { method: "POST" });
+    // Remember the visit first: the person goes back to the gallery, not
+    // the landing card, and the timed sign-in popup does not greet them.
+    markExplored();
+    markTimedPromptDone();
+    // Drop the server cookie before signing out of Firebase. Signing out
+    // first lets the dashboard's gate send them to the sign-in form, and
+    // that page load would cancel this request.
+    try {
+      const res = await fetch("/api/auth/logout", { method: "POST" });
+      if (!res.ok) console.error("[auth] sign out: logout answered", res.status);
+    } catch (err) {
+      console.error("[auth] sign out: could not reach the server", err);
+      toast.error("Could not sign out fully. Check your connection and try again.");
+      return;
     }
-    router.replace("/login");
-    router.refresh();
+    useAuthStore.getState().setSigningOut(true);
+    await signOut(auth);
+    // A whole page load, so no gate on the page being left can redirect first.
+    window.location.replace("/");
   }
 
   return (
@@ -67,35 +80,29 @@ export function TopNav() {
                 {user.initials || "?"}
               </div>
               <span className="hidden sm:inline text-sm font-medium text-kelele-dark">
-                {user.isGuest ? "Guest" : user.name}
+                {user.name}
               </span>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-52">
-              {!user.isGuest && (
-                <>
-                  {/* Not /profile/{uid}: a profile page is keyed by the
-                      record's id, not the account's, and answers 404 until
-                      the profile is live. The dashboard holds the person's
-                      profile, and links to its page once it is live. */}
-                  <DropdownMenuItem onClick={() => router.push("/dashboard")}>
-                    <UserRound size={16} />
-                    <span>My dashboard</span>
-                  </DropdownMenuItem>
-                  {(user.isReviewer || user.isAdmin) && (
-                    <DropdownMenuItem onClick={() => router.push("/admin")}>
-                      <Shield size={16} />
-                      <span>{user.isAdmin ? "Admin" : "Review"}</span>
-                    </DropdownMenuItem>
-                  )}
-                  <DropdownMenuSeparator />
-                </>
+              {/* Not /profile/{uid}: a profile page is keyed by the
+                  record's id, not the account's, and answers 404 until
+                  the profile is live. The dashboard holds the person's
+                  profile, and links to its page once it is live. */}
+              <DropdownMenuItem onClick={() => router.push("/dashboard")}>
+                <UserRound size={16} />
+                <span>My dashboard</span>
+              </DropdownMenuItem>
+              {(user.isReviewer || user.isAdmin) && (
+                <DropdownMenuItem onClick={() => router.push("/admin")}>
+                  <Shield size={16} />
+                  <span>{user.isAdmin ? "Admin" : "Review"}</span>
+                </DropdownMenuItem>
               )}
+              <DropdownMenuSeparator />
               <PublicItems onGo={(href) => router.push(href)} />
               <DropdownMenuItem onClick={handleLogout}>
                 <LogOut size={16} />
-                <span>
-                  {user.isGuest ? "Exit guest mode" : "Sign out"}
-                </span>
+                <span>Sign out</span>
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -112,12 +119,13 @@ export function TopNav() {
                 <PublicItems onGo={(href) => router.push(href)} last />
               </DropdownMenuContent>
             </DropdownMenu>
-            <Link
-              href="/login"
+            <button
+              type="button"
+              onClick={() => useSignInPrompt.getState().show("nav")}
               className="px-4 py-2 rounded-[10px] bg-kelele-dark text-white font-semibold text-sm hover:bg-kelele-dark/90 transition-colors"
             >
               Sign in
-            </Link>
+            </button>
           </>
         )}
       </div>
