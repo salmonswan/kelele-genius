@@ -322,6 +322,28 @@ through; `src/proxy.test.ts` holds both halves, and
 `.superpowers/sdd/2026-09-18-creator-invites/stale-cookie-check.mjs` drives a
 real browser that holds a forged stale cookie.
 
+Since 2026-11-27 the homepage `/` is public, like `/profile`. `HomeGate`
+(`src/components/home/home-gate.tsx`) shows a visitor the landing card,
+then the gallery once they press Explore, remembered for the visit in
+`sessionStorage` (`src/lib/visit.ts`). It decides "signed in" from
+`firebaseUser`, never `appUser`, so a slow profile load never flashes the
+landing card. Because `/` no longer sends anyone to `/login?signedout=1`,
+`HomeGate` drops a stale cookie itself: once per visit, after Firebase has
+loaded and found no one, it posts to `/api/auth/logout`. Without that, the
+proxy would send a stale cookie holder from `/login` back to `/` for ever.
+`AuthGate` still sends `/dashboard` and `/admin` to `/login?signedout=1`.
+
+Guest mode is gone. A visitor is simply nobody signed in. Contact details,
+saving and the top bar's "Sign in" open one sign-in popup
+(`SignInPopup`, mounted once in `Providers`, opened through
+`useSignInPrompt`). The same popup opens by itself 30 seconds after a
+visitor first reaches the gallery, once per visit; any popup seen before
+then counts as that one. The timer only looks again when something it
+depends on changes, so `HomeGate` nudges it (`noteGalleryReached`) when
+Explore is pressed; without that nudge the timer never started.
+`.superpowers/sdd/2026-09-18-creator-invites/open-gallery-walk.mjs` walks
+all of this in a real browser.
+
 # Pictures in the application
 
 A picture is uploaded the moment it is picked and shrunk, not when the
