@@ -1,5 +1,5 @@
-import { Directory } from "@/components/directory/directory";
+import { HomeGate } from "@/components/home/home-gate";
 
-export default function DirectoryPage() {
-  return <Directory />;
+export default function HomePage() {
+  return <HomeGate />;
 }

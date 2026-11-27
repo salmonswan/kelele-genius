@@ -2,7 +2,9 @@
 
 import { useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { BackgroundCards } from "./background-cards";
+import { useRouter } from "next/navigation";
+import { LandingBackdrop } from "./landing-backdrop";
+import { markExplored } from "@/lib/visit";
 import { LandingCard } from "./landing-card";
 import { FinderAuthCard } from "./finder-auth-card";
 import { CreatorLandingCard } from "./creator-landing-card";
@@ -25,6 +27,7 @@ export function AuthScreen({
   next = "/",
   contactEmail = null,
 }: Props) {
+  const router = useRouter();
   const [view, setView] = useState<View>(initialView);
   const [mode, setMode] = useState<"login" | "signup">(initialMode);
 
@@ -41,17 +44,7 @@ export function AuthScreen({
           <div className="absolute inset-0 bg-kelele-dark/30" />
         </div>
       ) : (
-        <>
-          <BackgroundCards />
-          <div
-            className="absolute inset-0 pointer-events-none"
-            style={{
-              // Figma Rectangle 58: #FF1A66 to #B3004D at 59%.
-              background: "linear-gradient(180deg, #FF1A66 0%, #B3004D 100%)",
-              opacity: 0.59,
-            }}
-          />
-        </>
+        <LandingBackdrop />
       )}
 
       <div className="relative min-h-screen flex items-center justify-center py-8">
@@ -66,7 +59,10 @@ export function AuthScreen({
               className="w-full flex justify-center"
             >
               <LandingCard
-                onFinderClick={() => setView("finder")}
+                onFinderClick={() => {
+                  markExplored();
+                  router.push("/");
+                }}
                 onCreatorClick={() => setView("creator")}
               />
             </motion.div>

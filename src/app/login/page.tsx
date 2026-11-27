@@ -16,11 +16,11 @@ export default async function LoginPage({
     redirect(next);
   }
   const contactEmail = await getCreatorContactEmail();
-  // Someone arriving with a next address is on their way somewhere, so skip
-  // the finder or creator choice and show the sign-in form directly.
+  // The landing card lives on the homepage now. /login opens the sign-in form,
+  // or the creator card when the homepage link asks for it.
   return (
     <AuthScreen
-      initialView={next === "/" ? "landing" : "finder"}
+      initialView={params.view === "creator" ? "creator" : "finder"}
       initialMode="login"
       next={next}
       contactEmail={contactEmail}

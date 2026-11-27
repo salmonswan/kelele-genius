@@ -18,7 +18,10 @@ import { useAuthStore, useCurrentUser } from "@/stores/auth";
 // public, so this gate should too, while /admin and /dashboard stay protected.
 const PUBLIC_PREFIXES = ["/profile"];
 
-function isPublicPath(pathname: string): boolean {
+// The homepage is the open gallery, so "/" (exactly) is public too. Its own
+// HomeGate decides what to show a signed-out visitor.
+export function isPublicPath(pathname: string): boolean {
+  if (pathname === "/") return true;
   return PUBLIC_PREFIXES.some(
     (p) => pathname === p || pathname.startsWith(`${p}/`),
   );
