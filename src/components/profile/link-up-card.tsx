@@ -3,6 +3,7 @@
 import { useSignInPrompt } from "@/stores/sign-in-prompt";
 import { useQuery } from "@tanstack/react-query";
 import { Globe, LogIn, MapPin, MessageCircle, Phone, Mail } from "lucide-react";
+import { SocialLogo, type SocialBrand } from "./social-logos";
 import { fetchCreatorContact } from "@/lib/firestore/creators";
 import { useAuthStore } from "@/stores/auth";
 import type { PublicCreator } from "@/types/creator";
@@ -116,12 +117,12 @@ function Details({ contact }: { contact: CreatorContact }) {
 
       {hasSocials && (
         <div className="mt-1 flex flex-wrap gap-2">
-          {contact.behance && <SocialIcon label="Be" url={contact.behance} />}
+          {contact.behance && <SocialIcon brand="behance" name="Behance" url={contact.behance} />}
           {contact.instagram && (
-            <SocialIcon label="Ig" url={toInstagramUrl(contact.instagram)} />
+            <SocialIcon brand="instagram" name="Instagram" url={toInstagramUrl(contact.instagram)} />
           )}
-          {contact.youtube && <SocialIcon label="Yt" url={contact.youtube} />}
-          {contact.linkedin && <SocialIcon label="Li" url={contact.linkedin} />}
+          {contact.youtube && <SocialIcon brand="youtube" name="YouTube" url={contact.youtube} />}
+          {contact.linkedin && <SocialIcon brand="linkedin" name="LinkedIn" url={contact.linkedin} />}
         </div>
       )}
 
@@ -156,15 +157,17 @@ function ContactItem({
   );
 }
 
-function SocialIcon({ label, url }: { label: string; url: string }) {
+function SocialIcon({ brand, name, url }: { brand: SocialBrand; name: string; url: string }) {
   return (
     <a
       href={url}
       target="_blank"
       rel="noopener noreferrer"
-      className="w-8 h-8 flex items-center justify-center rounded-full bg-white border border-kelele-gray-border text-kelele-dark text-xs font-bold hover:border-kelele-pink-light hover:text-kelele-pink transition-colors"
+      aria-label={name}
+      title={name}
+      className="w-8 h-8 flex items-center justify-center rounded-full bg-white border border-kelele-gray-border text-kelele-dark hover:border-kelele-pink-light hover:text-kelele-pink transition-colors"
     >
-      {label}
+      <SocialLogo brand={brand} className="size-4" />
     </a>
   );
 }
