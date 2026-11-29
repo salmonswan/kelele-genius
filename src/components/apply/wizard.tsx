@@ -8,6 +8,7 @@ import { AlertCircle, CheckCircle2, Info, LogIn, Loader2, X } from "lucide-react
 import { toast } from "sonner";
 import {
   stepProblems,
+  addLinkSchemes,
   addTools,
   emptyForm,
   hasImage,
@@ -278,7 +279,11 @@ function WizardBody({
   // Shows the step's problems and moves to the first one. Returns false if
   // there were any.
   function checkStep(): boolean {
-    const found = stepProblems(step, form);
+    // Links typed without https:// get it here, so the person sees the
+    // address that will be saved.
+    const fixed = addLinkSchemes(form);
+    if (JSON.stringify(fixed) !== JSON.stringify(form)) setForm(fixed);
+    const found = stepProblems(step, fixed);
     if (found.length > 0) {
       setCheckedStep(step);
       // After the messages render, so the scroll lands on the field with

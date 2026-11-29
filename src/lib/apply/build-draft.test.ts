@@ -165,4 +165,30 @@ describe("buildCreatorDraft", () => {
     );
     expect(creatorData.portfolio[0]?.coverImageUrl).toBe("https://x/late.jpg");
   });
+
+  it("saves a link typed without https:// with it, and leaves a handle alone", () => {
+    const { contact, creatorData } = buildCreatorDraft(
+      form({
+        website: " solomon.ug ",
+        youtube: "https://www.youtube.com/@solomon",
+        behance: "www.behance.net/solomon",
+        linkedin: "linkedin.com/in/solomon",
+        instagram: "solomon.shoots",
+        videoUrls: ["youtu.be/abc"],
+      }),
+      urlOf,
+      "",
+    );
+    expect(contact.website).toBe("https://solomon.ug");
+    expect(contact.youtube).toBe("https://www.youtube.com/@solomon");
+    expect(contact.behance).toBe("https://www.behance.net/solomon");
+    expect(contact.linkedin).toBe("https://linkedin.com/in/solomon");
+    expect(contact.instagram).toBe("solomon.shoots");
+    expect(creatorData.featuredVideoUrls).toEqual(["https://youtu.be/abc"]);
+  });
+
+  it("saves an instagram.com address typed without https:// with it", () => {
+    const { contact } = buildCreatorDraft(form({ instagram: "www.instagram.com/solomon" }), urlOf, "");
+    expect(contact.instagram).toBe("https://www.instagram.com/solomon");
+  });
 });

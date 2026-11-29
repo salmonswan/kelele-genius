@@ -11,6 +11,7 @@ import {
 import type { CreatorApplication } from "@/types/creator-application";
 import { contactFromCreator, type CreatorContact } from "@/types/creator-contact";
 import {
+  addLinkSchemes,
   hasImage,
   projectHasContent,
   SAMPLE_GRADIENT_COLORS,
@@ -32,10 +33,13 @@ type Answers = Omit<CreatorApplication, "termsAcceptedAt">;
  * preview passes whatever can be shown right now.
  */
 export function buildCreatorDraft(
-  form: ApplyForm,
+  raw: ApplyForm,
   urlOf: (entry: ImageEntry) => string,
   photoUrl: string,
 ): { creatorData: CreatorDraft; answers: Answers; contact: CreatorContact } {
+  // A link typed without https:// is saved with it, whichever way the
+  // person reached Submit.
+  const form = addLinkSchemes(raw);
   const portfolio: PortfolioItem[] = form.heroImages.filter(hasImage).map((h, i) => ({
     id: `hero_${i}`,
     title: "",

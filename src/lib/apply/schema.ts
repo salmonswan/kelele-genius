@@ -212,6 +212,43 @@ export function isWebLink(s: string): boolean {
 
 export const LINK_MESSAGE = "Paste the full link, starting with https://";
 
+// People often paste an address without its start, like behance.net/name
+// or www.instagram.com/name. Rather than refuse it, put https:// in front.
+// Only something shaped like an address gets it: words, dots, and a name
+// ending such as .com, with nothing else in front. "my site" stays as it is
+// and is still refused.
+const BARE_ADDRESS = /^(?:www\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}(?:[/?#]\S*)?$/i;
+
+export function withLinkScheme(s: string): string {
+  const v = s.trim();
+  return BARE_ADDRESS.test(v) ? `https://${v}` : s;
+}
+
+// The same for Instagram, where a bare value is normally a handle. A handle
+// may hold dots ("my.name"), so only an instagram.com address gets https://.
+function withInstagramScheme(s: string): string {
+  const v = s.trim();
+  return /^(?:www\.)?instagram\.com\//i.test(v) ? `https://${v}` : s;
+}
+
+// Every link in the form, with https:// added where it was left out. The
+// wizard shows the result when the person presses Continue, the checks read
+// it, and the saved record is built from it.
+export function addLinkSchemes(v: ApplyForm): ApplyForm {
+  return {
+    ...v,
+    website: withLinkScheme(v.website),
+    youtube: withLinkScheme(v.youtube),
+    behance: withLinkScheme(v.behance),
+    linkedin: withLinkScheme(v.linkedin),
+    otherLink: withLinkScheme(v.otherLink),
+    instagram: withInstagramScheme(v.instagram),
+    externalLinks: v.externalLinks.map((e) => ({ ...e, url: withLinkScheme(e.url) })),
+    videoUrls: v.videoUrls.map(withLinkScheme),
+    projects: v.projects.map((p) => ({ ...p, videoUrls: p.videoUrls.map(withLinkScheme) })),
+  };
+}
+
 // An Instagram handle, with or without the @, or the full link. Everything
 // else on the Links step has to be a full link.
 export function isInstagram(s: string): boolean {
@@ -243,7 +280,8 @@ export function projectHasContent(p: ProjectEntry): boolean {
 }
 
 // Listed in the order the fields appear on the page.
-export function stepProblems(step: number, v: ApplyForm): StepProblem[] {
+export function stepProblems(step: number, raw: ApplyForm): StepProblem[] {
+  const v = addLinkSchemes(raw);
   const problems: StepProblem[] = [];
   const need = (field: string, filled: boolean, message: string) => {
     if (!filled) problems.push({ field, message });
