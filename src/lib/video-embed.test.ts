@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isTallVideo, videoEmbedUrl, videoThumbnailUrl } from "./video-embed";
+import { isTallVideo, thumbnailLookup, videoEmbedUrl, videoThumbnailUrl } from "./video-embed";
 
 describe("videoEmbedUrl", () => {
   it("plays the common YouTube link shapes", () => {
@@ -64,9 +64,20 @@ describe("videoThumbnailUrl", () => {
     expect(videoThumbnailUrl("https://youtube.com/shorts/i1IVak5GxdE")).toBe(want);
   });
 
-  it("gives none for Vimeo and other links", () => {
-    expect(videoThumbnailUrl("https://vimeo.com/76979871")).toBeNull();
+  it("asks this site's own lookup for Vimeo, Instagram and TikTok", () => {
+    const via = (l: string) => `/api/video-thumbnail?url=${encodeURIComponent(l)}`;
+    for (const l of [
+      "https://vimeo.com/76979871",
+      "https://www.instagram.com/reel/C9xYz_Ab-12/",
+      "https://www.tiktok.com/@a/video/7301234567890123456",
+    ]) {
+      expect(videoThumbnailUrl(l)).toBe(via(l));
+    }
+  });
+
+  it("gives none for other links", () => {
     expect(videoThumbnailUrl("https://example.com/reel.mp4")).toBeNull();
+    expect(videoThumbnailUrl("https://vm.tiktok.com/ZMabc123/")).toBeNull();
   });
 });
 
@@ -76,5 +87,40 @@ describe("isTallVideo", () => {
     expect(isTallVideo("https://www.tiktok.com/@a/video/7301234567890123456")).toBe(true);
     expect(isTallVideo("https://www.youtube.com/watch?v=i1IVak5GxdE")).toBe(false);
     expect(isTallVideo("https://vimeo.com/76979871")).toBe(false);
+  });
+});
+
+describe("thumbnailLookup", () => {
+  it("asks Vimeo's public lookup with a clean link", () => {
+    expect(thumbnailLookup("https://vimeo.com/76979871?share=copy", undefined)).toEqual({
+      endpoint: "https://vimeo.com/api/oembed.json?url=https%3A%2F%2Fvimeo.com%2F76979871&width=640",
+      seconds: 86400,
+    });
+  });
+
+  it("asks TikTok's public lookup, briefly, since its pictures expire", () => {
+    expect(thumbnailLookup("https://www.tiktok.com/@some.creator/video/7301234567890123456?lang=en", undefined)).toEqual({
+      endpoint:
+        "https://www.tiktok.com/oembed?url=https%3A%2F%2Fwww.tiktok.com%2F%40some.creator%2Fvideo%2F7301234567890123456",
+      seconds: 21600,
+    });
+  });
+
+  it("asks Meta for Instagram only when there is a key", () => {
+    const link = "https://www.instagram.com/some.creator/reel/C9xYz_Ab-12/?igsh=x";
+    expect(thumbnailLookup(link, undefined)).toBeNull();
+    expect(thumbnailLookup(link, "")).toBeNull();
+    expect(thumbnailLookup(link, "app|secret")).toEqual({
+      endpoint:
+        "https://graph.facebook.com/v21.0/instagram_oembed?url=https%3A%2F%2Fwww.instagram.com%2Freel%2FC9xYz_Ab-12%2F&fields=thumbnail_url&access_token=app%7Csecret",
+      seconds: 21600,
+    });
+  });
+
+  it("refuses anything the parsers do not recognise, so it cannot fetch other sites", () => {
+    expect(thumbnailLookup("https://internal.example/admin", "k")).toBeNull();
+    expect(thumbnailLookup("https://www.youtube.com/watch?v=i1IVak5GxdE", "k")).toBeNull();
+    expect(thumbnailLookup("https://vm.tiktok.com/ZMabc123/", "k")).toBeNull();
+    expect(thumbnailLookup("not a link", "k")).toBeNull();
   });
 });
