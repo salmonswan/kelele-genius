@@ -23,7 +23,7 @@ export function ProfileSkillChip({
       >
         {skillLabel(discipline, specifications)}
       </span>
-      <span className="px-1.5 py-0.5 rounded-full bg-kelele-dark text-white text-[10px] font-semibold">
+      <span className="px-1.5 py-0.5 shrink-0 whitespace-nowrap rounded-full bg-kelele-dark text-white text-[10px] font-semibold">
         {experienceBand(years).label} yrs
       </span>
     </span>

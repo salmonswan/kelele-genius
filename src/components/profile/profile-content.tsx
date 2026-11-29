@@ -46,16 +46,21 @@ export function ProfileContent({ creator, preview = false, previewNote, contact 
           </div>
         )}
 
-        <div className="flex items-start gap-4">
-          <ProfileAvatar
-            src={
-              creator.profilePhotoUrl
-                ? resolveAssetUrl(creator.profilePhotoUrl)
-                : null
-            }
-            alt={creator.name}
-            initials={creator.initials ?? null}
-          />
+        <div className="flex items-start gap-4 sm:gap-6">
+          {/* The picture overlaps the bottom of the cover, as in the design.
+              Not when the "not public yet" note sits between them, which the
+              picture would otherwise cover. */}
+          <div className={pending ? "shrink-0" : "shrink-0 -mt-10 sm:-mt-16"}>
+            <ProfileAvatar
+              src={
+                creator.profilePhotoUrl
+                  ? resolveAssetUrl(creator.profilePhotoUrl)
+                  : null
+              }
+              alt={creator.name}
+              initials={creator.initials ?? null}
+            />
+          </div>
           <div className="flex-1 min-w-0 pt-1">
             <div className="flex items-center gap-2 flex-wrap">
               <h1 className="font-heading font-bold text-2xl text-kelele-dark">
