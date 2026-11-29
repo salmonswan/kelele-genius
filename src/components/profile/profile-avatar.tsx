@@ -20,26 +20,30 @@ export function ProfileAvatar({ src, alt, initials }: ProfileAvatarProps) {
     <Image
       src="/brand/k25-spin-pos-yello.gif"
       alt={alt}
-      width={128}
-      height={128}
-      className="w-32 h-32 object-cover"
+      width={216}
+      height={216}
+      className="w-full h-full object-cover"
       unoptimized
     />
   );
   return (
-    <div className="w-32 h-32 rounded-full overflow-hidden bg-kelele-gray-light border-[3px] border-white shadow-[0_3px_10px_rgba(0,0,0,0.15)] shrink-0">
+    // Sized from the Figma profile design: a large circle that overlaps the
+    // bottom of the cover, with a thick white ring and a soft deep shadow.
+    // "relative" keeps it painted above the cover's pictures when the page
+    // pulls it up over the cover.
+    <div className="relative size-32 sm:size-[216px] rounded-full overflow-hidden bg-kelele-gray-light border-4 sm:border-[6px] border-white shadow-[0_9px_30px_2px_rgba(0,0,0,0.25)] shrink-0">
       {src && !failed ? (
         <Image
           src={src}
           alt={alt}
-          width={128}
-          height={128}
+          width={216}
+          height={216}
           className="w-full h-full object-cover"
           unoptimized
           onError={() => setFailed(true)}
         />
       ) : initials ? (
-        <div className="w-full h-full flex items-center justify-center text-3xl font-heading font-bold text-kelele-pink">
+        <div className="w-full h-full flex items-center justify-center text-3xl sm:text-6xl font-heading font-bold text-kelele-pink">
           {initials}
         </div>
       ) : (
