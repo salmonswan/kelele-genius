@@ -4,10 +4,10 @@ import { useState } from "react";
 import { ExternalLink, Play } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { resolveAssetUrl } from "@/lib/assets";
-import { videoEmbedUrl, videoThumbnailUrl } from "@/lib/video-embed";
+import { isTallVideo, videoEmbedUrl, videoThumbnailUrl } from "@/lib/video-embed";
 import type { CreatorProject } from "@/types/creator";
 import { CollageGrid, useShapes } from "./collage-grid";
-import { VideoList } from "./profile-videos";
+import { TALL_FRAME, VideoList } from "./profile-videos";
 
 const tileClass =
   "group relative block w-full h-full overflow-hidden bg-kelele-dark text-left focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-kelele-pink";
@@ -41,11 +41,13 @@ function PlayMark() {
 const dialogClass =
   "w-[960px] max-w-[calc(100%-2rem)] sm:max-w-[960px] max-h-[calc(100dvh-2rem)] overflow-y-auto gap-0 p-0 rounded-2xl border-0";
 
-// A video in the collage. YouTube and Vimeo play in a window on the page;
+// A video in the collage. YouTube, Vimeo, Instagram and TikTok play in a
+// window on the page (the last two in a narrow, tall one);
 // a link to anywhere else opens that site in a new tab.
 export function VideoTile({ url, index }: { url: string; index: number }) {
   const [open, setOpen] = useState(false);
   const embed = videoEmbedUrl(url);
+  const tall = isTallVideo(url);
   const label = `Video ${index + 1}`;
   const face = (
     <>
@@ -69,13 +71,13 @@ export function VideoTile({ url, index }: { url: string; index: number }) {
         {face}
       </button>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className={dialogClass}>
+        <DialogContent className={tall ? `${dialogClass} sm:max-w-[420px]` : dialogClass}>
           {/* A white title row keeps the close button visible; over the
               black player it would be dark on dark. */}
           <div className="px-6 pt-5 pb-4">
             <DialogTitle className="font-heading font-bold text-lg text-kelele-dark">{label}</DialogTitle>
           </div>
-          <div className="relative aspect-video bg-black">
+          <div className={tall ? `relative bg-black ${TALL_FRAME} max-w-none` : "relative aspect-video bg-black"}>
             {open && (
               <iframe
                 src={`${embed}${embed.includes("?") ? "&" : "?"}autoplay=1`}

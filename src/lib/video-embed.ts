@@ -24,11 +24,35 @@ function youtubeId(link: string): string | null {
   return ID.test(v) ? v : null;
 }
 
-// The address to play a video inside the page, for YouTube and Vimeo links.
-// Anything else returns null and is shown as a plain link instead.
+// An Instagram post, reel or TV link, as its kind and short code. A link
+// copied from a profile can carry the account name first.
+function instagram(link: string): { kind: string; code: string } | null {
+  const p = parse(link);
+  if (!p || (p.host !== "instagram.com" && p.host !== "instagr.am")) return null;
+  const m = p.u.pathname.match(/^\/(?:[\w.]+\/)?(p|reels?|tv)\/([\w-]+)/);
+  if (!m || !ID.test(m[2])) return null;
+  return { kind: m[1] === "reels" ? "reel" : m[1], code: m[2] };
+}
+
+// The number of a TikTok video. Short share links (vm.tiktok.com) hide it,
+// and only TikTok's server can turn one into a number, so those stay links.
+function tiktokId(link: string): string | null {
+  const p = parse(link);
+  if (!p || p.host !== "tiktok.com") return null;
+  const m = p.u.pathname.match(/^\/(?:@[\w.-]+\/video|v|embed(?:\/v2)?)\/(\d{8,})(?:\.html)?(?:\/|$)/);
+  return m ? m[1] : null;
+}
+
+// The address to play a video inside the page, for YouTube, Vimeo,
+// Instagram and TikTok links. Anything else returns null and is shown as a
+// plain link instead.
 export function videoEmbedUrl(link: string): string | null {
   const yt = youtubeId(link);
   if (yt) return `https://www.youtube-nocookie.com/embed/${yt}`;
+  const ig = instagram(link);
+  if (ig) return `https://www.instagram.com/${ig.kind}/${ig.code}/embed`;
+  const tt = tiktokId(link);
+  if (tt) return `https://www.tiktok.com/player/v1/${tt}`;
   const p = parse(link);
   if (p && (p.host === "vimeo.com" || p.host === "player.vimeo.com")) {
     const v = p.u.pathname.match(/(?:^|\/)(\d{5,})(?:\/|$)/)?.[1];
@@ -37,8 +61,13 @@ export function videoEmbedUrl(link: string): string | null {
   return null;
 }
 
+// Instagram and TikTok videos are portrait, so they get a tall frame.
+export function isTallVideo(link: string): boolean {
+  return instagram(link) !== null || tiktokId(link) !== null;
+}
+
 // A still picture for a gallery tile. YouTube serves one at a fixed address;
-// Vimeo needs a call to its API, so Vimeo and other links get none and the
+// Vimeo, Instagram and TikTok need a call to their APIs, so they get none and the
 // tile shows a plain dark background instead.
 export function videoThumbnailUrl(link: string): string | null {
   const yt = youtubeId(link);

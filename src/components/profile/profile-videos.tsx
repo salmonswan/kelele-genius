@@ -1,9 +1,14 @@
 import { ExternalLink } from "lucide-react";
-import { videoEmbedUrl } from "@/lib/video-embed";
+import { isTallVideo, videoEmbedUrl } from "@/lib/video-embed";
 
-// A project's videos, in its window on the profile. YouTube and Vimeo links
-// play in the page. Any other link is shown as a link, so a video on another
+// A project's videos, in its window on the profile. YouTube, Vimeo,
+// Instagram and TikTok links play in the page; the last two are portrait and
+// get a tall frame. Any other link is shown as a link, so a video on another
 // site is still reachable.
+// Portrait, and narrow enough that the whole video fits on a laptop screen.
+// Instagram's frame adds its own name bar and footer, so it needs the room.
+export const TALL_FRAME = "aspect-[9/16] w-full max-w-[340px] mx-auto";
+
 export function VideoList({ urls }: { urls: string[] }) {
   if (urls.length === 0) return null;
   return (
@@ -11,7 +16,13 @@ export function VideoList({ urls }: { urls: string[] }) {
       {urls.map((url, i) => {
         const embed = videoEmbedUrl(url);
         return embed ? (
-          <div key={i} className="relative aspect-video rounded-lg overflow-hidden bg-black">
+          <div
+            key={i}
+            className={
+              "relative rounded-lg overflow-hidden bg-black " +
+              (isTallVideo(url) ? TALL_FRAME : "aspect-video")
+            }
+          >
             <iframe
               src={embed}
               title={`Video ${i + 1}`}

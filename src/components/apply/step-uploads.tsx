@@ -25,6 +25,9 @@ const VIDEO_TEXT = "Paste the full url of your videos (like: https://www.youtube
 const VIDEO_HINT =
   "🚀 Best practice is to edit a snappy showreel of all your best snippets, rather than link whole projects.";
 
+const VIDEO_SITES =
+  "YouTube, Vimeo, Instagram and TikTok videos play on your profile. Instagram and TikTok posts must be public. Other links show as a link.";
+
 const Hint = ({ children, id }: { children: React.ReactNode; id?: string }) => (
   <p id={id} className="text-[12px] text-kelele-gray-mid">
     {children}
@@ -101,6 +104,7 @@ export function StepUploads({
         <FieldLabel>Videos or Showreel</FieldLabel>
         <Hint>{VIDEO_TEXT}</Hint>
         <Hint>{VIDEO_HINT}</Hint>
+        <Hint>{VIDEO_SITES}</Hint>
         <LinkList
           idPrefix="apply-video"
           label="Video link"
