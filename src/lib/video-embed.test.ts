@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { videoEmbedUrl, videoThumbnailUrl } from "./video-embed";
+import { isTallVideo, videoEmbedUrl, videoThumbnailUrl } from "./video-embed";
 
 describe("videoEmbedUrl", () => {
   it("plays the common YouTube link shapes", () => {
@@ -11,6 +11,42 @@ describe("videoEmbedUrl", () => {
 
   it("plays Vimeo links", () => {
     expect(videoEmbedUrl("https://vimeo.com/76979871")).toBe("https://player.vimeo.com/video/76979871");
+  });
+
+  it("plays Instagram reels, posts and TV links", () => {
+    expect(videoEmbedUrl("https://www.instagram.com/reel/C9xYz_Ab-12/?igsh=abc")).toBe(
+      "https://www.instagram.com/reel/C9xYz_Ab-12/embed",
+    );
+    expect(videoEmbedUrl("https://instagram.com/p/C9xYz_Ab-12/")).toBe(
+      "https://www.instagram.com/p/C9xYz_Ab-12/embed",
+    );
+    expect(videoEmbedUrl("https://www.instagram.com/reels/C9xYz_Ab-12/")).toBe(
+      "https://www.instagram.com/reel/C9xYz_Ab-12/embed",
+    );
+    expect(videoEmbedUrl("https://www.instagram.com/tv/C9xYz_Ab-12")).toBe(
+      "https://www.instagram.com/tv/C9xYz_Ab-12/embed",
+    );
+    // Links copied from a profile carry the account name first.
+    expect(videoEmbedUrl("https://www.instagram.com/some.creator/reel/C9xYz_Ab-12/")).toBe(
+      "https://www.instagram.com/reel/C9xYz_Ab-12/embed",
+    );
+  });
+
+  it("plays TikTok video links", () => {
+    expect(videoEmbedUrl("https://www.tiktok.com/@some.creator/video/7301234567890123456?lang=en")).toBe(
+      "https://www.tiktok.com/player/v1/7301234567890123456",
+    );
+    expect(videoEmbedUrl("https://m.tiktok.com/v/7301234567890123456.html")).toBe(
+      "https://www.tiktok.com/player/v1/7301234567890123456",
+    );
+  });
+
+  it("leaves Instagram and TikTok links that are not one video as links", () => {
+    expect(videoEmbedUrl("https://www.instagram.com/some.creator/")).toBeNull();
+    // A share link hides the video number, and finding it needs TikTok's server.
+    expect(videoEmbedUrl("https://vm.tiktok.com/ZMabc123/")).toBeNull();
+    expect(videoEmbedUrl("https://www.tiktok.com/@some.creator")).toBeNull();
+    expect(videoEmbedUrl("https://instagram.com.evil.example/reel/C9xYz_Ab-12/")).toBeNull();
   });
 
   it("gives up on anything else, so it shows as a link", () => {
@@ -31,5 +67,14 @@ describe("videoThumbnailUrl", () => {
   it("gives none for Vimeo and other links", () => {
     expect(videoThumbnailUrl("https://vimeo.com/76979871")).toBeNull();
     expect(videoThumbnailUrl("https://example.com/reel.mp4")).toBeNull();
+  });
+});
+
+describe("isTallVideo", () => {
+  it("is tall for Instagram and TikTok, wide for the rest", () => {
+    expect(isTallVideo("https://www.instagram.com/reel/C9xYz_Ab-12/")).toBe(true);
+    expect(isTallVideo("https://www.tiktok.com/@a/video/7301234567890123456")).toBe(true);
+    expect(isTallVideo("https://www.youtube.com/watch?v=i1IVak5GxdE")).toBe(false);
+    expect(isTallVideo("https://vimeo.com/76979871")).toBe(false);
   });
 });
