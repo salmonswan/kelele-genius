@@ -166,8 +166,8 @@ describe("stepProblems", () => {
     ]);
   });
 
-  it("refuses a video link that is not a full address, and allows an empty box", () => {
-    const form = { ...uploads, videoUrls: ["youtube.com/watch?v=x", "", "https://youtu.be/abc"] };
+  it("refuses a video link that is not an address, and allows an empty box", () => {
+    const form = { ...uploads, videoUrls: ["my showreel", "", "https://youtu.be/abc", "youtube.com/watch?v=x"] };
     expect(stepProblems(5, form)).toEqual([
       { field: "video-0", message: "Paste the full link, starting with https://" },
     ]);
@@ -206,7 +206,7 @@ describe("stepProblems", () => {
       const form: ApplyForm = {
         ...emptyForm,
         website: "my site",
-        youtube: "youtube.com/@me",
+        youtube: "youtube @me",
         behance: "behance",
         linkedin: "linked in",
         otherLink: "vimeo",
@@ -228,8 +228,23 @@ describe("stepProblems", () => {
       ).toEqual([]);
     });
 
+    it("takes an address typed without https://, with or without www", () => {
+      expect(
+        fields(4, {
+          ...emptyForm,
+          website: "solomon.ug",
+          youtube: "www.youtube.com/@solomon",
+          behance: "behance.net/solomon",
+          linkedin: "www.linkedin.com/in/solomon",
+          otherLink: "vimeo.com/solomon",
+          instagram: "www.instagram.com/solomon",
+          externalLinks: [{ label: "Rate card", url: "a.ug/r.pdf" }],
+        }),
+      ).toEqual([]);
+    });
+
     it("takes an Instagram handle or a link, but not a sentence", () => {
-      for (const instagram of ["@solomon.shoots", "solomon_shoots", "https://instagram.com/solomon"]) {
+      for (const instagram of ["@solomon.shoots", "solomon_shoots", "solomon.shoots", "https://instagram.com/solomon", "instagram.com/solomon"]) {
         expect(fields(4, { ...emptyForm, instagram }), instagram).toEqual([]);
       }
       expect(fields(4, { ...emptyForm, instagram: "find me on insta" })).toEqual(["instagram"]);
