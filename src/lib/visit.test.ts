@@ -8,6 +8,7 @@ import {
   markGalleryReached,
   markStaleCookieCleared,
   markTimedPromptDone,
+  forgetStaleCookieCleared,
 } from "./visit";
 
 function fakeStore() {
@@ -30,6 +31,15 @@ describe("visit memory", () => {
     markStaleCookieCleared(s);
     expect(hasExplored(s)).toBe(true);
     expect(isTimedPromptDone(s)).toBe(true);
+    expect(isStaleCookieCleared(s)).toBe(true);
+  });
+
+  it("forgets the stale cookie clear, so it can run again later in the visit", () => {
+    const s = fakeStore();
+    markStaleCookieCleared(s);
+    forgetStaleCookieCleared(s);
+    expect(isStaleCookieCleared(s)).toBe(false);
+    markStaleCookieCleared(s);
     expect(isStaleCookieCleared(s)).toBe(true);
   });
 

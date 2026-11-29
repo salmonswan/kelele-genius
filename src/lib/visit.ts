@@ -70,3 +70,13 @@ export function isStaleCookieCleared(store?: Store): boolean {
 export function markStaleCookieCleared(store?: Store): void {
   write(STALE_COOKIE_CLEARED, "1", store);
 }
+
+/**
+ * Called on every sign-in. The cookie clear runs once per signed-out spell,
+ * not once per visit: a person who signs in and later finds themselves
+ * signed out (token expired, another tab signed out) may hold a stale
+ * cookie again, and it must be cleared again.
+ */
+export function forgetStaleCookieCleared(store?: Store): void {
+  write(STALE_COOKIE_CLEARED, "0", store);
+}

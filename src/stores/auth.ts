@@ -7,6 +7,7 @@ import {
 } from "firebase/auth";
 import { doc, onSnapshot } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase/client";
+import { forgetStaleCookieCleared } from "@/lib/visit";
 import { userFromFirestore, type AppUser } from "@/types/user";
 
 interface AuthState {
@@ -45,6 +46,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         });
         return;
       }
+      forgetStaleCookieCleared();
       set({ firebaseUser: fbUser, loading: true });
       const unsub = onSnapshot(
         doc(db, "users", fbUser.uid),

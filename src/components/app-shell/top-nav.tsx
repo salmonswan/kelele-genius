@@ -20,6 +20,10 @@ import { useSignInPrompt } from "@/stores/sign-in-prompt";
 
 export function TopNav() {
   const user = useCurrentUser();
+  // Signed in to Firebase while the profile record is loading or missing.
+  // Such a person must not be offered "Sign in", which would change nothing.
+  const firebaseUser = useAuthStore((s) => s.firebaseUser);
+  const profileLoading = useAuthStore((s) => s.loading);
   const pathname = usePathname();
   const router = useRouter();
 
@@ -119,13 +123,25 @@ export function TopNav() {
                 <PublicItems onGo={(href) => router.push(href)} last />
               </DropdownMenuContent>
             </DropdownMenu>
-            <button
-              type="button"
-              onClick={() => useSignInPrompt.getState().show("nav")}
-              className="px-4 py-2 rounded-[10px] bg-kelele-dark text-white font-semibold text-sm hover:bg-kelele-dark/90 transition-colors"
-            >
-              Sign in
-            </button>
+            {firebaseUser && profileLoading ? (
+              <div aria-hidden className="w-9 h-9 rounded-full bg-kelele-gray-light animate-pulse" />
+            ) : firebaseUser ? (
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="px-4 py-2 rounded-[10px] bg-kelele-dark text-white font-semibold text-sm hover:bg-kelele-dark/90 transition-colors"
+              >
+                Sign out
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => useSignInPrompt.getState().show("nav")}
+                className="px-4 py-2 rounded-[10px] bg-kelele-dark text-white font-semibold text-sm hover:bg-kelele-dark/90 transition-colors"
+              >
+                Sign in
+              </button>
+            )}
           </>
         )}
       </div>

@@ -4,7 +4,7 @@ import { useSignInPrompt } from "@/stores/sign-in-prompt";
 import { useQuery } from "@tanstack/react-query";
 import { Globe, LogIn, MapPin, MessageCircle, Phone, Mail } from "lucide-react";
 import { fetchCreatorContact } from "@/lib/firestore/creators";
-import { useAuthStore, useCurrentUser } from "@/stores/auth";
+import { useAuthStore } from "@/stores/auth";
 import type { PublicCreator } from "@/types/creator";
 import { hasAnyContact, type CreatorContact } from "@/types/creator-contact";
 
@@ -24,8 +24,11 @@ interface Props {
  * them. The database rules refuse the read as well.
  */
 export function LinkUpCard({ creator, contact: given }: Props) {
-  const user = useCurrentUser();
-  const authLoading = useAuthStore((s) => s.loading);
+  // The Firebase sign-in, not the profile record: reading contact details
+  // needs only the sign-in, and a slow or missing profile record must not
+  // offer a signed-in person the sign-in popup.
+  const user = useAuthStore((s) => s.firebaseUser);
+  const authLoading = useAuthStore((s) => s.loading && !s.firebaseUser);
   const signedIn = !!user;
   const provided = given !== undefined;
 

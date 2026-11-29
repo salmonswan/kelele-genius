@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 import { useSignInPrompt } from "@/stores/sign-in-prompt";
-import { useCurrentUser } from "@/stores/auth";
+import { useAuthStore } from "@/stores/auth";
 import { FinderAuthCard } from "./finder-auth-card";
 
 // One sign-in popup for the whole app. The timer, the contact card, the save
@@ -13,7 +13,7 @@ import { FinderAuthCard } from "./finder-auth-card";
 export function SignInPopup() {
   const open = useSignInPrompt((s) => s.open);
   const close = useSignInPrompt((s) => s.close);
-  const user = useCurrentUser();
+  const user = useAuthStore((s) => s.firebaseUser);
   const pathname = usePathname();
   const [mode, setMode] = useState<"login" | "signup">("login");
 
