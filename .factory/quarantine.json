@@ -1,0 +1,11 @@
+{
+  "created": "2026-12-04T12:44:35.364Z",
+  "note": "Tests failing on the base branch at onboarding. A listed test does not block a PR; this list only shrinks.",
+  "tests": [
+    {
+      "id": "src/components/auth/background-columns.test.ts::src/components/auth/background-columns.test.ts",
+      "reason": "failing on the base branch at onboarding",
+      "since": "2026-12-04"
+    }
+  ]
+}
