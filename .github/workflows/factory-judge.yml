@@ -1,0 +1,95 @@
+# Factory judge results (installed by pi-factory; source of truth: pi-factory/judge/).
+# This workflow only produces results; it decides nothing. GitHub runs a pull request's own copy of
+# it, so it gets no write permissions and no secrets. The decision is made by factory-decision.yml,
+# which GitHub always runs from the default branch, so a PR cannot change it.
+#   run    executes the PR's own code (install, build, tests).
+#   scan   runs the scanners on the PR's files and on the base branch; never executes PR code.
+name: factory-judge
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    # Labels and body changes re-decide in factory-decision without re-running tests.
+
+permissions:
+  contents: read
+
+concurrency:
+  group: factory-judge-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  run:
+    name: factory-run
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Take the judge from the base branch
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          set -euo pipefail
+          trusted="$RUNNER_TEMP/trusted"; mkdir -p "$trusted"
+          git archive "origin/${BASE_REF}" .factory | tar -x -C "$trusted"
+          echo "TRUSTED=$trusted/.factory" >> "$GITHUB_ENV"
+          echo "NODE_VERSION_FILE=$(jq -r '.node_version_file // ""' "$trusted/.factory/judge.json")" >> "$GITHUB_ENV"
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: ${{ env.NODE_VERSION_FILE }}
+          node-version: ${{ env.NODE_VERSION_FILE == '' && '24' || '' }}
+      - name: Run the project's commands
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: node "$TRUSTED/judge/run.mjs" --config "$TRUSTED/judge.json" --repo . --out results --base "origin/${BASE_REF}"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: run-results
+          retention-days: 14
+          path: results/
+          if-no-files-found: error
+
+  scan:
+    name: factory-scan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Take the judge from the base branch
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          set -euo pipefail
+          trusted="$RUNNER_TEMP/trusted"; mkdir -p "$trusted"
+          git archive "origin/${BASE_REF}" .factory | tar -x -C "$trusted"
+          echo "TRUSTED=$trusted/.factory" >> "$GITHUB_ENV"
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+      - name: Install pinned scanners (sha256 checked)
+        run: bash "$TRUSTED/judge/install-tools.sh" "$TRUSTED/judge/tools.lock" "$RUNNER_TEMP/tools"
+      - name: Scan
+        env:
+          TOOLS: ${{ runner.temp }}/tools
+          FACTORY_SCRUB: "1"
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          bash "$TRUSTED/judge/scan.sh" . results/scan "$TRUSTED" "origin/${BASE_REF}"
+          # The base branch too, with the same databases: a finding only counts as new if this PR
+          # introduced it, not if an advisory was published against what main already runs.
+          git worktree add --quiet --detach "$RUNNER_TEMP/base" "origin/${BASE_REF}"
+          FACTORY_SCRUB=1 bash "$TRUSTED/judge/scan.sh" "$RUNNER_TEMP/base" results/scan/base "$TRUSTED"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: scan-results
+          retention-days: 14
+          path: results/scan/
+          if-no-files-found: error
