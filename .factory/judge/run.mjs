@@ -19,10 +19,15 @@ const appDir = join(repo, cfg.app_dir ?? ".");
 const only = values.only ? values.only.split(",") : undefined;
 
 // What the change touches, for commands that choose their tests (judge/pyselect.py).
+// An empty file means the change touches nothing; no file means unknown (the full suite runs).
 const changedFile = join(out, "changed.txt");
+let changedKnown = false;
 if (values.base) {
 	const d = spawnSync("git", ["-C", repo, "diff", "--name-only", `${values.base}...HEAD`], { encoding: "utf8" });
-	writeFileSync(changedFile, d.status === 0 ? d.stdout : "");
+	if (d.status === 0) {
+		writeFileSync(changedFile, d.stdout);
+		changedKnown = true;
+	} else console.log(`changed files unknown (git diff ${values.base}...HEAD failed): commands that choose their tests run all of them`);
 }
 
 // install and setup: a command string, or a list of steps ({ key, run, dir, env }).
@@ -38,7 +43,7 @@ for (const s of steps) {
 	console.log(`::group::${s.key}: ${s.run}`);
 	const r = spawnSync("bash", ["-o", "pipefail", "-c", s.run], {
 		cwd: s.dir ? join(repo, s.dir) : appDir,
-		env: { ...process.env, CI: process.env.CI ?? "true", FORCE_COLOR: "0", ...(cfg.env ?? {}), ...(s.env ?? {}), FACTORY_REPO: repo, FACTORY_RESULTS: out, FACTORY_JUDGE_DIR: judgeDir, FACTORY_CHANGED_FILE: values.base ? changedFile : "" },
+		env: { ...process.env, CI: process.env.CI ?? "true", FORCE_COLOR: "0", ...(cfg.env ?? {}), ...(s.env ?? {}), FACTORY_REPO: repo, FACTORY_RESULTS: out, FACTORY_JUDGE_DIR: judgeDir, FACTORY_CHANGED_FILE: changedKnown ? changedFile : "" },
 		encoding: "utf8",
 		maxBuffer: 512 * 1024 * 1024,
 		timeout: (s.timeoutMinutes ?? 30) * Number(process.env.FACTORY_TIMEOUT_FACTOR ?? 1) * 60 * 1000,
