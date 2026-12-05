@@ -404,22 +404,6 @@
     },
     {
       "tool": "osv-scanner",
-      "id": "GHSA-ghv9-86vm-4v8m",
-      "severity": "critical",
-      "location": "cross-spawn@7.0.6 (kelele-genius-20261204-i71i/package-lock.json)",
-      "title": "cross-spawn: Command injection on Windows when spawning batch files",
-      "fingerprint": "osv:GHSA-ghv9-86vm-4v8m:npm:cross-spawn"
-    },
-    {
-      "tool": "osv-scanner",
-      "id": "GHSA-m6qr-m48x-3xhh",
-      "severity": "high",
-      "location": "cross-spawn@7.0.6 (kelele-genius-20261204-i71i/package-lock.json)",
-      "title": "cross-spawn: Argument injection on Windows via backslashes before a double quote",
-      "fingerprint": "osv:GHSA-m6qr-m48x-3xhh:npm:cross-spawn"
-    },
-    {
-      "tool": "osv-scanner",
       "id": "GHSA-333x-w4r6-6crp",
       "severity": "low",
       "location": "fast-uri@3.1.0 (kelele-genius-20261204-i71i/package-lock.json)",
@@ -1180,14 +1164,6 @@
     },
     {
       "tool": "osv-scanner",
-      "id": "GHSA-jqcg-44mw-7w3h",
-      "severity": "critical",
-      "location": "proxy-addr@2.0.7 (kelele-genius-20261204-i71i/package-lock.json)",
-      "title": "proxy-addr vulnerable to IP spoofing via IPv4-mapped IPv6 trust subnet",
-      "fingerprint": "osv:GHSA-jqcg-44mw-7w3h:npm:proxy-addr"
-    },
-    {
-      "tool": "osv-scanner",
       "id": "GHSA-4mjr-xmp4-gh2g",
       "severity": "medium",
       "location": "qs@6.15.1 (kelele-genius-20261204-i71i/package-lock.json)",
@@ -1473,70 +1449,6 @@
       "location": "vite@8.2.1 (kelele-genius-20261204-i71i/package-lock.json)",
       "title": "Vite: First 4 bytes of files outside of `server.fs` setting is exposed by `?vite-wasm-instance`",
       "fingerprint": "osv:GHSA-vfpm-58rq-9qcg:npm:vite"
-    },
-    {
-      "tool": "osv-scanner",
-      "id": "GHSA-7487-9gcw-9w8w",
-      "severity": "high",
-      "location": "websocket-driver@0.7.4 (kelele-genius-20261204-i71i/package-lock.json)",
-      "title": "websocket-driver: Memory exhaustion triggered by buffering of zero-length fragmented frames",
-      "fingerprint": "osv:GHSA-7487-9gcw-9w8w:npm:websocket-driver"
-    },
-    {
-      "tool": "osv-scanner",
-      "id": "GHSA-9g4r-f5gq-qjrr",
-      "severity": "high",
-      "location": "websocket-driver@0.7.4 (kelele-genius-20261204-i71i/package-lock.json)",
-      "title": "websocket-driver: Denial of service triggered by client sending a single pong frame",
-      "fingerprint": "osv:GHSA-9g4r-f5gq-qjrr:npm:websocket-driver"
-    },
-    {
-      "tool": "osv-scanner",
-      "id": "GHSA-c4gv-fww2-jp3r",
-      "severity": "high",
-      "location": "websocket-driver@0.7.4 (kelele-genius-20261204-i71i/package-lock.json)",
-      "title": "websocket-driver: Denial of service triggered by malformed Sec-WebSocket-Key1 header",
-      "fingerprint": "osv:GHSA-c4gv-fww2-jp3r:npm:websocket-driver"
-    },
-    {
-      "tool": "osv-scanner",
-      "id": "GHSA-j7r2-xppq-m353",
-      "severity": "high",
-      "location": "websocket-driver@0.7.4 (kelele-genius-20261204-i71i/package-lock.json)",
-      "title": "websocket-driver: Memory exhaustion triggered by small fragment frames holding long-lived references to TCP reads",
-      "fingerprint": "osv:GHSA-j7r2-xppq-m353:npm:websocket-driver"
-    },
-    {
-      "tool": "osv-scanner",
-      "id": "GHSA-mp7j-qc5w-4988",
-      "severity": "medium",
-      "location": "websocket-driver@0.7.4 (kelele-genius-20261204-i71i/package-lock.json)",
-      "title": "websocket-driver: Resource limit bypass via message compression",
-      "fingerprint": "osv:GHSA-mp7j-qc5w-4988:npm:websocket-driver"
-    },
-    {
-      "tool": "osv-scanner",
-      "id": "GHSA-v36f-rjg3-3v46",
-      "severity": "critical",
-      "location": "websocket-driver@0.7.4 (kelele-genius-20261204-i71i/package-lock.json)",
-      "title": "websocket-driver: Message corruption and denial of service triggered by crafted client message",
-      "fingerprint": "osv:GHSA-v36f-rjg3-3v46:npm:websocket-driver"
-    },
-    {
-      "tool": "osv-scanner",
-      "id": "GHSA-v674-7268-hvqh",
-      "severity": "high",
-      "location": "websocket-driver@0.7.4 (kelele-genius-20261204-i71i/package-lock.json)",
-      "title": "websocket-driver: Memory exhaustion triggered by buffering of data received after socket is closed",
-      "fingerprint": "osv:GHSA-v674-7268-hvqh:npm:websocket-driver"
-    },
-    {
-      "tool": "osv-scanner",
-      "id": "GHSA-xv26-6w52-cph6",
-      "severity": "critical",
-      "location": "websocket-driver@0.7.4 (kelele-genius-20261204-i71i/package-lock.json)",
-      "title": "websocket-driver: Message corruption via abuse of protocol length headers",
-      "fingerprint": "osv:GHSA-xv26-6w52-cph6:npm:websocket-driver"
     },
     {
       "tool": "osv-scanner",
@@ -7507,5 +7419,5 @@
       "fingerprint": "trivy:CVE-2026-56857:postgres:stdlib"
     }
   ],
-  "updated": "2026-12-04T22:15:27.632Z"
+  "updated": "2026-12-05T08:03:51.586Z"
 }
