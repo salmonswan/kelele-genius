@@ -4,8 +4,14 @@
 #   pytest-selected.sh --junitxml=results/junit-py.xml -n 8
 set -uo pipefail
 cfg="${FACTORY_JUDGE_CONFIG:-.factory/judge.json}"
-if [ -n "${FACTORY_CHANGED_FILE:-}" ] && [ -s "$FACTORY_CHANGED_FILE" ]; then
-  sel=$(python3 "$FACTORY_JUDGE_DIR/pyselect.py" --repo . --config "$cfg" --changed "$FACTORY_CHANGED_FILE")
+# A change list that exists but is empty: the change touches no file (nothing to test). No list at
+# all: the changes are unknown, so the whole suite runs.
+if [ -n "${FACTORY_CHANGED_FILE:-}" ] && [ -f "$FACTORY_CHANGED_FILE" ]; then
+  if [ -s "$FACTORY_CHANGED_FILE" ]; then
+    sel=$(python3 "$FACTORY_JUDGE_DIR/pyselect.py" --repo . --config "$cfg" --changed "$FACTORY_CHANGED_FILE")
+  else
+    sel=""
+  fi
 else
   sel=ALL
 fi
